@@ -89,7 +89,7 @@
       const y = 0.17 * Math.pow(smooth(0.84, 1.04, k), 1.4) + 0.05 * Math.pow(smooth(0.09, -0.05, k), 1.5);
       const th = 0.016;
       pos.push(-w, y, z, w, y, z, w, y + th, z, -w, y + th, z);
-      if (i) { const a = (i - 1) * 4, b = i * 4; for (let j = 0; j < 4; j++) { const j2 = (j + 1) % 4; idx.push(a + j, a + j2, b + j, a + j2, b + j2, b + j); } }
+      if (i) { const a = (i - 1) * 4, b = i * 4; for (let j = 0; j < 4; j++) { const j2 = (j + 1) % 4; idx.push(a + j, b + j, a + j2, a + j2, b + j, b + j2); } }
     }
     const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); g.setIndex(idx);
     const f = g.toNonIndexed(); f.computeVertexNormals(); return f;
@@ -102,7 +102,7 @@
       const k = i / N, q = Math.abs(k * 2 - 1), z = L * 0.5 - k * L, w = (0.122 + 0.02 * smooth(0, 0.8, q)) * Math.sqrt(Math.max(0.02, 1 - Math.pow(smooth(0.78, 1.0, q), 2.4)));
       const y = 0.11 * Math.pow(smooth(0.74, 1.05, q), 1.5), th = 0.022;
       pos.push(-w, y, z, w, y, z, w, y + th, z, -w, y + th, z);
-      if (i) { const a = (i - 1) * 4, b = i * 4; for (let j = 0; j < 4; j++) { const j2 = (j + 1) % 4; idx.push(a + j, a + j2, b + j, a + j2, b + j2, b + j); } }
+      if (i) { const a = (i - 1) * 4, b = i * 4; for (let j = 0; j < 4; j++) { const j2 = (j + 1) % 4; idx.push(a + j, b + j, a + j2, a + j2, b + j, b + j2); } }
     }
     const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); g.setIndex(idx);
     const f = g.toNonIndexed(); f.computeVertexNormals(); return f;
@@ -356,9 +356,9 @@
     // how tall this person is standing right now, feet to the top of the hat
     tall() { return this.bones[B.head].matrixWorld.elements[13] + 0.29 * this.root.scale.x - this.root.position.y; }
     // lay a ski or the board on the snow as it is drawn: tip and tail follow the ground under them, and the lowest edge just touches
-    rest(s, b, w, z0, z1, pitch) {
+    rest(s, b, w, z0, z1, pitch, sole = 0) { /* sole: how far the running base is below the joint that carries it */
       const a = this.a, snow = G.snowAt, k = 1 - a.air; if (!snow || a.sit > 0.01 || this.far > 70 || (s.air && Math.cos(s.flip || 0) < 0.8)) return; const J = this.J[b], Q = this.Q[b], r = this.root, t = this.tilt, C = this.cl || (this.cl = new Float64Array(5)), Z = 5, z = r.scale.x || 1; let sz = 0, sc = 0, szz = 0, szc = 0;
-      for (let i = 0; i < Z; i++) { const l = lerp(z0, z1, i / (Z - 1)); let c = 9; for (const e of [-w, w]) { tv.set(e, 0, l).applyQuaternion(Q).add(J).applyQuaternion(t.quaternion).add(t.position).multiplyScalar(z).applyQuaternion(r.quaternion).add(r.position); c = Math.min(c, tv.y - snow(tv.x, -tv.z, tv.y)); } C[i] = c; sz += l; sc += c; szz += l * l; szc += l * c; }
+      for (let i = 0; i < Z; i++) { const l = lerp(z0, z1, i / (Z - 1)); let c = 9; for (const e of [-w, w]) { tv.set(e, sole, l).applyQuaternion(Q).add(J).applyQuaternion(t.quaternion).add(t.position).multiplyScalar(z).applyQuaternion(r.quaternion).add(r.position); c = Math.min(c, tv.y - snow(tv.x, -tv.z, tv.y)); } C[i] = c; sz += l; sc += c; szz += l * l; szc += l * c; }
       const L = this.lie || (this.lie = {}), raw = clamp((Z * szc - sz * sc) / (Z * szz - sz * sz), -0.95, 0.95), m = clamp(raw, -0.4, 0.4) * (s.air ? 0 : pitch), lowest = (g) => { let l = 9; for (let i = 0; i < Z; i++) l = Math.min(l, C[i] - g * lerp(z0, z1, i / (Z - 1))); return 0.007 - l; };
       L[b] = L[b] === undefined || Math.abs(L[b] - m) > 0.3 ? m : L[b] + (m - L[b]) * 0.6; let g = L[b] * k, up = lowest(g); if (up > 0.08 && !s.air) { /* landing on the tails: the snow brings the rest of the ski down */ g = lerp(g, raw, smooth(0.08, 0.24, up)); up = lowest(g); }
       if (g) Q.multiply(tq.setFromAxisAngle(tb.set(1, 0, 0), Math.asin(g))); if (up > 0) J.y += Math.min(up, 0.32); else if (!s.air) J.y += Math.max(up, -0.09) * k;
@@ -431,7 +431,7 @@
         J[f].y -= clamp(s.gap || 0, 0, 0.16) * (1 - a.air);
         Q[f].setFromEuler(new THREE.Euler(a.air * (0.1 - clamp(s.vy || 0, -8, 5) * 0.022), d * wedge + a.fall * d * 0.5, edge, 'YXZ'));
         if (a.grab > 0.01) { const K = a.gk; Q[f].multiply(tq.setFromEuler(new THREE.Euler(a.grab * [0.05, 0.12, -0.35, 0.55, -0.5][K], a.grab * [d * 0.1, d < 0 ? -0.3 : 0.26, d * -0.12, d * 0.05, d * 0.1][K], 0, 'YXZ'))); } // skis crossed for a mute, tips up for a truck driver, tails up for a japan
-        this.rest(s, f, 0.045, -0.72, 0.66, 1);
+        this.rest(s, f, 0.045, -0.72, 0.66, 1, -0.04);
       }
       J[B.hips].set(hipX, hipY, hipZ);
       const fold = (0.3 + 0.62 * crunch - 0.24 * a.tow + crouch * 0.95 + a.tuck * 0.55 * (1 - a.duck) + a.duck * 0.55 + a.grab * [0.42, 0.5, 0.2, 0.5, 0.15][a.gk] - a.cheer * 0.35 + sp * 0.06); // bend at the waist
@@ -494,7 +494,7 @@
       for (let i = 0; i < 16; i++) { J[i].lerp(SJ[i], k); Q[i].slerp(SQ[i], k); }
     }
     // where a ski sits on the snow, in page coordinates (for tracks and spray)
-    ski(d, z, out) { return this.board ? out.set(d * 0.07, 0, z).applyMatrix4(this.bones[B.deck].matrixWorld) : out.set(0, 0, z).applyMatrix4(this.bones[d < 0 ? B.footL : B.footR].matrixWorld); }
+    ski(d, z, out) { return this.board ? out.set(d * 0.07, 0, z).applyMatrix4(this.bones[B.deck].matrixWorld) : out.set(0, -0.04, z).applyMatrix4(this.bones[d < 0 ? B.footL : B.footR].matrixWorld); }
     headPos(out) { return out.setFromMatrixPosition(this.bones[B.head].matrixWorld); }
   }
 

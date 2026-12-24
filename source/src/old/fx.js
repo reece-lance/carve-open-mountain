@@ -5,7 +5,7 @@
 
   /* Two grooves behind each skier. Every skier owns a ring of short quads that is written over as it fills. Each quad knows which way
      is across and how wide the ski was, so the light can work out a flat floor, two walls and the snow pushed up along the edges. */
-  const RIM = 0.05; // how far the pushed-up snow reaches past the edge of the ski, in metres
+  const RIM = 0.095; // how far the pushed-up snow reaches past the edge of the ski, in metres
   class Tracks {
     constructor(scene, people, segs, keep = [14, 26, 0.012]) {
       this.segs = segs; this.people = people;
@@ -24,20 +24,24 @@
           vec2 across_ = normalize(vS.xy + vec2(1e-5, 0.)); float u_ = vS.z, m_ = abs(u_), w_ = vH; // metres from the middle, and half the width of the ski
           vec4 t1_ = texture2D(uNoise, vec2(u_ * 2.3, vD * .035)), t2_ = texture2D(uNoise, vW.xz * 1.9);
           float px_ = min(.2, fwidth(u_)), a_ = px_ * .5, fine_ = min(1., .03 / max(px_, .001)); // how much snow one dot of the screen covers: from far off the walls blend into a soft line instead of breaking into dashes
-          float edge_ = w_ + (t2_.r - .5) * min(.014, w_ * .5), wl_ = min(.02, w_ * .55 + .004);
-          float floor_ = 1. - sm_(edge_ - wl_ - a_, edge_ + .006 + a_, m_), rim_ = sm_(edge_ - a_, edge_ + .014 + a_, m_) * (1. - sm_(edge_ + .02, edge_ + ${RIM.toFixed(3)}, m_)) * fine_;
+          float soft_ = smoothstep(.5, 5., vLie.z), bank_ = mix(.045, .09, soft_); // off the piste the snow is loose: wider, rounder, with more of it pushed aside
+          vec4 t3_ = texture2D(uNoise, vec2(vD * .23, sign(u_) * .31 + u_ * .6)), t4_ = texture2D(uNoise, vW.xz * 5.3); // how it crumbles along its length, and the crumbs themselves
+          float edge_ = w_ * mix(1., 1.25, soft_) + (t2_.r - .5) * min(.022, w_ * .7) + (t3_.r - .5) * mix(.018, .05, soft_), wl_ = mix(min(.02, w_ * .55 + .004), .045, soft_), crumb_ = smoothstep(.56, .7, t4_.r) * fine_;
+          float floor_ = 1. - sm_(edge_ - wl_ - a_, edge_ + .006 + a_, m_), rim_ = sm_(edge_ - a_, edge_ + .014 + a_, m_) * (1. - sm_(edge_ + bank_ * .4, edge_ + bank_, m_)) * fine_;
           vec3 gn_ = vec3(vLie.x, sqrt(max(.02, 1. - dot(vLie.xy, vLie.xy))), vLie.y); vec2 cp_ = abs(gn_.x) > abs(gn_.z) ? vW.zy : vW.xy; // the same sum the ground does to decide where rock shows through
           float bare_ = smoothstep(.735, .64, gn_.y + (texture2D(uNoise, cp_ * vec2(.06, .11)).r - .5) * .24 + (texture2D(uNoise, cp_ * vec2(.011, .019)).r - .5) * .34 + (texture2D(uNoise, vW.xz * .0021).r - .5) * .16) * smoothstep(-.4, .4, vLie.z);
-          float deep_ = min(1., vA * 1.5), mask_ = (1. - sm_(edge_ + .02, edge_ + ${RIM.toFixed(3)}, m_)) * (1. - smoothstep(.12, .5, bare_));
-          diffuseColor.rgb = vec3(.925, .945, .985) * (1. - floor_ * .075 * deep_ - floor_ * (t1_.r - .5) * .16 + rim_ * .03);`,
+          float deep_ = min(1., vA * 1.5), mask_ = (1. - sm_(edge_ + bank_ * .35 + crumb_ * bank_ * .4, edge_ + bank_, m_)) * (1. - smoothstep(.12, .5, bare_));
+          diffuseColor.rgb = vec3(.925, .945, .985) * (1. - floor_ * .03 * deep_ - floor_ * (t1_.r - .5) * .1 + rim_ * (.03 + crumb_ * .05));`,
         fNormal: `
           vec3 flat_ = normalize((vec4(cross(dFdx(vViewPosition), dFdy(vViewPosition)), 0.) * viewMatrix).xyz); /* worked out from the camera, because kilometres from the middle of the map a phone cannot tell millimetres apart */ if (flat_.y < 0.) flat_ = -flat_;
-          float wall_ = sm_(edge_ - wl_ - .008 - a_, edge_ - .006, m_) * (1. - sm_(edge_ - .003, edge_ + .012 + a_, m_)) * fine_, out_ = sm_(edge_ + .008 - a_, edge_ + .018, m_) * (1. - sm_(edge_ + .026, edge_ + ${RIM.toFixed(3)} + a_, m_)) * fine_;
-          float tip_ = sign(u_) * (-wall_ * 1.5 + out_ * .75) * deep_ + floor_ * (t1_.g - .5) * .55; vec3 wn2_ = normalize(flat_ + vec3(across_.x, 0., across_.y) * tip_ + vec3(t2_.g - .5, 0., t2_.b - .5) * .3 * (1. - floor_ * .6));
+          float wall_ = sm_(edge_ - wl_ - .008 - a_, edge_ - .006, m_) * (1. - sm_(edge_ - .003, edge_ + .012 + a_, m_)) * fine_ * (.45 + .9 * t3_.g), out_ = sm_(edge_ + .008 - a_, edge_ + bank_ * .35, m_) * (1. - sm_(edge_ + bank_ * .5, edge_ + bank_ + a_, m_)) * fine_;
+          float tip_ = sign(u_) * (-wall_ * 1.4 + out_ * .7) * deep_ + floor_ * (t1_.g - .5) * .4; vec3 cross_ = vec3(across_.x, 0., across_.y);
+          { float toSun_ = dot(cross_, uSunDir) * tip_, most_ = .42 * max(dot(flat_, uSunDir), .1); if (toSun_ < -most_) tip_ *= most_ / -toSun_; } // light soaks through snow, so the side away from the sun is a pale blue, never a dark line
+          vec3 wn2_ = normalize(flat_ + cross_ * tip_ + vec3(t2_.g - .5, 0., t2_.b - .5) * .3 * (1. - floor_ * .5) + vec3(t4_.g - .5, 0., t4_.b - .5) * (.25 * floor_ + .7 * max(rim_, crumb_ * (1. - floor_))) * fine_);
           normal = normalize((viewMatrix * vec4(wn2_, 0.)).xyz);`,
         fLight: `
           vec3 direct_ = reflectedLight.directDiffuse; float ind_ = dot(reflectedLight.indirectDiffuse, vec3(.3, .5, .2)); // lit the same way as the snow around it
-          outgoingLight = direct_ * 1.62 + mix(reflectedLight.indirectDiffuse, vec3(ind_), .2) * 1.16 * (1. + dot(wn2_.xz, vec2(.55, .62)) * .55) * (1. - (floor_ * .1 + wall_ * .16) * deep_) + diffuseColor.rgb * lampSoft(vW, wn2_) * 1.05; outgoingLight = mix(outgoingLight, 1. - exp(-outgoingLight * 1.35), smoothstep(.45, 1.1, outgoingLight));
+          outgoingLight = direct_ * 1.62 + mix(reflectedLight.indirectDiffuse, vec3(ind_), .2) * 1.16 * (1. + dot(wn2_.xz, vec2(.55, .62)) * .55) * (1. - (floor_ * .04 + wall_ * .07) * deep_) + diffuseColor.rgb * lampSoft(vW, wn2_) * 1.05; outgoingLight = mix(outgoingLight, 1. - exp(-outgoingLight * 1.35), smoothstep(.45, 1.1, outgoingLight));
           diffuseColor.a = mask_ * smoothstep(0., .22, vA) * .96;`,
       });
       this.mesh = new THREE.Mesh(g, mat); this.mesh.receiveShadow = true;
@@ -91,10 +95,11 @@
             float back = pow(max(dot(vV, uSunDir), 0.), 6.); vec3 sun = uSunCol * vL, amb = uAir + vLamp * .8;
             if (vK > 2.5) { a = smoothstep(1., .15, r) * vA; if (a < .01) discard; gl_FragColor = vec4(vC * pow(min(vec3(1.), amb + sun * .8), vec3(.4545)), a); return; }
             if (vK > 1.5) { a = smoothstep(1., .55, r) * vA; if (a < .01) discard; gl_FragColor = linearToOutputTexel(vec4(min(vec3(1.), amb * 1.1 + sun * (.7 + back)), a)); return; }
-            float cs = cos(vR * 6.283), sn = sin(vR * 6.283); vec2 q = mat2(cs, sn, -sn, cs) * p; vec4 t = texture2D(uNoise, q * .16 + vR * 7.31), f = texture2D(uNoise, q * .42 + vR * 3.7);
-            float body = smoothstep(1., mix(.1, .5, vK), r + (t.r - .5) * 1.5 + (f.r - .5) * mix(.7, 1.2, vK)); a = body * (.55 + .75 * f.r) * vA; if (a < .008) discard;
-            float up = clamp(.6 - p.y * .7 + (t.r - .5) * .9, 0., 1.); // lit from above, darker underneath
-            gl_FragColor = linearToOutputTexel(vec4(min(vec3(1.), amb * (.86 + .4 * up) + sun * (.36 + .6 * up + back * .8)) * (1. + .4 * uNight), min(1., a)));
+            // a torn handful of snow: thick in the middle, ragged at the edge, and as it thins out it breaks into wisps instead of fading like smoke
+            float cs = cos(vR * 6.283), sn = sin(vR * 6.283); vec2 q = mat2(cs, sn, -sn, cs) * p; vec4 t = texture2D(uNoise, q * .2 + vR * 7.31), f = texture2D(uNoise, q * .62 + vR * 3.7), h = texture2D(uNoise, q * 1.7 + vR * 1.9);
+            float shape = (1. - r) * .95 + (t.r - .5) * 1.7 + (f.r - .5) * 1.5 + (h.r - .5) * .9, gone = mix(.5, .02, min(1., vA * 1.2)); a = smoothstep(gone, gone + .62, shape) * smoothstep(1., .45, r) * min(1., vA * mix(1.0, 1.35, vK)); if (a < .008) discard;
+            float up = clamp(.62 - p.y * .75 + (t.r - .5) * .7 + (f.g - .5) * .9, 0., 1.); // lit from above and from the side, a little darker underneath
+            vec3 c = amb * (1.06 + .42 * up) + sun * (.42 + .62 * up + back * .8); gl_FragColor = linearToOutputTexel(vec4(min(vec3(1.), mix(c, vec3(dot(c, vec3(.3, .5, .2))), .25)) * (1. + .3 * uNight), min(1., a)));
           }`,
       }));
       this.pts.frustumCulled = false; this.pts.renderOrder = 12; scene.add(this.pts);
