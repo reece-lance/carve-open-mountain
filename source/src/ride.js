@@ -4,8 +4,9 @@ const G = window.G, { clamp, wrap, smooth } = G;
 export const DT = 1 / 60;
 const g = 9.81;
 export const RIDE = [
-  { edge: 7.5, turn: 13.5, most: 2.5, tall: 0.32, grip: 6.8, drag: 0.0044, tuck: 0.0019, soft: 0.05, push: 4.4, pop: 4.3, spin: 6.2, flip: 6.6 },
-  { edge: 7, turn: 14.4, most: 2.7, tall: 0.24, grip: 7.6, drag: 0.0044, tuck: 0.002, soft: 0.022, push: 3.9, pop: 5.0, spin: 7.4, flip: 7.0 },
+  // skis are the quicker of the two on a groomed piste and along the flat; a board floats, so it is the quicker one in deep snow
+  { edge: 7.5, turn: 13.8, most: 2.5, tall: 0.32, grip: 7.1, drag: 0.0043, tuck: 0.002, soft: 0.058, wild: 0.95, push: 4.4, pop: 4.3, spin: 6.2, flip: 6.6 },
+  { edge: 7, turn: 13.8, most: 2.7, tall: 0.24, grip: 7.1, drag: 0.0046, tuck: 0.0019, soft: 0.02, wild: 0.2, push: 3.9, pop: 5.0, spin: 7.4, flip: 7.0 },
 ];
 /* Getting along when the hill will not help. go: are they trying to? pull: how much the slope is helping. Returns the push.
    Skiers: both poles, over and over (s.po runs 0 to 1 each time: reach, plant at 0.2, push until 0.58, swing back).
@@ -61,7 +62,7 @@ export function step(M, s, input) {
     s.yaw = wrap(s.yaw); const sx = Math.sin(s.yaw), st = Math.cos(s.yaw);
     s.vx -= ((g * gx) / gg) * dt; s.vn -= ((g * gn) / gg) * dt; let vf = s.vx * sx + s.vn * st, vr = s.vx * st - s.vn * sx; const before = vr * vr; vr *= Math.exp(-R.grip * grip * dt); s.slip = Math.atan2(Math.abs(vr), Math.max(0.5, Math.abs(vf)));
     const keep = 0.96 - 0.75 * smooth(0.13, 0.55, s.slip); vf = Math.sign(vf || 1) * Math.sqrt(vf * vf + keep * (before - vr * vr));
-    let slow = ((0.028 + R.soft * (1 - groom)) * g) / Math.sqrt(gg) + (R.drag - R.tuck * tuck) * (1 - 0.27 * (s.draft || 0)) * (1 + 0.8 * (1 - groom)) * vf * vf - 0.35 * (s.draft || 0) * (1 - brake) + brake * (person ? 8.8 : 6.2);
+    let slow = ((0.028 + R.soft * (1 - groom)) * g) / Math.sqrt(gg) + (R.drag - R.tuck * tuck) * (1 - 0.27 * (s.draft || 0)) * (1 + R.wild * (1 - groom)) * vf * vf - 0.35 * (s.draft || 0) * (1 - brake) + brake * (person ? 8.8 : 6.2);
     // skating along the flat, or up a gentle slope, when the stick is pushed forward
     vf -= Math.sign(vf || 1) * Math.min(Math.abs(vf), slow * dt); vf += gait(s, dt, tuck > 0.25 && !s.sw, vf, -(gx * sx + gn * st)) * dt; if (Math.abs(vf) < 0.25 && tuck < 0.2 && st0 < 0.09) { vf = 0; vr = 0; }
     s.vx = sx * vf + st * vr; s.vn = st * vf - sx * vr; if (s.sw && vf < 3.5 && (tuck > 0.25 || vf < 0.5)) { s.sw = 0; s.turnT = 0.45; } // nobody skates backwards: hop round to face forwards

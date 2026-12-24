@@ -7,6 +7,9 @@ const G = window.G, { clamp, wrap, smooth, lerp, damp, hash2 } = G, V = (x, y, z
 const TOPS = ['#c9412f', '#2d6fb7', '#e0a526', '#3f8f63', '#7a4fb0', '#e07a9a', '#2b2f3a', '#e9e2d2', '#1f8f9a', '#d96b2b', '#9fc3dc', '#5b6b3a'], LEGS = ['#1b1c20', '#2b3550', '#5a5f69', '#e6e2d8', '#3a2c24', '#7b2f38'];
 for (let i = 0; i < 24; i++) { const r = G.rng(i * 97 + 5), p = (a) => a[(r() * a.length) | 0], t = p(TOPS); G.KITS['p' + i] = { name: '', top: t, low: r() < 0.5 ? t : p(TOPS), trim: p(['#f4f2ec', '#17181c', p(TOPS)]), leg: p(LEGS), hat: p([...TOPS, '#f1f3f5', '#19191c']), lens: p(['#222', '#e8a33a', '#2f6fd0', '#58c4b8']), ski: p(TOPS), edge: p(['#fff', '#17181c']), boot: '#24262c', bag: r() < 0.45 ? p(['#2b2d33', '#7b2f38', '#2d4f77', '#3f6b57', '#c98a2b']) : null, wool: r() < 0.24, pony: r() < 0.38, puff: r() < 0.4, skin: (r() * 6) | 0, neck: r() < 0.4 ? p(TOPS) : undefined, glove: r() < 0.3 ? p(TOPS) : undefined }; }
 
+// somebody racing has been barged, at c metres a second, pushed the way nx, nn. a knock throws them off line, a hard one or a second soon after puts them down
+export function jolt(s, c, nx, nn) { if (s.down > 0 || s.safe > 0 || s.sore > 0 || c < 0.6) return false; s.sore = 0.45; /* one knock counts once */ s.vx += nx * c * 0.75; s.vn += nn * c * 0.75; s.wobble = (s.wobble || 0) + Math.max(0, c - 0.5) * 0.45; s.lean += nx * Math.cos(s.yaw) * 0.3; if (s.wobble < 1) return false; s.wobble = 0; crash(s, 'person', { vx: s.vx, vn: s.vn, hit: c + 2, trip: 0.45 }); return true; }
+
 export class People {
   constructor(M, scene, max = 22) { this.M = M; this.scene = scene; this.max = max; this.all = []; this.t = 0; this.n = V(0, 1, 0); }
   // Somebody already out there becomes one of the ordinary skiers: racers once they have finished, and people who have let go of
@@ -46,10 +49,10 @@ export class People {
   // you against everybody else. people are as tall as they look at that moment, so a good jump clears them and a small one does not
   meet(s, sk, R) {
     if (s.rail) return; const feet = s.y + (s.air ? (s.grab ? 0.22 : 0.1) : 0), head = s.y + sk.tall(), M = this.M;
-    const touch = (o, osk, z, lying, vx, vn, limit, fall) => { const dx = s.x - o.x, dn = s.n - o.n; if (dx * dx + dn * dn > 1.1) return false; const r = 0.34 + 0.34 * z, d = Math.hypot(dx, dn) || 0.01; if (d >= r || feet > o.y + (lying ? 0.4 : osk.tall()) || head < o.y) return false; const nx = dx / d, nn = dn / d, c = -((s.vx - vx) * nx + (s.vn - vn) * nn);
-      if (c > limit && s.safe <= 0) { if (!lying) fall(vx - nx * c * 0.55, vn - nn * c * 0.55, c); crash(s, 'person', { vx: s.vx + nx * c * 0.45, vn: s.vn + nn * c * 0.45, hit: c, trip: 0.35 }); return true; } s.x += nx * (r - d); s.n += nn * (r - d); if (c > 0) { s.vx += nx * c; s.vn += nn * c; } return false; };
+    const touch = (o, osk, z, lying, vx, vn, limit, fall, bump) => { const dx = s.x - o.x, dn = s.n - o.n; if (dx * dx + dn * dn > 1.1) return false; const r = 0.34 + 0.34 * z, d = Math.hypot(dx, dn) || 0.01; if (d >= r || feet > o.y + (lying ? 0.4 : osk.tall()) || head < o.y) return false; const nx = dx / d, nn = dn / d, c = -((s.vx - vx) * nx + (s.vn - vn) * nn);
+      if (c > limit && s.safe <= 0) { if (!lying) fall(vx - nx * c * 0.55, vn - nn * c * 0.55, c); crash(s, 'person', { vx: s.vx + nx * c * 0.45, vn: s.vn + nn * c * 0.45, hit: c, trip: 0.35 }); return true; } s.x += nx * (r - d); s.n += nn * (r - d); if (c > 0) { s.vx += nx * c * (bump ? 0.45 : 1); s.vn += nn * c * (bump ? 0.45 : 1); if (bump && !lying) bump(c, nx, nn); } return false; };
     for (const a of this.all) if (touch(a, a.sk, a.size || 1, !!a.doll, Math.sin(a.yaw) * a.v, Math.cos(a.yaw) * a.v, a.doll ? 5 : 3.2, (vx, vn, c) => this.topple(a, vx, vn, c))) return;
-    const other = (o, osk, limit) => touch(o, osk, 1, o.down > 0, o.vx, o.vn, limit, (vx, vn, c) => { o.safe = 0; crash(o, 'person', { vx, vn, hit: c, trip: 0.3 }); });
+    const other = (o, osk, limit) => touch(o, osk, 1, o.down > 0, o.vx, o.vn, limit, (vx, vn, c) => { o.safe = 0; crash(o, 'person', { vx, vn, hit: c, trip: 0.3 }); }, (c, nx, nn) => jolt(o, c, -nx, -nn));
     if (this.regs) for (const r of this.regs) if (other(r.s, r.sk, 3.2)) return; if (R) for (const w of R.who) if (w.sk && other(w.s, w.sk, 7)) return;
   }
   // a body sliding down the hill takes people's legs away

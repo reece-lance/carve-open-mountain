@@ -1,6 +1,6 @@
 /* race.js: races that start and finish out on the mountain. Ride into a start arch on a piste, and the gates come up in front
    of you while everything else carries on around you. */
-import * as THREE from 'three';
+import * as THREE from 'three'; import { jolt } from './people.js';
 import { rider, step, wake, DT } from './ride.js';
 import { plan, Racer } from './line.js'; import { Doll } from './doll.js';
 const G = window.G, { clamp, wrap, lerp, damp } = G, { Shape, M4 } = G, MISS = 2;
@@ -32,6 +32,14 @@ export class Races {
   // a rival's race is run: from now on they are just another skier on the mountain
   release(w) { const s = w.s; if (!this.people.adopt(w.sk, { x: s.x, n: s.n, y: s.y, yaw: s.yaw, v: Math.hypot(s.vx, s.vn), doll: s.doll })) w.sk.remove(); w.sk = null; }
   stop() { if (!this.now) return; for (const w of this.now.who) if (w.sk) this.release(w); this.now = null; this.flags.count = 0; this.sheet.visible = false; this.arch.visible = false; }
+  // rivals look out for slower people and go round them, better racers sooner. when that goes wrong there is a tangle
+  crowd(w, dt) {
+    const s = w.s, v = Math.hypot(s.vx, s.vn), P = w.pilot, ux = s.vx / (v || 1), un = s.vn / (v || 1), far = [12, 20, 30][this.now.level] + v * 0.9; let best = far, side = 0;
+    const meet = (x, n, y, vx, vn, lying, hit) => { const dx = x - s.x, dn = n - s.n, f = dx * ux + dn * un, r = dx * un - dn * ux; if (f > 0.4 && f < best && Math.abs(r) < 1.9 && v > vx * ux + vn * un + 0.6) { best = f; side = r > 0 ? -1 : 1; } const d = Math.hypot(dx, dn); if (d > 0.68 || Math.abs(y - s.y) > (lying ? 0.35 : 1.5) || s.air) return; const nx = dx / (d || 1), nn = dn / (d || 1), c = (s.vx - vx) * nx + (s.vn - vn) * nn; if (c > 0) hit(c, nx, nn); };
+    for (const a of this.people.all) if (a.bar === undefined && Math.abs(a.x - s.x) < 40) meet(a.x, a.n, a.y, Math.sin(a.yaw) * a.v, Math.cos(a.yaw) * a.v, !!a.doll, (c, nx, nn) => { if (c < 1.2) return; if (!a.doll) this.people.topple(a, Math.sin(a.yaw) * a.v + nx * c * 0.6, Math.cos(a.yaw) * a.v + nn * c * 0.6, c); jolt(s, c * 1.1, -nx, -nn); });
+    for (const o of this.now.who) if (o !== w && (o.sk || o.me)) meet(o.s.x, o.s.n, o.s.y, o.s.vx, o.s.vn, o.s.down > 0, (c, nx, nn) => { if (o.me) return; /* you and them: people.js */ /* each other: a bump of shoulders, no more */ s.x -= nx * 0.03; s.n -= nn * 0.03; s.vx -= nx * c * 0.5; s.vn -= nn * c * 0.5; o.s.vx += nx * c * 0.5; o.s.vn += nn * c * 0.5; });
+    P.shy = damp(P.shy || 0, side * 3, side ? 4 : 1.2, dt);
+  }
   // how far down the course somebody is, following the line from where they last were
   track(w) { const run = this.now.c.run, S = w.s; let i = w.k, d = 1e9; for (let j = Math.max(0, i - 3); j < Math.min(run.p.length, i + 9); j++) { const q = Math.hypot(run.p[j][0] - S.x, run.p[j][1] - S.n); if (q < d) { d = q; i = j; } } w.k = i; const a = run.p[i], b = run.p[Math.min(run.p.length - 1, i + 1)], l = Math.hypot(b[0] - a[0], b[1] - a[1]) || 1; w.d = run.s[i] + clamp(((S.x - a[0]) * (b[0] - a[0]) + (S.n - a[1]) * (b[1] - a[1])) / l, -8, 8); return d; }
   // where to head for. past the end of the piste it carries straight on, so nobody circles round the last point
@@ -39,7 +47,7 @@ export class Races {
   tick(dt, say) {
     const R = this.now; if (!R) return; const M = this.M, C = R.c; if (R.count > 0) { const a = Math.ceil(R.count); R.count -= dt; const b = Math.ceil(R.count); if (a !== b) say('count', b); if (R.count <= 0) for (const w of R.who) { const s = w.s; s.vx = Math.sin(s.yaw) * 5; s.vn = Math.cos(s.yaw) * 5; } /* a good shove out of the gate */ if (R.count > 0) return; }
     R.t += dt; for (const w of R.who) {
-      if (!w.me && !w.sk) continue; const s = w.s, x0 = s.x, n0 = s.n; if (!w.me) { w.prev = { x: s.x, y: s.y, n: s.n, yaw: s.yaw }; const g = C.gates[w.gate], a = this.aim(C.run, (w.d || 0) + 26), cmd = w.pilot.drive(M, s, [a.x, a.n], g); s.draft = damp(s.draft || 0, s.air ? 0 : wake(s.x, s.n, Math.atan2(s.vx, s.vn), Math.hypot(s.vx, s.vn), this.people.pack || [], w), 2, DT); step(M, s, cmd); s.ev.length = 0; if (s.fall && !s.doll && s.down > 0) s.doll = new Doll(M, w.sk, s); w.x0 = x0; w.n0 = n0; } else { w.x0 = w.lx === undefined ? s.x : w.lx; w.n0 = w.ln === undefined ? s.n : w.ln; w.lx = s.x; w.ln = s.n; }
+      if (!w.me && !w.sk) continue; const s = w.s, x0 = s.x, n0 = s.n; if (!w.me) { w.prev = { x: s.x, y: s.y, n: s.n, yaw: s.yaw }; const g = C.gates[w.gate], a = this.aim(C.run, (w.d || 0) + 26), cmd = w.pilot.drive(M, s, [a.x, a.n], g); if (s.sore > 0) s.sore -= dt; if (s.wobble) s.wobble = Math.max(0, s.wobble - dt * 0.3); if (!(s.down > 0)) this.crowd(w, dt); s.draft = damp(s.draft || 0, s.air ? 0 : wake(s.x, s.n, Math.atan2(s.vx, s.vn), Math.hypot(s.vx, s.vn), this.people.pack || [], w), 2, DT); step(M, s, cmd); s.ev.length = 0; if (s.fall && !s.doll && s.down > 0) s.doll = new Doll(M, w.sk, s); w.x0 = x0; w.n0 = n0; } else { w.x0 = w.lx === undefined ? s.x : w.lx; w.n0 = w.ln === undefined ? s.n : w.ln; w.lx = s.x; w.ln = s.n; }
       if (w.done) continue; w.time = R.t; w.off = this.track(w); if (!w.me) this.rescue(w, dt); for (const n = Math.floor(w.d / 8); w.split.length <= n; ) w.split.push(R.t);
       const g = C.gates[w.gate]; if (g) { const a = (s.x - g.x) * g.ux + (s.n - g.n) * g.un; if (a >= 0) { const a0 = (w.x0 - g.x) * g.ux + (w.n0 - g.n) * g.un, k = a0 < 0 ? a0 / (a0 - a) : 1, x = lerp(w.x0, s.x, k), n = lerp(w.n0, s.n, k), u = (x - g.x) * g.un - (n - g.n) * g.ux, ok = Math.abs(u) < g.hw + 0.4; if (!ok) w.pen += MISS; if (w.me) say(ok ? 'gate' : 'miss', w.gate); w.gate++; } }
       const f = C.fin, e = (s.x - f.x) * f.ux + (s.n - f.n) * f.un; if (e >= 0 && w.off < 60) { w.pen += (C.gates.length - w.gate) * MISS; w.done = true; w.total = R.t + w.pen; if (w.me) this.finish(say); else { this.release(w); continue; } }
