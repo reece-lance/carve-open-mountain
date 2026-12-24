@@ -28,15 +28,15 @@ export class Forest {
   cards() {
     this.quad = new THREE.InstancedBufferGeometry(); this.quad.setAttribute('position', new THREE.Float32BufferAttribute([-0.5, 0, 0, 0.5, 0, 0, 0.5, 1, 0, -0.5, 1, 0], 3)); this.quad.setIndex([0, 1, 2, 0, 2, 3]);
     this.cardMat = new THREE.ShaderMaterial({ uniforms: { ...G.U, tTree: { value: this.rt.texture }, uHere: { value: new THREE.Vector2() }, uAmb: { value: new THREE.Color() } }, side: THREE.DoubleSide,
-      vertexShader: G.SUN + `attribute vec4 tree; attribute vec2 kind; varying float vL; uniform vec2 uHere; varying vec2 vU; varying vec3 vW; varying float vS, vG;
+      vertexShader: G.SUN + G.LAMP + `varying vec3 vLamp; attribute vec4 tree; attribute vec2 kind; varying float vL; uniform vec2 uHere; varying vec2 vU; varying vec3 vW; varying float vS, vG;
         void main() { float d = distance(tree.xz, uHere), k = kind.x; bool clump = k > 1.5; float s = tree.w;
           float show = clump ? smoothstep(640., 760., d) : step(${(NEAR * 32 - 6).toFixed(1)}, d) * (1. - smoothstep(700., 820., d)); s *= show;
           vec3 to = normalize(vec3(cameraPosition.x - tree.x, 0., cameraPosition.z - tree.z)); vec3 right = vec3(to.z, 0., -to.x);
-          vW = tree.xyz + right * position.x * 10. * s + vec3(0., position.y * 10.4 * s - .3, 0.); vU = vec2((k + .5 + position.x * (kind.y > .5 ? -1. : 1.) * .98) * .25, position.y * .985 + .008); vL = sunny(tree.xyz); vS = kind.y; vG = clump ? 1. : 0.;
+          vW = tree.xyz + right * position.x * 10. * s + vec3(0., position.y * 10.4 * s - .3, 0.); vU = vec2((k + .5 + position.x * (kind.y > .5 ? -1. : 1.) * .98) * .25, position.y * .985 + .008); vL = sunny(tree.xyz); vLamp = lampAt(tree.xyz + vec3(0., 3., 0.), vec3(0., 1., 0.)); vS = kind.y; vG = clump ? 1. : 0.;
           gl_Position = projectionMatrix * viewMatrix * vec4(vW, 1.); if (show < .02) gl_Position = vec4(2., 2., 2., 1.); }`,
-      fragmentShader: `varying float vL; uniform sampler2D tTree; uniform vec3 uSunCol, uFog, uGlow, uSunDir, uAmb; uniform float uFogD, uHaze; varying vec2 vU; varying vec3 vW; varying float vS, vG;
+      fragmentShader: `varying vec3 vLamp; varying float vL; uniform sampler2D tTree; uniform vec3 uSunCol, uFog, uGlow, uSunDir, uAmb; uniform float uFogD, uHaze; varying vec2 vU; varying vec3 vW; varying float vS, vG;
         void main() { vec4 t = texture2D(tTree, vU); if (t.a < mix(.42, .55, vG)) discard; vec3 rd = vW - cameraPosition; float d = length(rd); rd /= d; vec3 c = t.rgb / max(t.a, .5);
-          float face = .55 + .45 * max(0., dot(vec3(rd.x, 0., rd.z), -vec3(uSunDir.x, 0., uSunDir.z))); c *= uAmb * .78 + uSunCol * face * .74 * vL; c *= .9 + vS * .3; c = mix(c, vec3(.93, .95, 1.) * (uAmb * .8 + uSunCol * .3 * vL), (1. - smoothstep(.0, .3, vU.y)) * .5 * vG);
+          float face = .55 + .45 * max(0., dot(vec3(rd.x, 0., rd.z), -vec3(uSunDir.x, 0., uSunDir.z))); c *= uAmb * .78 + uSunCol * face * .74 * vL + vLamp * 1.3; c *= .9 + vS * .3; c = mix(c, vec3(.93, .95, 1.) * (uAmb * .8 + uSunCol * .3 * vL + vLamp), (1. - smoothstep(.0, .3, vU.y)) * .5 * vG);
           float f = (1. - exp(-pow(d * uFogD, 1.35))) * uHaze; c = mix(c, mix(uFog, uGlow, pow(max(dot(rd, uSunDir), 0.), 5.) * .85) , f);
           gl_FragColor = linearToOutputTexel(vec4(c, 1.)); gl_FragColor.rgb = mix(gl_FragColor.rgb, mix(uFog, uGlow, pow(max(dot(rd, uSunDir), 0.), 5.) * .85), f); }` });
   }

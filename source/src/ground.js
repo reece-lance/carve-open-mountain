@@ -86,7 +86,7 @@ export class Ground {
         vec3 view_ = normalize(cameraPosition - vW), half_ = normalize(view_ + uSunDir); float lit_ = smoothstep(.15, .85, sunny0_);
         float shape_ = 1. + (1. - rock_) * (dot(wn2_.xz - vec2(0.), vec2(.55, .62)) * .55 + (nA_.r - .5) * .16 + (nB_.r - .5) * .06 + (nD_.r - .5) * .16 + gr_.z * .1); shape_ = clamp(shape_, .62, 1.4); // the sky is brighter on one side, which is what gives shaded snow its form
         vec3 direct_ = reflectedLight.directDiffuse * lit_ * (1. - under_ * .55); float sunny_ = clamp(dot(direct_, vec3(.4)) * 1.6, 0., 1.);
-        outgoingLight = direct_ * mix(1.62, 1.1, rock_) + mix(reflectedLight.indirectDiffuse, vec3(dot(reflectedLight.indirectDiffuse, vec3(.3, .5, .2))), .2) * 1.16 * (1. - under_ * .5) * shape_; outgoingLight = mix(outgoingLight, 1. - exp(-outgoingLight * 1.35), smoothstep(.45, 1.1, outgoingLight)); // snow scatters light until it glows
+        outgoingLight = direct_ * mix(1.62, 1.1, rock_) + mix(reflectedLight.indirectDiffuse, vec3(dot(reflectedLight.indirectDiffuse, vec3(.3, .5, .2))), .2) * 1.16 * (1. - under_ * .5) * shape_; vec3 lamp_ = lampSoft(vW, wn2_) * (1. - under_ * .5); outgoingLight += diffuseColor.rgb * lamp_ * mix(1.05, .8, rock_); outgoingLight = mix(outgoingLight, 1. - exp(-outgoingLight * 1.35), smoothstep(.45, 1.1, outgoingLight)); // snow scatters light until it glows
         // low sun glancing off the snow, and a little light coming through the crests
         outgoingLight += uSunCol * uSpec * pow(max(dot(wn2_, half_), 0.), 22.) * sunny_ * (1. - rock_) * 1.2;
         outgoingLight += uSunCol * .05 * pow(max(dot(-view_, uSunDir), 0.), 3.) * lit_ * (1. - rock_);
@@ -94,7 +94,7 @@ export class Ground {
         float lg_ = max(0., log2(max(length(fwidth(vW.xz)) * 26., .0001))), lo_ = floor(lg_); vec3 glim_ = vec3(0.);
         for (int k_ = 0; k_ < 2; k_++) { float z_ = exp2(-(lo_ + float(k_))) * 42.; vec2 gp_ = vW.xz * z_ + float(k_) * 17.3, cell_ = mod(floor(gp_), 611.); float a_ = hs(cell_), b_ = hs(cell_ + 7.7), c_ = hs(cell_ + 3.1); vec2 off_ = (vec2(a_, b_) - .5) * .5; float face_ = abs(fract(a_ * 9. + b_ * 5. + dot(view_, vec3(17., 23., 19.)) * (.6 + c_)) - .5) * 2.; float w_ = k_ == 0 ? 1. - fract(lg_) : fract(lg_);
           glim_ += w_ * smoothstep(.34, .06, length(fract(gp_) - .5 - off_)) * smoothstep(.965, 1., face_) * step(.55, c_) * mix(vec3(1.), .55 + .9 * vec3(a_, .75 - abs(a_ - .5), 1. - a_), .35); }
-        outgoingLight += glim_ * (uSunCol * sunny_ * 2.6 + vec3(.10, .12, .16) * (1. - sunny_)) * (1. - smoothstep(30., 90., dist_)) * (1. - rock_) * (1. - groom_ * .35);`,
+        outgoingLight += glim_ * (uSunCol * sunny_ * 2.6 + min(vec3(.10, .12, .16), dot(reflectedLight.indirectDiffuse, vec3(.4))) * (1. - sunny_) + lamp_ * .8) * (1. - smoothstep(30., 90., dist_)) * (1. - rock_) * (1. - groom_ * .35);`,
     });
   }
   index() { // the grid plus a skirt that hides the join between coarse and fine

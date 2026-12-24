@@ -37,7 +37,7 @@
           normal = normalize((viewMatrix * vec4(wn2_, 0.)).xyz);`,
         fLight: `
           vec3 direct_ = reflectedLight.directDiffuse; float ind_ = dot(reflectedLight.indirectDiffuse, vec3(.3, .5, .2)); // lit the same way as the snow around it
-          outgoingLight = direct_ * 1.62 + mix(reflectedLight.indirectDiffuse, vec3(ind_), .2) * 1.16 * (1. + dot(wn2_.xz, vec2(.55, .62)) * .55) * (1. - (floor_ * .1 + wall_ * .16) * deep_); outgoingLight = mix(outgoingLight, 1. - exp(-outgoingLight * 1.35), smoothstep(.45, 1.1, outgoingLight));
+          outgoingLight = direct_ * 1.62 + mix(reflectedLight.indirectDiffuse, vec3(ind_), .2) * 1.16 * (1. + dot(wn2_.xz, vec2(.55, .62)) * .55) * (1. - (floor_ * .1 + wall_ * .16) * deep_) + diffuseColor.rgb * lampSoft(vW, wn2_) * 1.05; outgoingLight = mix(outgoingLight, 1. - exp(-outgoingLight * 1.35), smoothstep(.45, 1.1, outgoingLight));
           diffuseColor.a = mask_ * smoothstep(0., .22, vA) * .96;`,
       });
       this.mesh = new THREE.Mesh(g, mat); this.mesh.receiveShadow = true;
@@ -79,16 +79,16 @@
       g.setAttribute('position', at(this.p, 3)); g.setAttribute('data', at(this.d, 4)); g.setAttribute('tint', at(this.c, 3)); // data: how solid, how big, a number of its own, which kind
       this.pts = new THREE.Points(g, new THREE.ShaderMaterial({
         uniforms: { ...G.U, uPx: { value: 800 }, uAir: { value: new THREE.Color() }, uLit: { value: 1 } }, transparent: true, depthWrite: false,
-        vertexShader: G.SUN + `attribute vec4 data; attribute vec3 tint; uniform float uPx, uLit; varying float vA, vL, vK, vR; varying vec3 vC, vV;
+        vertexShader: G.SUN + G.LAMP + `varying vec3 vLamp; attribute vec4 data; attribute vec3 tint; uniform float uPx, uLit; varying float vA, vL, vK, vR; varying vec3 vC, vV;
           void main() {
             vec4 m = viewMatrix * vec4(position, 1.); gl_Position = data.x > 0. ? projectionMatrix * m : vec4(2., 2., 2., 1.);
             float px = uPx * data.y / max(.4, -m.z); gl_PointSize = clamp(px, 1., 150.); vA = data.x * smoothstep(.7, 3.2, -m.z) * min(1., px); // too small to draw: draw it fainter
-            vC = tint; vK = data.w; vR = data.z; vL = sunny(position) * uLit; vV = normalize(position - cameraPosition);
+            vC = tint; vK = data.w; vR = data.z; vL = sunny(position) * uLit; vLamp = lampAt(position, vec3(0., 1., 0.)); vV = normalize(position - cameraPosition);
           }`,
-        fragmentShader: `varying float vA, vL, vK, vR; varying vec3 vC, vV; uniform vec3 uHor, uGlow, uSunCol, uSunDir, uAir; uniform float uNight; uniform sampler2D uNoise;
+        fragmentShader: `varying vec3 vLamp; varying float vA, vL, vK, vR; varying vec3 vC, vV; uniform vec3 uHor, uGlow, uSunCol, uSunDir, uAir; uniform float uNight; uniform sampler2D uNoise;
           void main() {
             vec2 p = gl_PointCoord - .5; float r = length(p) * 2., a;
-            float back = pow(max(dot(vV, uSunDir), 0.), 6.); vec3 sun = uSunCol * vL, amb = uAir;
+            float back = pow(max(dot(vV, uSunDir), 0.), 6.); vec3 sun = uSunCol * vL, amb = uAir + vLamp * .8;
             if (vK > 2.5) { a = smoothstep(1., .15, r) * vA; if (a < .01) discard; gl_FragColor = vec4(vC * pow(min(vec3(1.), amb + sun * .8), vec3(.4545)), a); return; }
             if (vK > 1.5) { a = smoothstep(1., .55, r) * vA; if (a < .01) discard; gl_FragColor = linearToOutputTexel(vec4(min(vec3(1.), amb * 1.1 + sun * (.7 + back)), a)); return; }
             float cs = cos(vR * 6.283), sn = sin(vR * 6.283); vec2 q = mat2(cs, sn, -sn, cs) * p; vec4 t = texture2D(uNoise, q * .16 + vR * 7.31), f = texture2D(uNoise, q * .42 + vR * 3.7);
