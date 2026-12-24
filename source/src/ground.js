@@ -1,6 +1,6 @@
 /* ground.js: draws the snow. The mountain is cut into square tiles, fine ones near the camera and coarser ones further off,
    built a few at a time so nothing ever stops. Light on the big shapes comes from maps, so a tile changing detail never flickers. */
-import * as THREE from 'three';
+import * as THREE from 'three'; import { makeSnow } from './snow.js';
 const G = window.G, { clamp, smooth } = G;
 const N = 40, V = N + 3, BASE = 56, TOP = 7; // squares along a tile, vertices with a border, size of the finest tile, number of sizes
 
@@ -47,14 +47,15 @@ export class Ground {
   snow() {
     const M = this.M, m = new THREE.MeshLambertMaterial({ color: '#ffffff' });
     return G.dress(m, {
-      key: 'ground', uniforms: { tMap: { value: this.tMap }, tPiste: { value: this.tPiste }, uSpan: { value: new THREE.Vector4(M.G, M.W / 2, M.H / 2, 0) }, uSize: { value: new THREE.Vector2(M.NX, M.NY) } },
-      fHead: `uniform sampler2D tMap, tPiste; uniform vec4 uSpan; uniform vec2 uSize; // graphics chips round off when they blend a map, which would turn fine grooves into tiles: blend this one by hand
+      key: 'ground', uniforms: { ...(this.close = makeSnow()), tMap: { value: this.tMap }, tPiste: { value: this.tPiste }, uSpan: { value: new THREE.Vector4(M.G, M.W / 2, M.H / 2, 0) }, uSize: { value: new THREE.Vector2(M.NX, M.NY) } },
+      fHead: `uniform sampler2D tMap, tPiste, tGrain, tDrift, tCuts; uniform vec4 uSpan; uniform vec2 uSize; // graphics chips round off when they blend a map, which would turn fine grooves into tiles: blend this one by hand
       float edge_(vec2 uv) { vec2 p = uv * uSize - .5; ivec2 i = ivec2(floor(p)), m = ivec2(uSize) - 1; vec2 f = p - floor(p); float a = texelFetch(tPiste, clamp(i, ivec2(0), m), 0).r, b = texelFetch(tPiste, clamp(i + ivec2(1, 0), ivec2(0), m), 0).r, c = texelFetch(tPiste, clamp(i + ivec2(0, 1), ivec2(0), m), 0).r, d = texelFetch(tPiste, clamp(i + ivec2(1, 1), ivec2(0), m), 0).r; return mix(mix(a, b, f.x), mix(c, d, f.x), f.y); }
+      vec3 slope_(vec4 t) { return vec3(t.rg * 2. - 1.00392, t.b * 2. - 1.); }
       float hs(vec2 p) { return fract(sin(dot(p, vec2(12.9898, 78.233))) * 43758.5453); }`,
       fColor: `
         float dist_ = distance(vW, cameraPosition); vec2 uv_ = (vec2(vW.x + uSpan.y, vW.z + uSpan.z) / uSpan.x + .5) / uSize;
         vec4 map_ = texture2D(tMap, uv_); float sd_ = (edge_(uv_) * 255. - 80.) * .25;
-        vec4 nA_ = texture2D(uNoise, vW.xz * .012), nB_ = texture2D(uNoise, vW.xz * .085), nC_ = texture2D(uNoise, vW.xz * .55), nD_ = texture2D(uNoise, vW.xz * .0021); vec2 cp_ = abs(vWN.x) > abs(vWN.z) ? vW.zy : vW.xy; vec4 rA_ = texture2D(uNoise, cp_ * vec2(.011, .019)), rB_ = texture2D(uNoise, cp_ * vec2(.06, .11));
+        vec4 nA_ = texture2D(uNoise, vW.xz * .012), nB_ = texture2D(uNoise, vW.xz * .085), nD_ = texture2D(uNoise, vW.xz * .0021); vec2 cp_ = abs(vWN.x) > abs(vWN.z) ? vW.zy : vW.xy; vec4 rA_ = texture2D(uNoise, cp_ * vec2(.011, .019)), rB_ = texture2D(uNoise, cp_ * vec2(.06, .11));
         float soft_ = clamp(dist_ * .02, .35, 6.); float groom_ = 1. - smoothstep(-soft_, soft_, sd_ + (nB_.r - .5) * 1.6);
         vec2 mn_ = (map_.rg * 255. - 128.) / 127.; vec3 big_ = normalize(vec3(mn_.x, sqrt(max(.02, 1. - dot(mn_, mn_))), mn_.y));
         float far_ = smoothstep(70., 190., dist_); vec3 wnA_ = normalize(mix(normalize(vWN), big_, far_));
@@ -65,7 +66,12 @@ export class Ground {
         float pass_ = sd_ / 4.6, seam_ = abs(fract(pass_) - .5);
         snow_ *= 1. - groom_ * (.022 * step(.5, fract(pass_ * .5)) + .03 * smoothstep(.45, .5, seam_)) * (1. - smoothstep(90., 420., dist_));
         vec2 tx_ = 1. / uSize; float sx_ = (texture2D(tPiste, uv_ + vec2(tx_.x, 0.)).r - texture2D(tPiste, uv_ - vec2(tx_.x, 0.)).r) * 63.75, sz_ = (texture2D(tPiste, uv_ + vec2(0., tx_.y)).r - texture2D(tPiste, uv_ - vec2(0., tx_.y)).r) * 63.75, true_ = smoothstep(.8, .97, length(vec2(sx_, sz_)) / (2. * uSpan.x)); // where the distance grows evenly the lines run straight
-        float fw_ = fwidth(sd_), fine_ = 1. - smoothstep(.02, .06, fw_), wide_ = (1. - fine_) * (1. - smoothstep(.07, .26, fw_)); float cloth_ = true_ * groom_; float cord_ = sin(sd_ * 46.) * fine_ + sin(sd_ * 13.1) * wide_ * .7; snow_ *= 1. + .045 * cord_ * cloth_;
+        float fw_ = fwidth(sd_), fine_ = 1. - smoothstep(.02, .06, fw_), wide_ = (1. - fine_) * (1. - smoothstep(.07, .26, fw_)); float cloth_ = true_ * groom_; float cord_ = sin(sd_ * 46.) * fine_ + sin(sd_ * 13.1) * wide_ * .7; // pistes get skied out: old tracks cross the corduroy, more in some places than others. off them, tracks thin out with distance and the wind has been at work
+        float used_ = smoothstep(.34, .62, nA_.r * .6 + nD_.r * .45), trod_ = mix(smoothstep(26., 2., sd_) * smoothstep(.4, .6, nD_.r) * .85, .3 + .7 * used_, groom_); cloth_ *= 1. - .8 * used_ * step(.0, groom_);
+        vec3 gr_ = slope_(texture2D(tGrain, vW.xz * .3846)), gs_ = slope_(texture2D(tGrain, mat2(.8, .6, -.6, .8) * vW.xz * .061)), dr_ = slope_(texture2D(tDrift, vW.xz * .0556)), cu_ = slope_(texture2D(tCuts, vW.xz * .0333));
+        float wild_ = (1. - groom_) * (1. - rock_), blown_ = wild_ * mix(.3, 1., smoothstep(.42, .6, nA_.r));
+        snow_ *= 1. + gr_.z * .05 + cu_.z * .09 * trod_ + dr_.z * .035 * blown_; // hollows are a little darker
+        snow_ *= 1. + .045 * cord_ * cloth_;
         // from far away a piste is a smooth, slightly brighter ribbon
         snow_ *= mix(.955, 1.03, groom_ * smoothstep(150., 700., dist_) + (1. - smoothstep(150., 700., dist_)));
         vec3 stone_ = mix(vec3(.13, .12, .135), vec3(.44, .405, .39), clamp(rB_.r * .62 + rA_.r * .5 - .08, 0., 1.)); stone_ *= .82 + .3 * smoothstep(.3, .7, fract(vW.y * .045 + rA_.r * 1.7)); // layers in the cliff
@@ -74,20 +80,21 @@ export class Ground {
         float wd_ = map_.a * smoothstep(1500., 2500., dist_); wd_ = clamp(wd_ * 1.35 - (nB_.r - .5) * .7 * wd_, 0., 1.); vec4 nE_ = texture2D(uNoise, vW.xz * .031); vec3 trees_ = mix(vec3(.022, .075, .092), vec3(.2, .36, .44), smoothstep(.3, .75, nE_.r * .4 + nA_.r * .45 + nD_.r * .15)); diffuseColor.rgb = mix(diffuseColor.rgb, trees_, wd_ * .9);
         vec2 sun2_ = texture2D(tSun, uv_).rg; float sunny0_ = mix(sun2_.x, sun2_.y, uSunK); float under_ = map_.a * (1. - smoothstep(1500., 2500., dist_)) * .42;`,
       fNormal: `
-        float bump_ = (1. - groom_) * .5 * (1. - smoothstep(40., 260., dist_));
-        vec2 pn_ = ((nB_.gb - .5) * .8 + (nC_.gb - .5) * .5) * bump_ + (nA_.gb - .5) * .22 + rock_ * (rB_.gb - .5) * 1.5; vec3 wn2_ = normalize(wnA_ + vec3(-pn_.x, rock_ * (rA_.g - .5) * .9, -pn_.y) + vec3(sx_, 0., sz_) / (2. * uSpan.x) * cord_ * .11 * cloth_);
+        vec2 pn_ = gr_.xy * .34 * (1. - rock_) + gs_.xy * mix(.12, .3, wild_) + dr_.xy * .42 * blown_ + cu_.xy * .5 * trod_ * (1. - rock_) + (nA_.gb - .5) * .22 + (nB_.gb - .5) * .18 * wild_ + rock_ * (rB_.gb - .5) * 1.5; vec3 wn2_ = normalize(wnA_ + vec3(-pn_.x, rock_ * (rA_.g - .5) * .9, -pn_.y) + vec3(sx_, 0., sz_) / (2. * uSpan.x) * cord_ * .11 * cloth_);
         normal = normalize((viewMatrix * vec4(wn2_, 0.)).xyz);`,
       fLight: `
         vec3 view_ = normalize(cameraPosition - vW), half_ = normalize(view_ + uSunDir); float lit_ = smoothstep(.15, .85, sunny0_);
-        float shape_ = 1. + (1. - rock_) * (dot(wn2_.xz - vec2(0.), vec2(.55, .62)) * .55 + (nA_.r - .5) * .16 + (nB_.r - .5) * .12 * (1. - groom_ * .5) + (nD_.r - .5) * .2); shape_ = clamp(shape_, .62, 1.4); // the sky is brighter on one side, which is what gives shaded snow its form
+        float shape_ = 1. + (1. - rock_) * (dot(wn2_.xz - vec2(0.), vec2(.55, .62)) * .55 + (nA_.r - .5) * .16 + (nB_.r - .5) * .06 + (nD_.r - .5) * .16 + gr_.z * .1); shape_ = clamp(shape_, .62, 1.4); // the sky is brighter on one side, which is what gives shaded snow its form
         vec3 direct_ = reflectedLight.directDiffuse * lit_ * (1. - under_ * .55); float sunny_ = clamp(dot(direct_, vec3(.4)) * 1.6, 0., 1.);
-        outgoingLight = direct_ * mix(1.62, 1.1, rock_) + reflectedLight.indirectDiffuse * (1. - under_ * .5) * shape_; outgoingLight = mix(outgoingLight, 1. - exp(-outgoingLight * 1.35), smoothstep(.45, 1.1, outgoingLight)); // snow scatters light until it glows
+        outgoingLight = direct_ * mix(1.62, 1.1, rock_) + mix(reflectedLight.indirectDiffuse, vec3(dot(reflectedLight.indirectDiffuse, vec3(.3, .5, .2))), .2) * 1.16 * (1. - under_ * .5) * shape_; outgoingLight = mix(outgoingLight, 1. - exp(-outgoingLight * 1.35), smoothstep(.45, 1.1, outgoingLight)); // snow scatters light until it glows
         // low sun glancing off the snow, and a little light coming through the crests
         outgoingLight += uSunCol * uSpec * pow(max(dot(wn2_, half_), 0.), 22.) * sunny_ * (1. - rock_) * 1.2;
         outgoingLight += uSunCol * .05 * pow(max(dot(-view_, uSunDir), 0.), 3.) * lit_ * (1. - rock_);
-        vec2 gp_ = vW.xz * 34.; vec2 cell_ = floor(gp_); float tw_ = hs(mod(cell_, 611.));
-        float glit_ = smoothstep(.42, .1, length(fract(gp_) - .5)) * step(.94, fract(tw_ * 7. + dot(view_, vec3(11., 7., 13.)) * (1. + tw_))) * step(.84, hs(mod(cell_ + 5., 577.)));
-        outgoingLight += glit_ * uSunCol * sunny_ * 1.1 * (1. - smoothstep(6., 20., dist_)) * (1. - rock_) * (1. - groom_ * .5);`,
+        // glitter: every crystal is a tiny mirror, and only the few that happen to point the right way flash. far off, the cells grow so they never get smaller than a pixel
+        float lg_ = max(0., log2(max(length(fwidth(vW.xz)) * 26., .0001))), lo_ = floor(lg_); vec3 glim_ = vec3(0.);
+        for (int k_ = 0; k_ < 2; k_++) { float z_ = exp2(-(lo_ + float(k_))) * 42.; vec2 gp_ = vW.xz * z_ + float(k_) * 17.3, cell_ = mod(floor(gp_), 611.); float a_ = hs(cell_), b_ = hs(cell_ + 7.7), c_ = hs(cell_ + 3.1); vec2 off_ = (vec2(a_, b_) - .5) * .5; float face_ = abs(fract(a_ * 9. + b_ * 5. + dot(view_, vec3(17., 23., 19.)) * (.6 + c_)) - .5) * 2.; float w_ = k_ == 0 ? 1. - fract(lg_) : fract(lg_);
+          glim_ += w_ * smoothstep(.34, .06, length(fract(gp_) - .5 - off_)) * smoothstep(.965, 1., face_) * step(.55, c_) * mix(vec3(1.), .55 + .9 * vec3(a_, .75 - abs(a_ - .5), 1. - a_), .35); }
+        outgoingLight += glim_ * (uSunCol * sunny_ * 2.6 + vec3(.10, .12, .16) * (1. - sunny_)) * (1. - smoothstep(30., 90., dist_)) * (1. - rock_) * (1. - groom_ * .35);`,
     });
   }
   index() { // the grid plus a skirt that hides the join between coarse and fine

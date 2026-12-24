@@ -3,26 +3,45 @@
   const G = root.G;
   const { clamp } = G;
 
-  /* Two lines behind each skier. Every skier owns a ring of short quads that is written over as it fills. */
+  /* Two grooves behind each skier. Every skier owns a ring of short quads that is written over as it fills. Each quad knows which way
+     is across and how wide the ski was, so the light can work out a flat floor, two walls and the snow pushed up along the edges. */
+  const RIM = 0.085; // how far the pushed-up snow reaches past the edge of the ski, in metres
   class Tracks {
     constructor(scene, people, segs, keep = [14, 26, 0.012]) {
       this.segs = segs; this.people = people;
-      const n = people * 2 * segs * 4;
-      this.pos = new THREE.BufferAttribute(new Float32Array(n * 3), 3); this.born = new THREE.BufferAttribute(new Float32Array(n * 2).fill(-999), 2);
-      this.pos.setUsage(THREE.DynamicDrawUsage); this.born.setUsage(THREE.DynamicDrawUsage);
+      const n = people * 2 * segs * 4, at = (k, v) => { const b = new THREE.BufferAttribute(new Float32Array(n * k).fill(v || 0), k); b.setUsage(THREE.DynamicDrawUsage); return b; };
+      this.pos = at(3); this.born = at(2, -999); this.side = at(4);
       const idx = new Uint32Array((n / 4) * 6);
       for (let i = 0; i < n / 4; i++) idx.set([i * 4, i * 4 + 1, i * 4 + 2, i * 4 + 2, i * 4 + 1, i * 4 + 3], i * 6);
-      const g = new THREE.BufferGeometry(); g.setIndex(new THREE.BufferAttribute(idx, 1)); g.setAttribute('position', this.pos); g.setAttribute('born', this.born);
-      this.mesh = new THREE.Mesh(g, new THREE.ShaderMaterial({
-        uniforms: { ...G.U, uNow: { value: 0 }, uKeep: { value: new THREE.Vector3(...keep) } }, transparent: true, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -3, polygonOffsetUnits: -6, side: THREE.DoubleSide,
-        vertexShader: 'attribute vec2 born; uniform float uNow; uniform vec3 uKeep; varying float vA, vS; void main(){ vec4 m = viewMatrix * vec4(position, 1.); gl_Position = projectionMatrix * m; float age = uNow - born.x; vA = born.y * (1. - smoothstep(uKeep.x, uKeep.y, age)) * exp(m.z * uKeep.z); vS = float(gl_VertexID % 2); }',
-        fragmentShader: 'varying float vA, vS; uniform vec3 uTop, uMid; void main(){ float e = 1. - abs(vS - .5) * .9; gl_FragColor = vec4(mix(uTop, uMid, .45) * .8, vA * e); }',
-      }));
+      const g = new THREE.BufferGeometry(); g.setIndex(new THREE.BufferAttribute(idx, 1)); g.setAttribute('position', this.pos); g.setAttribute('normal', new THREE.BufferAttribute(new Float32Array(n * 3).map((_, i) => (i % 3 === 1 ? 1 : 0)), 3)); g.setAttribute('born', this.born); g.setAttribute('side', this.side);
+      this.now = 0; this.u = { uNow: { value: 0 }, uKeep: { value: new THREE.Vector3(...keep) } };
+      const mat = G.dress(new THREE.MeshLambertMaterial({ color: '#ffffff', transparent: true, depthWrite: false, side: THREE.DoubleSide, polygonOffset: true, polygonOffsetFactor: -3, polygonOffsetUnits: -6 }), {
+        key: 'tracks', uniforms: this.u,
+        vHead: 'attribute vec2 born; attribute vec4 side; uniform float uNow; uniform vec3 uKeep; varying float vA, vH; varying vec4 vS;',
+        vEnd: 'float age_ = uNow - born.x; vA = born.y * (1. - smoothstep(uKeep.x, uKeep.y, age_)) * exp((viewMatrix * vec4(vW, 1.)).z * uKeep.z); vS = side; vH = side.w; if (vA < .004) gl_Position = vec4(2., 2., 2., 1.);',
+        fHead: `varying float vA, vH; varying vec4 vS; float sm_(float a, float b, float x) { return smoothstep(a, b, x); }`,
+        fColor: `
+          vec2 across_ = normalize(vS.xy + vec2(1e-5, 0.)); float u_ = vS.z, m_ = abs(u_), w_ = vH; // metres from the middle, and half the width of the ski
+          vec2 along_ = vec2(-across_.y, across_.x); vec4 t1_ = texture2D(uNoise, vec2(u_ * 2.3, dot(vW.xz, along_) * .035)), t2_ = texture2D(uNoise, vW.xz * 1.9);
+          float edge_ = w_ + (t2_.r - .5) * .03; float floor_ = 1. - sm_(edge_ - .035, edge_ + .012, m_), rim_ = sm_(edge_, edge_ + .03, m_) * (1. - sm_(edge_ + .035, edge_ + ${RIM.toFixed(3)}, m_));
+          float deep_ = min(1., vA * 1.5), mask_ = 1. - sm_(edge_ + .05, edge_ + ${RIM.toFixed(3)}, m_);
+          diffuseColor.rgb = vec3(.925, .945, .985) * (1. - floor_ * .075 * deep_ - floor_ * (t1_.r - .5) * .16 + rim_ * .03);`,
+        fNormal: `
+          vec3 flat_ = normalize(cross(dFdx(vW), dFdy(vW))); if (flat_.y < 0.) flat_ = -flat_;
+          float wall_ = sm_(edge_ - .05, edge_ - .012, m_) * (1. - sm_(edge_ - .004, edge_ + .022, m_)), out_ = sm_(edge_ + .018, edge_ + .036, m_) * (1. - sm_(edge_ + .045, edge_ + ${RIM.toFixed(3)}, m_));
+          float tip_ = sign(u_) * (-wall_ * 1.5 + out_ * .75) * deep_ + floor_ * (t1_.g - .5) * .55; vec3 wn2_ = normalize(flat_ + vec3(across_.x, 0., across_.y) * tip_ + vec3(t2_.g - .5, 0., t2_.b - .5) * .3 * (1. - floor_ * .6));
+          normal = normalize((viewMatrix * vec4(wn2_, 0.)).xyz);`,
+        fLight: `
+          vec3 direct_ = reflectedLight.directDiffuse; float ind_ = dot(reflectedLight.indirectDiffuse, vec3(.3, .5, .2)); // lit the same way as the snow around it
+          outgoingLight = direct_ * 1.62 + mix(reflectedLight.indirectDiffuse, vec3(ind_), .2) * 1.16 * (1. + dot(wn2_.xz, vec2(.55, .62)) * .55) * (1. - (floor_ * .1 + wall_ * .16) * deep_); outgoingLight = mix(outgoingLight, 1. - exp(-outgoingLight * 1.35), smoothstep(.45, 1.1, outgoingLight));
+          diffuseColor.a = mask_ * smoothstep(0., .22, vA) * .96;`,
+      });
+      this.mesh = new THREE.Mesh(g, mat); this.mesh.receiveShadow = true;
       this.mesh.frustumCulled = false; this.mesh.renderOrder = 2; scene.add(this.mesh);
-      this.head = new Int32Array(people * 2); this.last = Array.from({ length: people * 2 }, () => null); this.now = 0;
+      this.head = new Int32Array(people * 2); this.last = Array.from({ length: people * 2 }, () => null);
     }
     clear() { this.born.array.fill(-999); this.born.clearUpdateRanges(); this.born.needsUpdate = true; this.last.fill(null); this.head.fill(0); }
-    begin(dt) { this.now += dt; this.mesh.material.uniforms.uNow.value = this.now; this.pos.clearUpdateRanges(); this.born.clearUpdateRanges(); }
+    begin(dt) { this.now += dt; this.u.uNow.value = this.now; this.pos.clearUpdateRanges(); this.born.clearUpdateRanges(); this.side.clearUpdateRanges(); }
     // side is 0 or 1; p is the middle of the ski, dir the way it travels, a how deep it cuts
     lay(who, side, p, hw, a, h) {
       const k = who * 2 + side, L = this.last[k];
@@ -31,20 +50,20 @@
       const dx = p.x - L.x, dz = p.z - L.z, d = Math.hypot(dx, dz);
       if (d < 0.55) return;
       if (d > 6) { this.last[k] = { x: p.x, z: p.z, a: null }; return; }
-      const nx = (-dz / d) * hw, nz = (dx / d) * hw, y = 0.035;
-      const b = [p.x + nx, h(p.x + nx, -(p.z + nz)) + y, p.z + nz, p.x - nx, h(p.x - nx, -(p.z - nz)) + y, p.z - nz];
+      const ax = -dz / d, az = dx / d, W = hw + RIM, nx = ax * W, nz = az * W, y = 0.035;
+      const b = [p.x + nx, h(p.x + nx, -(p.z + nz)) + y, p.z + nz, p.x - nx, h(p.x - nx, -(p.z - nz)) + y, p.z - nz], s = [ax, az, W, hw, ax, az, -W, hw];
       if (L.a) {
         const i = k * this.segs + this.head[k]; this.head[k] = (this.head[k] + 1) % this.segs;
-        this.pos.array.set(L.a, i * 12); this.pos.array.set(b, i * 12 + 6);
+        this.pos.array.set(L.a, i * 12); this.pos.array.set(b, i * 12 + 6); this.side.array.set(L.s, i * 16); this.side.array.set(s, i * 16 + 8);
         for (let v = 0; v < 4; v++) { this.born.array[(i * 4 + v) * 2] = this.now; this.born.array[(i * 4 + v) * 2 + 1] = v < 2 ? L.al : a; }
-        this.pos.addUpdateRange(i * 12, 12); this.born.addUpdateRange(i * 8, 8); this.pos.needsUpdate = this.born.needsUpdate = true;
+        this.pos.addUpdateRange(i * 12, 12); this.born.addUpdateRange(i * 8, 8); this.side.addUpdateRange(i * 16, 16); this.pos.needsUpdate = this.born.needsUpdate = this.side.needsUpdate = true;
       }
-      this.last[k] = { x: p.x, z: p.z, a: b, al: a };
+      this.last[k] = { x: p.x, z: p.z, a: b, s, al: a };
     }
   }
 
   /* Snow in the air. Four kinds: powder (a soft ragged puff that hangs and drifts), thrown snow (the same but denser, and it flies and falls), grains (small hard bits that fly and drop) and paper (confetti). */
-  const POWDER = 0, THROWN = 1, GRAIN = 2, PAPER = 3;
+  const GREY = new THREE.Color(), POWDER = 0, THROWN = 1, GRAIN = 2, PAPER = 3;
   class Spray {
     constructor(scene, n) {
       this.n = n; this.i = 0; this.live = 0; this.busy = false;
@@ -64,11 +83,11 @@
             vec2 p = gl_PointCoord - .5; float r = length(p) * 2., a;
             if (vK > 2.5) { a = smoothstep(1., .15, r) * vA; if (a < .01) discard; gl_FragColor = vec4(vC, a); return; }
             float back = pow(max(dot(vV, uSunDir), 0.), 6.); vec3 sun = uSunCol * vL, amb = uAir;
-            if (vK > 1.5) { a = smoothstep(1., .55, r) * vA; if (a < .01) discard; gl_FragColor = linearToOutputTexel(vec4(min(vec3(1.), amb * .92 + sun * (.5 + back)), a)); return; }
+            if (vK > 1.5) { a = smoothstep(1., .55, r) * vA; if (a < .01) discard; gl_FragColor = linearToOutputTexel(vec4(min(vec3(1.), amb * 1.1 + sun * (.7 + back)), a)); return; }
             float cs = cos(vR * 6.283), sn = sin(vR * 6.283); vec2 q = mat2(cs, sn, -sn, cs) * p; vec4 t = texture2D(uNoise, q * .16 + vR * 7.31), f = texture2D(uNoise, q * .42 + vR * 3.7);
             float body = smoothstep(1., mix(.1, .5, vK), r + (t.r - .5) * 1.5 + (f.r - .5) * mix(.7, 1.2, vK)); a = body * (.55 + .75 * f.r) * vA; if (a < .008) discard;
             float up = clamp(.6 - p.y * .7 + (t.r - .5) * .9, 0., 1.); // lit from above, darker underneath
-            gl_FragColor = linearToOutputTexel(vec4(min(vec3(1.), amb * (.74 + .3 * up) + sun * (.24 + .42 * up + back * .8)), min(1., a)));
+            gl_FragColor = linearToOutputTexel(vec4(min(vec3(1.), amb * (.86 + .4 * up) + sun * (.36 + .6 * up + back * .8)) * (1. + .4 * uStars), min(1., a)));
           }`,
       }));
       this.pts.frustumCulled = false; this.pts.renderOrder = 12; scene.add(this.pts);
@@ -88,7 +107,7 @@
       for (let k = 0; k < n; k++) this.emit(x + (Math.random() - 0.5) * 16, y + 4 + Math.random() * 3, z + (Math.random() - 0.5) * 3, (Math.random() - 0.5) * 6, 3 + Math.random() * 6, (Math.random() - 0.5) * 6, 0.09 + Math.random() * 0.07, 3 + Math.random() * 2, cs[k % 5]);
     }
     update(dt, px, air) {
-      const { p, v, d, life, max, sz, kind } = this, u = this.pts.material.uniforms; u.uPx.value = px; if (air) u.uAir.value.copy(air.color).multiplyScalar(air.intensity * 0.36); this.pts.visible = this.busy; if (!this.busy) return;
+      const { p, v, d, life, max, sz, kind } = this, u = this.pts.material.uniforms; u.uPx.value = px; if (air) { const c = u.uAir.value.copy(air.color), l = c.r * 0.3 + c.g * 0.5 + c.b * 0.2; c.lerp(GREY.setRGB(l, l, l), 0.4).multiplyScalar(air.intensity * 0.5); } this.pts.visible = this.busy; if (!this.busy) return;
       const DR = [Math.exp(-2.6 * dt), Math.exp(-0.9 * dt), Math.exp(-0.5 * dt), Math.exp(-1.6 * dt)], GR = [4.2 * dt, 9.2 * dt, 9.8 * dt, 2.15 * dt]; let any = false;
       for (let i = 0; i < this.n; i++) {
         const a = i * 3, b = i * 4; if (life[i] <= 0) { if (d[b] !== 0) { d[b] = 0; any = true; } continue; }
