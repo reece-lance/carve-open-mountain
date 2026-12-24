@@ -5,30 +5,34 @@
 
   /* Two grooves behind each skier. Every skier owns a ring of short quads that is written over as it fills. Each quad knows which way
      is across and how wide the ski was, so the light can work out a flat floor, two walls and the snow pushed up along the edges. */
-  const RIM = 0.085; // how far the pushed-up snow reaches past the edge of the ski, in metres
+  const RIM = 0.05; // how far the pushed-up snow reaches past the edge of the ski, in metres
   class Tracks {
     constructor(scene, people, segs, keep = [14, 26, 0.012]) {
       this.segs = segs; this.people = people;
       const n = people * 2 * segs * 4, at = (k, v) => { const b = new THREE.BufferAttribute(new Float32Array(n * k).fill(v || 0), k); b.setUsage(THREE.DynamicDrawUsage); return b; };
-      this.pos = at(3); this.born = at(3, -999); /* when, how deep, and how far along the track */ this.side = at(4);
+      this.pos = at(3); this.born = at(3, -999); /* when, how deep, and how far along the track */ this.side = at(4); this.lie = at(3); /* how the ground lies here, and how far off the piste it is: bare rock takes no track */
       const idx = new Uint32Array((n / 4) * 6);
       for (let i = 0; i < n / 4; i++) idx.set([i * 4, i * 4 + 1, i * 4 + 2, i * 4 + 2, i * 4 + 1, i * 4 + 3], i * 6);
-      const g = new THREE.BufferGeometry(); g.setIndex(new THREE.BufferAttribute(idx, 1)); g.setAttribute('position', this.pos); g.setAttribute('normal', new THREE.BufferAttribute(new Float32Array(n * 3).map((_, i) => (i % 3 === 1 ? 1 : 0)), 3)); g.setAttribute('born', this.born); g.setAttribute('side', this.side);
+      const g = new THREE.BufferGeometry(); g.setIndex(new THREE.BufferAttribute(idx, 1)); g.setAttribute('position', this.pos); g.setAttribute('normal', new THREE.BufferAttribute(new Float32Array(n * 3).map((_, i) => (i % 3 === 1 ? 1 : 0)), 3)); g.setAttribute('born', this.born); g.setAttribute('side', this.side); g.setAttribute('lie', this.lie);
       this.now = 0; this.u = { uNow: { value: 0 }, uKeep: { value: new THREE.Vector3(...keep) } };
       const mat = G.dress(new THREE.MeshLambertMaterial({ color: '#ffffff', depthWrite: false, side: THREE.DoubleSide, blending: THREE.CustomBlending, blendSrc: THREE.SrcAlphaFactor, blendDst: THREE.OneMinusSrcAlphaFactor }), { // drawn after the snow and before the people, so it can lie well clear of the snow without ever covering a ski
         key: 'tracks', uniforms: this.u,
-        vHead: 'attribute vec3 born; attribute vec4 side; uniform float uNow; uniform vec3 uKeep, uSunDir; varying float vA, vH, vD; varying vec4 vS;',
-        vEnd: 'float age_ = uNow - born.x; vA = born.y * (1. - smoothstep(uKeep.x, uKeep.y, age_)) * exp((viewMatrix * vec4(vW, 1.)).z * uKeep.z); vS = side; vH = side.w; vD = born.z; { vec4 e_ = viewMatrix * vec4(vW, 1.); float r_ = length(e_.xyz); gl_Position.z = (projectionMatrix * vec4(e_.xyz * (1. - min(.4, (.12 + r_ * .012) / r_)), 1.)).z / (projectionMatrix * vec4(e_.xyz * (1. - min(.4, (.12 + r_ * .012) / r_)), 1.)).w * gl_Position.w; } if (vA < .004) gl_Position = vec4(2., 2., 2., 1.); transformed += uSunDir * .3;', // look for shadows a little way up towards the sun, or the snow shades itself in stripes
-        fHead: `varying float vA, vH, vD; varying vec4 vS; float sm_(float a, float b, float x) { return smoothstep(a, b, x); }`,
+        vHead: 'attribute vec3 born, lie; varying vec3 vLie; attribute vec4 side; uniform float uNow; uniform vec3 uKeep, uSunDir; varying float vA, vH, vD; varying vec4 vS;',
+        vEnd: 'float age_ = uNow - born.x; vA = born.y * (1. - smoothstep(uKeep.x, uKeep.y, age_)) * exp((viewMatrix * vec4(vW, 1.)).z * uKeep.z); vS = side; vLie = lie; vH = side.w; vD = born.z; { vec4 e_ = viewMatrix * vec4(vW, 1.); float r_ = length(e_.xyz); gl_Position.z = (projectionMatrix * vec4(e_.xyz * (1. - min(.4, (.12 + r_ * .012) / r_)), 1.)).z / (projectionMatrix * vec4(e_.xyz * (1. - min(.4, (.12 + r_ * .012) / r_)), 1.)).w * gl_Position.w; } if (vA < .004) gl_Position = vec4(2., 2., 2., 1.); transformed += uSunDir * .3;', // look for shadows a little way up towards the sun, or the snow shades itself in stripes
+        fHead: `varying vec3 vLie; varying float vA, vH, vD; varying vec4 vS; float sm_(float a, float b, float x) { return smoothstep(a, b, x); }`,
         fColor: `
           vec2 across_ = normalize(vS.xy + vec2(1e-5, 0.)); float u_ = vS.z, m_ = abs(u_), w_ = vH; // metres from the middle, and half the width of the ski
           vec4 t1_ = texture2D(uNoise, vec2(u_ * 2.3, vD * .035)), t2_ = texture2D(uNoise, vW.xz * 1.9);
-          float edge_ = w_ + (t2_.r - .5) * .03; float floor_ = 1. - sm_(edge_ - .035, edge_ + .012, m_), rim_ = sm_(edge_, edge_ + .03, m_) * (1. - sm_(edge_ + .035, edge_ + ${RIM.toFixed(3)}, m_));
-          float deep_ = min(1., vA * 1.5), mask_ = 1. - sm_(edge_ + .05, edge_ + ${RIM.toFixed(3)}, m_);
+          float px_ = min(.2, fwidth(u_)), a_ = px_ * .5, fine_ = min(1., .03 / max(px_, .001)); // how much snow one dot of the screen covers: from far off the walls blend into a soft line instead of breaking into dashes
+          float edge_ = w_ + (t2_.r - .5) * min(.014, w_ * .5), wl_ = min(.02, w_ * .55 + .004);
+          float floor_ = 1. - sm_(edge_ - wl_ - a_, edge_ + .006 + a_, m_), rim_ = sm_(edge_ - a_, edge_ + .014 + a_, m_) * (1. - sm_(edge_ + .02, edge_ + ${RIM.toFixed(3)}, m_)) * fine_;
+          vec3 gn_ = vec3(vLie.x, sqrt(max(.02, 1. - dot(vLie.xy, vLie.xy))), vLie.y); vec2 cp_ = abs(gn_.x) > abs(gn_.z) ? vW.zy : vW.xy; // the same sum the ground does to decide where rock shows through
+          float bare_ = smoothstep(.735, .64, gn_.y + (texture2D(uNoise, cp_ * vec2(.06, .11)).r - .5) * .24 + (texture2D(uNoise, cp_ * vec2(.011, .019)).r - .5) * .34 + (texture2D(uNoise, vW.xz * .0021).r - .5) * .16) * smoothstep(-.4, .4, vLie.z);
+          float deep_ = min(1., vA * 1.5), mask_ = (1. - sm_(edge_ + .02, edge_ + ${RIM.toFixed(3)}, m_)) * (1. - smoothstep(.12, .5, bare_));
           diffuseColor.rgb = vec3(.925, .945, .985) * (1. - floor_ * .075 * deep_ - floor_ * (t1_.r - .5) * .16 + rim_ * .03);`,
         fNormal: `
           vec3 flat_ = normalize((vec4(cross(dFdx(vViewPosition), dFdy(vViewPosition)), 0.) * viewMatrix).xyz); /* worked out from the camera, because kilometres from the middle of the map a phone cannot tell millimetres apart */ if (flat_.y < 0.) flat_ = -flat_;
-          float wall_ = sm_(edge_ - .05, edge_ - .012, m_) * (1. - sm_(edge_ - .004, edge_ + .022, m_)), out_ = sm_(edge_ + .018, edge_ + .036, m_) * (1. - sm_(edge_ + .045, edge_ + ${RIM.toFixed(3)}, m_));
+          float wall_ = sm_(edge_ - wl_ - .008 - a_, edge_ - .006, m_) * (1. - sm_(edge_ - .003, edge_ + .012 + a_, m_)) * fine_, out_ = sm_(edge_ + .008 - a_, edge_ + .018, m_) * (1. - sm_(edge_ + .026, edge_ + ${RIM.toFixed(3)} + a_, m_)) * fine_;
           float tip_ = sign(u_) * (-wall_ * 1.5 + out_ * .75) * deep_ + floor_ * (t1_.g - .5) * .55; vec3 wn2_ = normalize(flat_ + vec3(across_.x, 0., across_.y) * tip_ + vec3(t2_.g - .5, 0., t2_.b - .5) * .3 * (1. - floor_ * .6));
           normal = normalize((viewMatrix * vec4(wn2_, 0.)).xyz);`,
         fLight: `
@@ -40,26 +44,28 @@
       this.mesh.frustumCulled = false; this.mesh.renderOrder = 0.5; scene.add(this.mesh);
       this.head = new Int32Array(people * 2); this.last = Array.from({ length: people * 2 }, () => null);
     }
-    clear() { this.born.array.fill(-999); this.born.clearUpdateRanges(); this.born.needsUpdate = true; this.last.fill(null); this.head.fill(0); }
+    clear() { this.born.array.fill(-999); this.born.clearUpdateRanges(); this.born.addUpdateRange(0, this.born.array.length); this.born.needsUpdate = true; this.last.fill(null); this.head.fill(0); }
     begin(dt) { this.now += dt; this.u.uNow.value = this.now; } // three.js forgets each changed piece once it has been sent
-    // side is 0 or 1; p is where the ski last touches the snow, hw half as wide as it sweeps, a how deep it cuts, tx tz the way it is going.
+    // side is 0 or 1. F is what is touching the snow right now: a and b are its two outermost points across the way it is going (tx, tz),
+    // so a ski running straight draws from the corners of its tail, one on edge draws a pencil line, and one going sideways draws from tip to tail.
     // the newest piece reaches right up to the ski and is drawn again every frame until it is long enough to keep
-    lay(who, side, p, hw, a, h, tx, tz) {
+    lay(who, side, F, deep, h) {
       const k = who * 2 + side, L = this.last[k];
-      if (a <= 0) { this.last[k] = null; return; }
-      if (!L) { this.last[k] = { x: p.x, z: p.z, a: null, len: 0 }; return; }
-      const dx = p.x - L.x, dz = p.z - L.z, d = Math.hypot(dx, dz);
-      if (d < 0.02) return; const keep = d >= 0.5 || !L.a; if (!L.a && d < 0.12) return;
-      if (d > 6) { this.last[k] = { x: p.x, z: p.z, a: null }; return; }
-      const ax = tx === undefined ? -dz / d : -tz, az = tx === undefined ? dx / d : tx, W = hw + RIM, nx = ax * W, nz = az * W, y = 0.035;
-      const b = [p.x + nx, h(p.x + nx, -(p.z + nz)) + y, p.z + nz, p.x - nx, h(p.x - nx, -(p.z - nz)) + y, p.z - nz], s = [ax, az, W, hw, ax, az, -W, hw];
-      if (L.a) {
+      if (!F || deep <= 0) { this.last[k] = null; return; }
+      const { a: A, b: B, tx, tz } = F, x = (A.x + B.x) / 2, z = (A.z + B.z) / 2;
+      if (!L) { this.last[k] = { x, z, q: null, len: 0 }; return; }
+      const d = Math.hypot(x - L.x, z - L.z); if (d < 0.02 || (!L.q && d < 0.1)) return; if (d > 6) { this.last[k] = { x, z, q: null, len: 0 }; return; }
+      const ax = -tz, az = tx; let Ax = A.x, Az = A.z, Bx = B.x, Bz = B.z;
+      if (L.q) { if ((Ax - L.A[0]) * tx + (Az - L.A[1]) * tz < 0) [Ax, Az] = L.A; if ((Bx - L.B[0]) * tx + (Bz - L.B[1]) * tz < 0) [Bx, Bz] = L.B; } // neither edge of a track ever runs backwards
+      const hw = Math.max(0.012, ((Ax - Bx) * ax + (Az - Bz) * az) / 2), W = hw + RIM, y = 0.03, bend = L.q ? Math.abs(L.tx * tz - L.tz * tx) : 0, wide = L.q ? Math.max(hw / L.hw, L.hw / hw) : 1, keep = !L.q || d >= 0.5 || (d >= 0.14 && (bend > 0.05 || wide > 1.25));
+      const ox = Ax + ax * RIM, oz = Az + az * RIM, ix = Bx - ax * RIM, iz = Bz - az * RIM, q = [ox, h(ox, -oz) + y, oz, ix, h(ix, -iz) + y, iz], s = [ax, az, W, hw, ax, az, -W, hw], g = F.lie;
+      if (L.q) {
         const i = k * this.segs + this.head[k]; if (keep) this.head[k] = (this.head[k] + 1) % this.segs;
-        this.pos.array.set(L.a, i * 12); this.pos.array.set(b, i * 12 + 6); this.side.array.set(L.s, i * 16); this.side.array.set(s, i * 16 + 8);
-        for (let v = 0; v < 4; v++) this.born.array.set([this.now, v < 2 ? L.al : a, v < 2 ? L.len : L.len + d], (i * 4 + v) * 3);
-        this.pos.addUpdateRange(i * 12, 12); this.born.addUpdateRange(i * 12, 12); this.side.addUpdateRange(i * 16, 16); this.pos.needsUpdate = this.born.needsUpdate = this.side.needsUpdate = true;
+        this.pos.array.set(L.q, i * 12); this.pos.array.set(q, i * 12 + 6); this.side.array.set(L.s, i * 16); this.side.array.set(s, i * 16 + 8);
+        for (let v = 0; v < 4; v++) { this.born.array.set([this.now, v < 2 ? L.deep : deep, v < 2 ? L.len : L.len + d], (i * 4 + v) * 3); this.lie.array.set(v < 2 ? L.lie : g, (i * 4 + v) * 3); }
+        this.pos.addUpdateRange(i * 12, 12); this.born.addUpdateRange(i * 12, 12); this.lie.addUpdateRange(i * 12, 12); this.side.addUpdateRange(i * 16, 16); this.pos.needsUpdate = this.born.needsUpdate = this.side.needsUpdate = this.lie.needsUpdate = true;
       }
-      if (keep) this.last[k] = { x: p.x, z: p.z, a: b, s, al: a, len: ((L.len || 0) + d) % 1024 };
+      if (keep) this.last[k] = { x, z, q, s, A: [Ax, Az], B: [Bx, Bz], hw, tx, tz, lie: [...g], deep, len: ((L.len || 0) + (L.q ? d : 0)) % 1024 };
     }
   }
 
