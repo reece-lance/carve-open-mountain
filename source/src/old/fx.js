@@ -79,16 +79,16 @@
             float px = uPx * data.y / max(.4, -m.z); gl_PointSize = clamp(px, 1., 150.); vA = data.x * smoothstep(.7, 3.2, -m.z) * min(1., px); // too small to draw: draw it fainter
             vC = tint; vK = data.w; vR = data.z; vL = sunny(position) * uLit; vV = normalize(position - cameraPosition);
           }`,
-        fragmentShader: `varying float vA, vL, vK, vR; varying vec3 vC, vV; uniform vec3 uHor, uGlow, uSunCol, uSunDir, uAir; uniform float uStars; uniform sampler2D uNoise;
+        fragmentShader: `varying float vA, vL, vK, vR; varying vec3 vC, vV; uniform vec3 uHor, uGlow, uSunCol, uSunDir, uAir; uniform float uNight; uniform sampler2D uNoise;
           void main() {
             vec2 p = gl_PointCoord - .5; float r = length(p) * 2., a;
-            if (vK > 2.5) { a = smoothstep(1., .15, r) * vA; if (a < .01) discard; gl_FragColor = vec4(vC, a); return; }
             float back = pow(max(dot(vV, uSunDir), 0.), 6.); vec3 sun = uSunCol * vL, amb = uAir;
+            if (vK > 2.5) { a = smoothstep(1., .15, r) * vA; if (a < .01) discard; gl_FragColor = vec4(vC * pow(min(vec3(1.), amb + sun * .8), vec3(.4545)), a); return; }
             if (vK > 1.5) { a = smoothstep(1., .55, r) * vA; if (a < .01) discard; gl_FragColor = linearToOutputTexel(vec4(min(vec3(1.), amb * 1.1 + sun * (.7 + back)), a)); return; }
             float cs = cos(vR * 6.283), sn = sin(vR * 6.283); vec2 q = mat2(cs, sn, -sn, cs) * p; vec4 t = texture2D(uNoise, q * .16 + vR * 7.31), f = texture2D(uNoise, q * .42 + vR * 3.7);
             float body = smoothstep(1., mix(.1, .5, vK), r + (t.r - .5) * 1.5 + (f.r - .5) * mix(.7, 1.2, vK)); a = body * (.55 + .75 * f.r) * vA; if (a < .008) discard;
             float up = clamp(.6 - p.y * .7 + (t.r - .5) * .9, 0., 1.); // lit from above, darker underneath
-            gl_FragColor = linearToOutputTexel(vec4(min(vec3(1.), amb * (.86 + .4 * up) + sun * (.36 + .6 * up + back * .8)) * (1. + .4 * uStars), min(1., a)));
+            gl_FragColor = linearToOutputTexel(vec4(min(vec3(1.), amb * (.86 + .4 * up) + sun * (.36 + .6 * up + back * .8)) * (1. + .4 * uNight), min(1., a)));
           }`,
       }));
       this.pts.frustumCulled = false; this.pts.renderOrder = 12; scene.add(this.pts);

@@ -140,12 +140,12 @@ export class Ground {
     const geo = new THREE.BufferGeometry(); geo.setAttribute('position', new THREE.BufferAttribute(P, 3)); geo.setIndex(I); geo.computeVertexNormals();
     this.far = new THREE.Mesh(geo, new THREE.ShaderMaterial({ uniforms: this.U,
       vertexShader: 'varying vec3 vN, vP; void main(){ vN = normal; vP = position; gl_Position = projectionMatrix * viewMatrix * vec4(position, 1.); }',
-      fragmentShader: `varying vec3 vN, vP; uniform vec3 uFog, uHor, uGlow, uSunDir, uMid, uTop, uSunCol; uniform float uFogD, uStars, uHaze; uniform sampler2D uNoise;
+      fragmentShader: `varying vec3 vN, vP; uniform vec3 uFog, uHor, uGlow, uSunDir, uMid, uTop, uSunCol; uniform float uFogD, uNight, uHaze; uniform sampler2D uNoise;
         void main() {
           vec3 n = normalize(vN); vec4 a = texture2D(uNoise, vP.xz * .00042), b = texture2D(uNoise, vP.xz * .0023 + vP.y * .0011);
           n = normalize(n + vec3((a.g - .5) * .5 + (b.g - .5) * .22, 0., (a.b - .5) * .5 + (b.b - .5) * .22));
           float rock = smoothstep(.2, .4, 1. - n.y + (b.r - .5) * .34) * smoothstep(1300., 2100., vP.y), wood = smoothstep(2120., 1820., vP.y + (b.r - .5) * 620.) * smoothstep(.0, .13, 1. - n.y + (a.r - .5) * .22), l = smoothstep(.12, .72, max(dot(n, uSunDir), 0.));
-          vec3 shade = mix(uTop, uMid, .62) * .55 + uHor * .34, sun = pow(uSunCol, vec3(.4545)) * (1. - uStars * .72);
+          vec3 shade = mix(uTop, uMid, .62) * .55 + uHor * .34, sun = pow(uSunCol, vec3(.4545)) * (1. - uNight * .72);
           vec3 c = mix(shade + (sun - shade * .72) * l * .95, shade * vec3(.42, .4, .43) + sun * vec3(.3, .26, .25) * l, rock * .82); c = mix(c, shade * vec3(.38, .5, .5) + sun * vec3(.05, .07, .06) * l, wood * .85);
           vec3 r = vP - cameraPosition; float d = length(r); r /= d; float s = pow(max(dot(r, uSunDir), 0.), 5.); vec3 hz = mix(mix(uHor, uFog, .5), uGlow, s * .8);
           float f = 1. - exp(-d / 26000.); f = mix(f, 1., smoothstep(1100., 500., vP.y) * .35); f = max(f, (1. - exp(-pow(d * uFogD, 1.35))) * mix(.78, 1., smoothstep(.0009, .003, uFogD)) * uHaze);

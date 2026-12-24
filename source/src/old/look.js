@@ -24,6 +24,7 @@
     uTop: { value: RAW('#000') }, uMid: { value: RAW('#000') }, uHor: { value: RAW('#000') }, uFog: { value: RAW('#000') }, uGlow: { value: RAW('#000') },
     uSunDir: { value: new THREE.Vector3(0, 1, 0) }, uSunCol: { value: C('#fff') }, uFogD: { value: 0.001 }, uTime: { value: 0 }, uCloud: { value: 0 }, uStars: { value: 0 },
     uSea: { value: 0 }, uFlood: { value: 0 }, uSpec: { value: 0 }, uDisc: { value: 1 }, uNoise: { value: null }, uSnow: { value: 0 }, uFocus: { value: new THREE.Vector3() }, uWind: { value: new THREE.Vector3() }, uNear: { value: 50 }, uHaze: { value: 0.86 },
+    uAir: { value: new THREE.Color() }, uNight: { value: 0 }, // light from the whole sky, and how far into the night it is, whatever the weather
   };
 
   const FOG_FN = `
@@ -44,6 +45,8 @@
   // adds our haze and floodlights to one of three.js's own materials
   const SUN = 'uniform sampler2D tSun; uniform vec4 uSunAt; uniform vec2 uSunSize; uniform float uSunK; float sunny(vec3 p) { vec2 s = texture2D(tSun, (vec2(p.x + uSunAt.y, p.z + uSunAt.z) / uSunAt.x + .5) / uSunSize).rg; return smoothstep(.15, .85, mix(s.x, s.y, uSunK)); }'; // is this spot in the shadow of a mountain?
   G.SUN = SUN;
+  // for things that are drawn without three.js's own lighting: how much light really falls here. Nothing gets to be bright on its own
+  G.LIT = SUN + ' uniform vec3 uAir, uSunCol; vec3 litAt(vec3 p, float face) { return uAir + uSunCol * face * sunny(p); }';
   // send the graphics chip only as much of a list as is being used
   G.sent = (im) => { for (const [a, n] of [[im.instanceMatrix, 16], [im.instanceColor, 3]]) { if (!a) continue; a.clearUpdateRanges(); if (im.count) { a.addUpdateRange(0, im.count * n); a.needsUpdate = true; } } };
   function dress(mat, opt = {}) {
@@ -145,7 +148,7 @@
       vertexShader: 'varying vec3 vD; void main(){ vD = position; vec4 p = projectionMatrix * mat4(mat3(viewMatrix)) * vec4(position, 1.); gl_Position = p.xyww; }',
       fragmentShader: `
         precision highp float; varying vec3 vD;
-        uniform vec3 uTop, uMid, uHor, uFog, uGlow, uSunDir; uniform float uTime, uCloud, uStars, uSea, uDisc; uniform sampler2D uNoise;
+        uniform vec3 uTop, uMid, uHor, uFog, uGlow, uSunDir; uniform float uTime, uCloud, uStars, uNight, uSea, uDisc; uniform sampler2D uNoise;
         float n(vec2 p) { return texture2D(uNoise, p).r; }
         float h1(vec2 p) { return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453); }
         void main() {
@@ -163,7 +166,7 @@
             float b = n((q + uSunDir.xz * .5) * .045 + uTime * .0006) * .62 + n((q + uSunDir.xz * .5) * .13 + uTime * .0011) * .28 + n(q * .41) * .12;
             float cov = smoothstep(.72 - uCloud * .36, .92 - uCloud * .3, a) * smoothstep(.015, .16, y);
             vec3 lit = mix(mix(uHor, vec3(1.), .55), uGlow, .3 + .5 * pow(sd, 3.)), dark = mix(uMid, uHor, .55);
-            lit = mix(lit, uMid * 1.5 + .04, uStars * .85);
+            lit = mix(lit, uMid * 1.5 + .02, uNight * .92);
             c = mix(c, mix(lit, dark, clamp((b - a) * 4. + .45, 0., 1.)), cov * .85);
           } else if (uSea > .01) {
             // a sea of cloud filling the valley
