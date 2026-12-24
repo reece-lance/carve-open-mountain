@@ -1,6 +1,6 @@
 /* mountain.js: the real Les Arcs, unpacked, and the one question everything asks of it: how high is the snow here?
    x is metres east, n is metres north. The page draws the world with z = -n. */
-const { clamp, smooth, noise2, hash2 } = window.G;
+const { clamp, smooth, lerp, noise2, hash2 } = window.G;
 
 export async function unpack(b64) {
   const s = atob(b64), b = new Uint8Array(s.length); for (let i = 0; i < s.length; i++) b[i] = s.charCodeAt(i);
@@ -24,7 +24,7 @@ export class Mountain {
     o = 0; this.lifts = H.lifts.map(([name, kind, n, seats, dur], id) => { const l = { id, name, kind, seats, dur, p: line(C.liftp, o, n) }; o += n; l.a = l.p[0]; l.b = l.p[n - 1]; l.len = Math.hypot(l.b[0] - l.a[0], l.b[1] - l.a[1]); return l; });
     o = 0; this.homes = Array.from(C.bn, (n, i) => { const p = line(C.bp, o, n); o += n; let x = 0, y = 0; for (const q of p) { x += q[0]; y += q[1]; } x /= n; y /= n; return { p, h: Math.max(4, C.bh[i] / 4), x, n: y, r: Math.max(...p.map((q) => Math.hypot(q[0] - x, q[1] - y))) }; });
     this.homes = this.homes.filter((b) => this.sd(b.x, b.n) > b.r * 0.5); // the map has a few huts drawn on the piste
-    this.posts = new Map(); this.solid = { push: (p) => { if (p.y === undefined) { p.y = this.h(p.x, p.n); p.top = p.y + 5; } const k = ((p.x + 8192) >> 5) * 4096 + ((p.n + 8192) >> 5), a = this.posts.get(k); if (a) a.push(p); else this.posts.set(k, [p]); } }; this.cells = new Map(); this.index();
+    this.posts = new Map(); this.solid = { push: (p) => { if (p.y === undefined) { p.y = this.h(p.x, p.n); p.top = p.y + 5; } const k = ((p.x + 8192) >> 5) * 4096 + ((p.n + 8192) >> 5), a = this.posts.get(k); if (a) a.push(p); else this.posts.set(k, [p]); } }; this.cells = new Map(); this.index(); this.banks();
   }
   inside(x, n, pad = 0) { return Math.abs(x) < this.W / 2 - pad && Math.abs(n) < this.H / 2 - pad; }
 
@@ -52,8 +52,36 @@ export class Mountain {
       y += wild * (0.95 * noise2(x / 41, n / 41, 3) + 0.42 * noise2(x / 14.3, n / 14.3, 4) + 0.1 * noise2(x / 5.1, n / 5.1, 5));
       const crag = smooth(0.72, 1.25, st) * wild; if (crag > 0.01) { const r = 1 - Math.abs(noise2(x / 23, n / 23, 11)), q = 1 - Math.abs(noise2(x / 8.3, n / 8.3, 12)); y += crag * (3.4 * r * r + 1.3 * q * q - 2.4); }
     }
+    const Q = this.bank && this.bank.get(((x + 8192) >> 5) * 4096 + ((n + 8192) >> 5)); if (Q) for (const q of Q) { const a = this.heap(q, x, n, b); if (a > 0) y = Math.max(y, b + a); }
     return this.park ? y + this.park.add(x, n) : y;
   }
+
+  /* ---------- roofs: snow you can stand on ---------- */
+  // the shape of the snow on a building, the same numbers town.js draws it from
+  roof(b) {
+    if (b.rf) return b.rf; let P = b.p, A = 0; for (let i = 0; i < P.length; i++) { const q = P[(i + 1) % P.length]; A += P[i][0] * q[1] - q[0] * P[i][1]; } if (A > 0) P = P.slice().reverse(); const big = Math.abs(A) / 2 > 520; const hs = P.map((q) => this.h(q[0], q[1])), hi = Math.max(...hs), lo = Math.min(...hs) - 0.8, top = Math.max(lo + b.h, hi + (big ? 9 : 4.7)); if (P.length !== 4 || big) return (b.rf = { P, hs, lo, hi, top, flat: true, y: top + 0.95 });
+    const len = P.map((a, i) => Math.hypot(P[(i + 1) % 4][0] - a[0], P[(i + 1) % 4][1] - a[1])), o = len[0] > len[1] ? 1 : 0, q = (i) => P[(i + o) % 4], span = Math.min(len[0], len[1]), rise = span * 0.36 + 0.5, m0 = [(q(0)[0] + q(1)[0]) / 2, (q(0)[1] + q(1)[1]) / 2], m1 = [(q(2)[0] + q(3)[0]) / 2, (q(2)[1] + q(3)[1]) / 2], L = Math.hypot(m1[0] - m0[0], m1[1] - m0[1]) || 1; const R = (b.rf = { hs, lo, hi, top, flat: false, y: top + rise + 0.58, fall: rise / (span / 2), half: span / 2 + 1.05, x: m0[0], n: m0[1], ux: (m1[0] - m0[0]) / L, un: (m1[1] - m0[1]) / L, L });
+    const s = hash2(b.x | 0, b.n | 0, 8); if (s > 0.35) { const t = 0.3 + s * 0.35; this.solid.push({ x: m0[0] + (m1[0] - m0[0]) * t + R.un * span * 0.14, n: m0[1] + (m1[1] - m0[1]) * t - R.ux * span * 0.14, r: 0.5, y: top, top: top + rise + 1.3, tree: true }); } return R; // the chimney is real too
+  }
+  skin(b, x, n) { const R = this.roof(b); return R.flat ? R.y : R.y - Math.abs((x - R.x) * R.un - (n - R.n) * R.ux) * R.fall; }
+  // height of the snow on this roof straight above or below here, or null when there is no roof here
+  over(b, x, n) {
+    const R = this.roof(b); if (!R.flat) { const dx = x - R.x, dn = n - R.n, a = dx * R.ux + dn * R.un, c = Math.abs(dx * R.un - dn * R.ux); return a < -1.05 || a > R.L + 1.05 || c > R.half ? null : R.y - c * R.fall; }
+    const dx = x - b.x, dn = n - b.n, l = Math.hypot(dx, dn), k = l > 0.8 ? 1 - 0.8 / l : 0, px = b.x + dx * k, pn = b.n + dn * k, P = R.P; let c = false; for (let i = 0, j = P.length - 1; i < P.length; j = i++) if (P[i][1] > pn !== P[j][1] > pn && px < ((P[j][0] - P[i][0]) * (pn - P[i][1])) / (P[j][1] - P[i][1]) + P[i][0]) c = !c; return c ? R.y : null;
+  }
+  // the building whose roof somebody at this height is on or above, if any
+  under(x, n, y) { const L = this.homesAt.get(((x + 8192) >> 6) * 4096 + ((n + 8192) >> 6)); if (!L) return null; for (const b of L) { if (Math.hypot(b.x - x, b.n - n) > b.r + 2) continue; const f = this.over(b, x, n); if (f !== null && y > f - 0.8) return b; } return null; }
+  floor(x, n, y) { const b = this.under(x, n, y); return b ? Math.max(this.h(x, n), this.over(b, x, n)) : this.h(x, n); }
+  // here and there the snow has banked up behind a chalet, from the hillside to the edge of its roof
+  banks() {
+    this.bank = new Map(); this.heaps = []; for (const b of this.homes) {
+      if (b.p.length !== 4) continue; const d = this.sd(b.x, b.n); if (d < 6 || d > 75) continue; const R = this.roof(b); if (R.flat || R.L < 6) continue; const up = this.downhill(b.x, b.n, 14) + Math.PI, sd = Math.sin(up) * R.un - Math.cos(up) * R.ux > 0 ? 1 : -1, ax = R.un * sd, an = -R.ux * sd; if (ax * Math.sin(up) + an * Math.cos(up) < 0.6) continue;
+      const E = R.y - R.half * R.fall, z = hash2(b.x | 0, b.n | 0, 8), along = z > 0.35 ? (0.3 + z * 0.35 > 0.48 ? 0.2 : 0.8) : 0.5, ex = R.x + R.ux * R.L * along + ax * R.half, en = R.n + R.un * R.L * along + an * R.half; /* clear of the chimney */ let q = null; for (let D = 9; D <= 30; D += 1.5) { const y = this.base(ex + ax * D, en + an * D); if (Math.abs(E - y) / D < 0.13) { q = { ex, en, ax, an, D, E, y, w: Math.min(3, R.L * 0.3) }; break; } } if (!q) continue;
+      let ok = true; for (let t = -R.half * 2 - 34; t < q.D + 24 && ok; t += 2) if (t > 1 || t < -R.half * 2 - 2) for (const o of [-4, 0, 4]) { const x = ex + ax * t - an * o, n = en + an * t + ax * o; if (this.home(x, n) || this.density(x, n) > 0.3 || (t > 0 && t < q.D + 7 && this.sd(x, n) < 1.5)) ok = false; } if (!ok || this.heaps.some((h) => Math.hypot(h.ex - ex, h.en - en) < 90)) continue; this.heaps.push(q); 
+      for (let i = (Math.min(ex, ex + ax * q.D) - 9 + 8192) >> 5; i <= (Math.max(ex, ex + ax * q.D) + 9 + 8192) >> 5; i++) for (let j = (Math.min(en, en + an * q.D) - 9 + 8192) >> 5; j <= (Math.max(en, en + an * q.D) + 9 + 8192) >> 5; j++) { const k = i * 4096 + j, a = this.bank.get(k); if (a) a.push(q); else this.bank.set(k, [q]); }
+    }
+  }
+  heap(q, x, n, b) { const dx = x - q.ex, dn = n - q.en, t = dx * q.ax + dn * q.an, o = Math.abs(dx * q.an - dn * q.ax); if (t < -1.6 || t > q.D + 5 || o > q.w + 3.6) return 0; const y = t < 0 ? q.E - 0.62 * smooth(0, -0.5, t) : lerp(q.E, q.y, Math.min(1, t / q.D)); return (y - b) * (1 - smooth(q.w, q.w + 3.6, o)) * (1 - smooth(q.D, q.D + 5, t)); }
   slope(x, n, e = 2) { return [(this.h(x + e, n) - this.h(x - e, n)) / (2 * e), (this.h(x, n + e) - this.h(x, n - e)) / (2 * e)]; }
   downhill(x, n, e = 6) { const [a, b] = this.slope(x, n, e); return Math.atan2(-a, -b); }
 
@@ -77,12 +105,13 @@ export class Mountain {
     for (let q = 0; q < 14; q++) {
       const a = hash2(ci * 17 + q, cj, 91), b = hash2(ci, cj * 19 + q, 92), r = hash2(ci + q * 311, cj - q * 73, 93), x = x0 + (((q % 4) + a) / 4) * 32, n = n0 + ((((q / 4) | 0) + b) / 3.6) * 32;
       if (!this.inside(x, n, 30)) continue; const d = this.density(x, n);
-      if (r < d * 0.92 && this.sd(x, n) > 4.5) c.push({ x, n, s: 0.72 + 0.75 * hash2(ci - q, cj + q * 7, 94), k: hash2(q, ci * 3 + cj, 95), tree: true });
+      if (this.heaps && this.heaps.length && this.heap1(x, n)) continue; if (r < d * 0.92 && this.sd(x, n) > 4.5) c.push({ x, n, s: 0.72 + 0.75 * hash2(ci - q, cj + q * 7, 94), k: hash2(q, ci * 3 + cj, 95), tree: true });
       else if (d < 0.2 && r > 0.955 && this.sd(x, n) > 7) { const y = this.base(x, n), st = Math.hypot(this.gx, this.gn); if (y > 1750 && r > 1.03 - 0.075 * Math.min(1.4, st * 1.6)) c.push({ x, n, s: 0.6 + 2.6 * a * a, k: b, tree: false }); }
     }
     for (const t of c) { t.r = t.tree ? 0.42 + 0.16 * t.s : t.s * 0.8; t.y = this.h(t.x, t.n); t.top = t.y + (t.tree ? 8.4 : 0.95) * t.s; }
     return c;
   }
+  heap1(x, n) { const Q = this.bank.get(((x + 8192) >> 5) * 4096 + ((n + 8192) >> 5)); if (Q) for (const q of Q) { const dx = x - q.ex, dn = n - q.en, t = dx * q.ax + dn * q.an, o = Math.abs(dx * q.an - dn * q.ax); if (t > -3 && t < q.D + 16 && o < q.w + 4.5) return true; } return false; }
   // everything solid within reach of a skier
   *around(x, n) {
     const i = Math.floor((x + this.W / 2) / 32), j = Math.floor((n + this.H / 2) / 32), u = (x + this.W / 2) / 32 - i, v = (n + this.H / 2) / 32 - j;

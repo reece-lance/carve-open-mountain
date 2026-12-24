@@ -297,7 +297,7 @@
     remove() { this.scene.remove(this.root, this.mesh); this.mesh.skeleton.dispose(); }
     wear() { if (this.ghost) return; this.mesh.material = this.best && !this.away ? cloth(this.id, this.own) : this.own ? MINE : MAT; }
     // a long way off, the simple body does
-    distance(d) { const a = d > (this.away ? 42 : 48); if (a !== !!this.away) { this.away = a; this.setKit(this.id, '', this.board); } }
+    distance(d) { const a = d > (this.away ? 42 : 48); if (a !== !!this.away) { this.away = a; this.setKit(this.id, '', this.board); } if (a) this.mesh.castShadow = false; else if (!this.ghost && d < 42) this.mesh.castShadow = true; }
     mine() { this.own = true; this.wear(); } // never blocks your own view, even when you look back over your shoulder
     show(v) { this.mesh.visible = v; }
 
@@ -312,7 +312,7 @@
       const push = up && !this.board && (s.poling || s.po > 0) ? 1 : 0; a.dp = damp(a.dp || 0, push, 12, dt); if (s.po !== undefined && push) this.po = s.po; a.tow = damp(a.tow || 0, s.tow ? 1 : 0, 9, dt); a.flap = damp(a.flap || 0, up && s.flapping ? 1 : 0, 7, dt); if (s.flap !== undefined) this.fl = s.flap; a.out = damp(a.out || 0, up && s.foot === 2 ? 1 : 0, 9, dt); a.bend = damp(a.bend || 0, up && (s.foot === 1 || s.foot === 3) ? 1 : 0, 7, dt); this.st = s.stride || 0; a.step = damp(a.step || 0, s.stride > 0 ? 1 : 0, 8, dt);
       const L0 = s.steer || 0; if (Math.abs(L0) < 0.1) this.ts = 0; else if (Math.abs(L0) > 0.3 && Math.sign(L0) !== this.ts) { this.ts = Math.sign(L0); if (up && !this.board && !s.sw && !push && !s.tow && !s.done && s.speed > 1.8 && s.speed < 24) this.pl = { t: 0, d: this.ts }; } if (this.pl && ((this.pl.t += dt) > 0.46 || !up)) this.pl = null;
       a.tuck = damp(a.tuck, busy ? 0 : Math.max(0, s.pitch) * (s.air ? 0.4 : 1) * (push || s.flapping || s.foot ? 0 : 1), 7, dt);
-      a.brake = damp(a.brake, busy ? 0 : Math.max(0, -s.pitch) * (s.air ? 0 : 1), 9, dt);
+      a.brake = damp(a.brake, busy ? 0 : Math.max(0, -s.pitch) * (s.air ? 0 : 1), 9, dt); if (a.brake < 0.06) this.stop = Math.abs(s.lean) > 0.12 ? Math.sign(s.lean) : this.stop || 1; a.skid = this.board || s.learner ? 0 : a.brake * (this.stop || 1); this.skew = a.skid * 1.3; // both skis swing round together, whichever way you were turning; only the ski school still makes a wedge
       a.air = damp(a.air, s.air ? 1 : 0, s.air ? 9 : 16, dt);
       a.lean = damp(a.lean, s.lean * clamp(s.speed / 9, 0.12, 1), 13, dt);
       a.turn = damp(a.turn, s.steer || 0, 8, dt);
@@ -330,13 +330,13 @@
       const k = 1 - a.air * 0.65;
       ta.set(lerp(0, nrm.x, k), lerp(1, nrm.y, k), lerp(0, nrm.z, k)).normalize();
       tq.setFromUnitVectors(tb.set(0, 1, 0), ta);
-      tq2.setFromAxisAngle(tb.set(0, 1, 0), -(s.yaw + s.spin) + this.switchA + (this.board ? a.brake * 1.05 * this.f : 0));
+      tq2.setFromAxisAngle(tb.set(0, 1, 0), -(s.yaw + s.spin) + this.switchA + (this.board ? a.brake * 1.05 * this.f : 0) - this.skew);
       this.root.quaternion.copy(tq).multiply(tq2);
       const roll = s.flip;
       this.tilt.position.set(0, 0.85, 0); this.tilt.quaternion.setFromAxisAngle(tb.set(1, 0, 0), -roll);
       ta.set(0, -0.85, 0).applyQuaternion(this.tilt.quaternion); this.tilt.position.add(ta);
 
-      if (this.board) this.standSideways(s, sp); else this.standForward(s, sp);
+      if (this.board) this.standSideways(s, sp); else this.standForward(s, sp); if (a.sit > 0.01) this.seat(s, a.sit);
       for (const d of [0, 1]) { J[16 + d].copy(J[7 + d]); Q[16 + d].copy(Q[7 + d]); J[18 + d].copy(J[13 + d]); Q[18 + d].copy(Q[13 + d]); }
       for (let i = 0; i < NB; i++) { this.bones[i].position.copy(J[i]); this.bones[i].quaternion.copy(Q[i]); }
       this.root.updateMatrixWorld(true); if (this.up) this.rising(dt);
@@ -407,14 +407,14 @@
       // numbers that shape the pose
       const p = this.po || 0, dp = a.dp, back2 = p < 0.2 ? lerp(0.4, 0, smooth(0, 0.2, p)) : p < 0.58 ? smooth(0.2, 0.58, p) : lerp(1, 0.4, smooth(0.58, 1, p)), crunch = dp * Math.sin(clamp((p - 0.12) / 0.56, 0, 1) * Math.PI), PL = this.pl, wp = PL ? smooth(0, 0.09, PL.t) * (1 - smooth(0.3, 0.46, PL.t)) * (1 - a.tuck * 0.75) : 0;
       const crouch = this.crouching(s, sp) * (1 - 0.35 * dp) + 0.16 * crunch + 0.05 * wp - 0.12 * a.tow;
-      const f0 = this.f, eyes = s.eyes ? 1 : 0, back = eyes ? 0 : a.sw * (1 - Math.abs(a.look)) * a.side, L = a.lean * f0, side = L * (1 - a.air) * 1.0; // hips drop to the inside of the turn
-      const stance = 0.15 + 0.02 * a.air + 0.05 * a.brake;
+      const f0 = this.f, eyes = s.eyes ? 1 : 0, back = eyes ? 0 : a.sw * (1 - Math.abs(a.look)) * a.side, skid = a.skid, bite = 0.3 + 0.55 * clamp((s.speed || 0) / 11, 0, 1), L = lerp(a.lean, skid * bite, Math.abs(skid)) * f0, side = L * (1 - a.air) * 1.0; // hips drop to the inside of the turn
+      const school = s.learner ? a.brake : 0, stance = 0.15 + 0.02 * a.air + 0.05 * school;
       const hipY = 0.93 - crouch * 0.72 - Math.abs(side) * 0.13;
       const hipX = side * 0.44, hipZ = 0.06 + crouch * 0.22 - a.tuck * 0.02 + 0.07 * crunch + 0.13 * a.tow;
 
       // skis: edged over in a turn, tips together when braking
       for (const d of [-1, 1]) {
-        const f = d < 0 ? B.footL : B.footR, wedge = a.brake * 0.34 * f0, edge = -side * 0.72 + d * a.brake * -0.25;
+        const f = d < 0 ? B.footL : B.footR, wedge = school * 0.34 * f0, edge = -side * 0.72 + d * school * -0.25;
         const inside = d * side > 0 ? Math.abs(side) : 0;
         J[f].set(d * stance, 0.04 + inside * 0.05 + a.air * 0.1 + a.grab * 0.14, -inside * 0.09 + d * 0.02 * a.turn);
         // with the legs reaching for the ground when the snow drops away
@@ -422,21 +422,21 @@
         Q[f].setFromEuler(new THREE.Euler(a.air * (0.1 - clamp(s.vy || 0, -8, 5) * 0.022), d * wedge + a.fall * d * 0.5, edge, 'YXZ'));
         if (a.grab > 0.01) Q[f].multiply(tq.setFromAxisAngle(tb.set(0, 1, 0), d * 0.22 * a.grab));
       }
-      J[B.hips].set(hipX, hipY, hipZ); if (a.sit > 0.01) { J[B.hips].lerp(tv.set(0, 0.58, 0.3), a.sit); for (const d of [-1, 1]) { const f = d < 0 ? B.footL : B.footR; J[f].lerp(tv.set(d * 0.14, 0.1 + 0.02 * Math.sin(this.t * 1.7 + d), -0.24), a.sit); } }
-      const fold = (0.3 + 0.62 * crunch - 0.24 * a.tow + crouch * 0.95 + a.tuck * 0.55 + a.grab * 0.35 - a.cheer * 0.35 + sp * 0.06) * (1 - (a.sit || 0) * 0.85); // bend at the waist
-      const counter = -side * 0.62, faceDown = -a.turn * f0 * 0.2 * (1 - a.air) + a.air * clamp(s.spinV || 0, -6, 6) * -0.05;
+      J[B.hips].set(hipX, hipY, hipZ);
+      const fold = (0.3 + 0.62 * crunch - 0.24 * a.tow + crouch * 0.95 + a.tuck * 0.55 + a.grab * 0.35 - a.cheer * 0.35 + sp * 0.06); // bend at the waist
+      const counter = -side * 0.62, twist = this.skew, faceDown = -a.turn * f0 * 0.2 * (1 - a.air) * (1 - Math.abs(skid)) + a.air * clamp(s.spinV || 0, -6, 6) * -0.05 + twist * 0.52; // shoulders keep facing the way you were going
       Q[B.hips].setFromEuler(new THREE.Euler(-fold * 0.45, faceDown * 0.5 - back * 0.3, -side * 0.42, 'YXZ'));
       Q[B.chest].setFromEuler(new THREE.Euler(-fold * (1 - Math.abs(look) * 0.3), faceDown - look * 0.62 - back * 0.75, counter * 0.35 - side * 0.12, 'YXZ'));
       J[B.chest].copy(ta.set(0, 0.14, 0).applyQuaternion(Q[B.hips]).add(J[B.hips]));
       J[B.head].copy(ta.set(0, 0.48, 0).applyQuaternion(Q[B.chest]).add(J[B.chest]));
-      Q[B.head].setFromEuler(new THREE.Euler(-fold * 0.12 + a.tuck * 0.08 + a.air * 0.12, faceDown * 0.4 - a.turn * f0 * 0.32 - look * 1.75 - back * 1.85, side * 0.12, 'YXZ'));
+      Q[B.head].setFromEuler(new THREE.Euler(-fold * 0.12 + a.tuck * 0.08 + a.air * 0.12, twist * 0.94 + (faceDown - twist * 0.52) * 0.4 - a.turn * f0 * 0.32 * (1 - Math.abs(skid)) - look * 1.75 - back * 1.85, side * 0.12, 'YXZ'));
 
       // legs
       for (const d of [-1, 1]) {
         const th = d < 0 ? B.thighL : B.thighR, sh = d < 0 ? B.shinL : B.shinR, f = d < 0 ? B.footL : B.footR;
         J[th].copy(ta.set(d * 0.1, -0.03, 0).applyQuaternion(Q[B.hips]).add(J[B.hips]));
         const ank = V(0, 0.09, 0.015).applyQuaternion(Q[f]).add(J[f]);
-        const hint = V(d * 0.12 + side * 0.25 - d * a.brake * 0.35, 0.1, -1);
+        const hint = V(d * 0.12 + side * 0.25 - d * school * 0.35, 0.1, -1);
         bend(J[th], ank, THIGH, SHIN - 0.05, hint, J[sh]);
         Q[th].copy(aim(J[th], J[sh], hint, tq)); Q[sh].copy(aim(J[sh], ank, hint, tq));
       }
@@ -464,6 +464,21 @@
         const trail = lerp(0.95, 1.42, Math.max(a.tuck, sp * 0.45)) - beat * 0.7 - a.cheer * 1.3 - a.air * 0.15;
         Q[h].setFromEuler(new THREE.Euler(-trail, 0, d * (0.16 + 0.35 * a.air * (1 - a.grab)) * (1 - a.tuck * 0.9), 'YXZ')); if (tipW > 0.01) { ta.subVectors(tipQ, hand).normalize(); Q[h].slerp(tq.setFromUnitVectors(down, ta), tipW); } if (a.tow > 0.01) Q[h].slerp(tq.setFromEuler(new THREE.Euler(d > 0 ? -1.15 : -0.95, 0, d * (d > 0 ? 0.5 : 0.12), 'YXZ')), a.tow);
       }
+    }
+    // on a chairlift: back against the seat, thighs along it, legs hanging, hands on the bar
+    seat(s, k) {
+      const a = this.a, J = this.J, Q = this.Q, SJ = this.sj || (this.sj = J.map(() => V(0, 0, 0))), SQ = this.sq || (this.sq = Q.map(() => new THREE.Quaternion())), t = this.t, E = this.eu || (this.eu = new THREE.Euler()), e = (q, x, y, z) => q.setFromEuler(E.set(x, y, z, 'YXZ')), sway = Math.sin(t * 1.3) * 0.05, idle = (Math.sin(t * 0.37) + Math.sin(t * 0.23 + 2)) * 0.32, look = a.look, eyes = s.eyes ? 1 : 0;
+      SJ[B.hips].set(0, 0.655, 0.1); e(SQ[B.hips], 0.2, 0, 0); e(SQ[B.chest], 0.1 - 0.06 * eyes, -look * 0.35 - idle * 0.12, 0); SJ[B.chest].copy(ta.set(0, 0.14, 0).applyQuaternion(SQ[B.hips]).add(SJ[B.hips])); SJ[B.head].copy(ta.set(0, 0.48, 0).applyQuaternion(SQ[B.chest]).add(SJ[B.chest])); e(SQ[B.head], -0.02, -look * 1.9 - idle * (1 - eyes) * (1 - Math.min(1, Math.abs(look))), 0);
+      SJ[B.deck].set(0, 0, 0); SQ[B.deck].identity(); if (this.board) { // hanging from the front foot, with the back foot resting on it
+        e(SQ[B.deck], 0.05, 1.12 + sway, 0.1 + sway * 0.5); SJ[B.deck].copy(ta.set(0, 0.076, -0.27).applyQuaternion(SQ[B.deck])).multiplyScalar(-1).add(tb.set(-0.13, 0.155, -0.44)); }
+      for (const d of [-1, 1]) {
+        const th = d < 0 ? B.thighL : B.thighR, sh = d < 0 ? B.shinL : B.shinR, f = d < 0 ? B.footL : B.footR;
+        if (this.board) { SJ[f].copy(ta.set(d < 0 ? 0 : 0.02, 0.076, d < 0 ? -0.27 : 0.0).applyQuaternion(SQ[B.deck]).add(SJ[B.deck])); SQ[f].copy(SQ[B.deck]).multiply(tq.setFromAxisAngle(tb.set(0, 1, 0), -Math.PI / 2 - d * 0.15)); }
+        else { SJ[f].set(d * 0.135, 0.11 + 0.012 * Math.sin(t * 1.1 + d), -0.47 + 0.02 * Math.sin(t * 1.3 + d * 0.8)); e(SQ[f], 0.1 + 0.05 * Math.sin(t * 1.3 + d * 0.8), -d * 0.05, 0); }
+        SJ[th].copy(ta.set(d * 0.1, -0.03, 0).applyQuaternion(SQ[B.hips]).add(SJ[B.hips])); const ank = V(0, 0.09, 0.015).applyQuaternion(SQ[f]).add(SJ[f]), hint = V(d * 0.1, 0.9, -0.6); bend(SJ[th], ank, THIGH, SHIN - 0.05, hint, SJ[sh]); SQ[th].copy(aim(SJ[th], SJ[sh], hint, tq)); SQ[sh].copy(aim(SJ[sh], ank, V(0, 0.2, -1), tq));
+        const ar = d < 0 ? B.armL : B.armR, fo = d < 0 ? B.foreL : B.foreR, h = d < 0 ? B.handL : B.handR; SJ[ar].copy(ta.set(d * 0.2, 0.325, 0).applyQuaternion(SQ[B.chest]).add(SJ[B.chest])); SJ[h].set(d * 0.27, 0.955, -0.4); const el = V(d * 0.8, -0.8, 0.4); bend(SJ[ar], SJ[h], ARM, FORE, el, SJ[fo]); SQ[ar].copy(aim(SJ[ar], SJ[fo], fwd, tq)); SQ[fo].copy(aim(SJ[fo], SJ[h], fwd, tq)); e(SQ[h], 0.06 + sway, 0, d * 0.05); // poles hang straight down from the wrists
+      }
+      for (let i = 0; i < 16; i++) { J[i].lerp(SJ[i], k); Q[i].slerp(SQ[i], k); }
     }
     // where a ski sits on the snow, in page coordinates (for tracks and spray)
     ski(d, z, out) { return this.board ? out.set(d * 0.07, 0, z).applyMatrix4(this.bones[B.deck].matrixWorld) : out.set(0, 0, z).applyMatrix4(this.bones[d < 0 ? B.footL : B.footR].matrixWorld); }

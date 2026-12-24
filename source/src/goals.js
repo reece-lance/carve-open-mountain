@@ -19,6 +19,7 @@ export const GOALS = [
   { id: 'rails', t: 'Steel nerves', d: 'Ride 5 rails or boxes in one park run', of: 5, now: (g, D) => D.seen.rails || 0 },
   { id: 'pipe', t: 'Above the lip', d: 'Get 4 m out of the halfpipe', of: 4, unit: 'm', now: (g, D) => Math.floor((D.seen.pipe || 0) * 10) / 10 },
   { id: 'line', t: 'Park rat', d: 'Score 6,000 in one park run', of: 6000, now: (g, D) => D.park || 0 },
+  { id: 'tiles', t: 'On the tiles', d: 'Ski over 3 different roofs. Look for snow banked up behind a chalet', of: 3, now: (g, D) => D.seen.roofs || 0 },
   { id: 'slide', t: 'White thunder', d: 'Outrun an avalanche', of: 1, now: (g, D) => (D.tot.slides ? 1 : 0) },
 ];
 export const PRIZES = { patrol: 5, neon: 10, summit: 15 };
