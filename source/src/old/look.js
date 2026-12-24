@@ -88,6 +88,7 @@
       }
       return this;
     }
+    merge(o, m) { const nm = new THREE.Matrix3().getNormalMatrix(m), v = new THREE.Vector3(); for (let i = 0; i < o.p.length; i += 3) { v.fromArray(o.p, i).applyMatrix4(m); this.p.push(v.x, v.y, v.z); v.fromArray(o.n, i).applyMatrix3(nm).normalize(); this.n.push(v.x, v.y, v.z); this.c.push(o.c[i], o.c[i + 1], o.c[i + 2]); } return this; }
     box(w, h, d, color, x = 0, y = 0, z = 0, rx = 0, ry = 0, rz = 0) { return this.add(new THREE.BoxGeometry(w, h, d), color, M(x, y, z, rx, ry, rz)); }
     cyl(r0, r1, h, seg, color, x = 0, y = 0, z = 0, rx = 0, ry = 0, rz = 0) { return this.add(new THREE.CylinderGeometry(r0, r1, h, seg), color, M(x, y, z, rx, ry, rz)); }
     ball(r, color, x = 0, y = 0, z = 0, sx = 1, sy = 1, sz = 1, seg = 10) { return this.add(new THREE.SphereGeometry(r, seg, Math.ceil(seg * 0.7)), color, M(x, y, z, 0, 0, 0, sx, sy, sz)); }
