@@ -66,6 +66,8 @@ export class Slides {
     }
     const { pp, pd, pv } = this; for (let i = 0; i < P; i++) if (pd[i * 3] > 0) { pd[i * 3] -= dt / 4.2; pd[i * 3 + 1] += dt * 4.2; const k = Math.exp(-0.7 * dt); pv[i * 3] *= k; pv[i * 3 + 2] *= k; for (let c = 0; c < 3; c++) pp[i * 3 + c] += pv[i * 3 + c] * dt; } this.cloud.geometry.attributes.position.needsUpdate = this.cloud.geometry.attributes.d.needsUpdate = true;
   }
-  // 0 to 1: how loud and how shaky it is where you are
+  // how much the ground shakes: only when it is right on top of you
+  shake() { const L = this.live; return L && !L.end ? clamp((L.v || 0) / 16, 0, 1) * (1 - smooth(8, 55, L.near)) : 0; }
+  // 0 to 1: how loud it is where you are
   roar() { const L = this.live; return L && !L.end ? clamp((L.v || 0) / 16, 0, 1) * (1 - smooth(30, 420, L.near)) : 0; }
 }
