@@ -291,7 +291,7 @@
       this.tilt.updateMatrixWorld(true);
       const sk = new THREE.Skeleton(bones, REST.map((p) => new THREE.Matrix4().makeTranslation(-p.x, -p.y, -p.z)));
       this.mesh = new THREE.SkinnedMesh(g, this.ghost ? GHOST : MAT); this.wear();
-      this.mesh.bind(sk, new THREE.Matrix4()); this.mesh.bindMode = 'detached'; this.mesh.frustumCulled = false; this.mesh.castShadow = !this.ghost; this.mesh.receiveShadow = false;
+      this.mesh.bind(sk, new THREE.Matrix4()); this.mesh.bindMode = 'detached'; this.mesh.frustumCulled = false; this.mesh.castShadow = !this.ghost; this.mesh.receiveShadow = false; this.mesh.renderOrder = 1;
       this.bones = bones; this.scene.add(this.mesh);
     }
     remove() { this.scene.remove(this.root, this.mesh); this.mesh.skeleton.dispose(); }
@@ -318,7 +318,7 @@
       a.turn = damp(a.turn, s.steer || 0, 8, dt);
       a.land = damp(a.land, s.land > 0 ? Math.min(1, s.land * 2.4) : 0, 14, dt);
       a.fall = damp(a.fall, busy ? 1 : 0, busy ? 14 : 5, dt);
-      a.grab = damp(a.grab, s.air && !busy && (s.grab !== undefined ? s.grab : s.airT > 0.35 && (Math.abs(s.flip) > 0.6 || s.airT > 0.95)) ? 1 : 0, 6, dt);
+      a.grab = damp(a.grab, s.air && !busy && (s.grab !== undefined ? s.grab : s.airT > 0.35 && (Math.abs(s.flip) > 0.6 || s.airT > 0.95)) ? 1 : 0, 7, dt); if (s.grab && a.grab < 0.25 || a.gk === undefined) a.gk = s.grabK || 0; // which grab stays put until they let go
       a.wave = damp(a.wave, s.air && s.flail && !busy ? 1 : 0, 9, dt); // arms going round: this one is not going to be landed
       a.look = s.look || 0; a.sit = damp(a.sit || 0, s.sit ? 1 : 0, 8, dt);
       a.cheer = damp(a.cheer, s.done && s.speed < 9 && s.happy ? 1 : 0, 4, dt);
@@ -333,7 +333,7 @@
       tq2.setFromAxisAngle(tb.set(0, 1, 0), -(s.yaw + s.spin) + this.switchA + (this.board ? a.brake * 1.05 * this.f : 0) - this.skew);
       this.root.quaternion.copy(tq).multiply(tq2);
       const roll = s.flip;
-      this.tilt.position.set(0, 0.85, 0); this.tilt.quaternion.setFromAxisAngle(tb.set(1, 0, 0), -roll);
+      /* you go over in the direction you are travelling, however far round you have spun */ const about = s.spin - this.switchA - (this.board ? a.brake * 1.05 * this.f : 0) + this.skew; (this.rolls = this.rolls || V(1, 0, 0)).set(Math.cos(about), 0, -Math.sin(about)); this.tilt.position.set(0, 0.85, 0); this.tilt.quaternion.setFromAxisAngle(this.rolls, -roll);
       ta.set(0, -0.85, 0).applyQuaternion(this.tilt.quaternion); this.tilt.position.add(ta);
 
       if (this.board) this.standSideways(s, sp); else this.standForward(s, sp); if (a.sit > 0.01) this.seat(s, a.sit);
@@ -362,14 +362,14 @@
     }
     crouching(s, sp) {
       const a = this.a, jig = Math.sin(this.t * 17) * 0.012 * sp * (1 - a.air) + Math.sin(this.t * 1.9) * 0.008 * (1 - sp);
-      return lerp(0.27 + 0.1 * sp + 0.1 * Math.abs(a.lean) + a.tuck * 0.3 + a.brake * 0.12 + a.land * 0.34 + a.air * 0.16 + a.grab * 0.16 + jig, 0.1, a.cheer);
+      return lerp(0.27 + 0.1 * sp + 0.1 * Math.abs(a.lean) + a.tuck * 0.3 + a.brake * 0.12 + a.land * 0.34 + a.air * 0.16 + a.grab * 0.06 + jig, 0.1, a.cheer);
     }
 
     // on a board: left foot in front, facing right, so a right turn is on the toes and a left turn on the heels
     standSideways(s, sp) {
       const a = this.a, J = this.J, Q = this.Q, f0 = this.f, side = a.lean * f0 * (1 - a.air), H = Math.PI / 2, swing = Math.sin((this.fl || 0) * Math.PI * 2) * a.flap, bob = Math.cos((this.fl || 0) * Math.PI * 4) * a.flap, crouch = this.crouching(s, sp) + 0.06 + 0.1 * bob + 0.5 * a.bend, shuffle = swing * 1.6;
-      Q[B.deck].setFromEuler(new THREE.Euler(a.air * (0.1 - clamp(s.vy || 0, -8, 5) * 0.026) + a.grab * 0.12 + Math.cos((this.fl || 0) * Math.PI * 2) * a.flap * 0.1, swing * 0.46 + a.fall * 0.4, -side * 0.66, 'YXZ'));
-      J[B.deck].set(0, 0.012 + Math.abs(side) * 0.05 + a.air * 0.1 + a.grab * 0.16 - clamp(s.gap || 0, 0, 0.16) * (1 - a.air), 0);
+      Q[B.deck].setFromEuler(new THREE.Euler(a.air * (0.1 - clamp(s.vy || 0, -8, 5) * 0.026) + a.grab * [0.1, 0.12, 0.05, 0.5, -0.5][a.gk] + Math.cos((this.fl || 0) * Math.PI * 2) * a.flap * 0.1, swing * 0.46 + a.fall * 0.4 + a.grab * [0, 0.5, -0.25, 0, 0][a.gk], -side * 0.66 + a.grab * [0.12, -0.55, -0.3, 0, 0][a.gk], 'YXZ'));
+      J[B.deck].set(0, 0.012 + Math.abs(side) * 0.05 + a.air * 0.1 + a.grab * [0.12, 0.2, 0.14, 0.12, 0.12][a.gk] - clamp(s.gap || 0, 0, 0.16) * (1 - a.air), 0);
       for (const d of [-1, 1]) {
         const f = d < 0 ? B.footL : B.footR;
         J[f].copy(ta.set(0, 0.076, d * 0.27).applyQuaternion(Q[B.deck]).add(J[B.deck]));
@@ -377,7 +377,7 @@
       }
       // the back foot, out of its binding: planted beside the board, swept back, lifted forward again. it rests there between pushes
       let load = 0; if (a.out > 0.01) { const p = this.st, on = p > 0.16 && p < 0.58, q = clamp((p - 0.16) / 0.42, 0, 1), z = p <= 0.16 ? lerp(0.12, -0.12, smooth(0, 0.16, p)) : on ? lerp(-0.12, 0.72, q) : lerp(0.72, 0.12, smooth(0.58, 1, p)), y = p <= 0 || on ? 0 : p < 0.16 ? 0.05 * Math.sin((p / 0.16) * Math.PI) : 0.16 * Math.sin(smooth(0.58, 1, p) * Math.PI); load = on ? Math.sin(q * Math.PI) : 0; J[B.footR].lerp(ta.set(lerp(0.27, 0.02, a.tow), lerp(0.042 + y, 0.076, a.tow), lerp(0.14, z, a.step) * (1 - a.tow) + 0.02 * a.tow), a.out); Q[B.footR].slerp(tq.setFromEuler(new THREE.Euler(on ? -q * 0.5 : p > 0.58 ? -0.5 * (1 - smooth(0.58, 0.9, p)) : 0, -0.25, 0, 'YXZ')), a.out); }
-      const fold = 0.24 + crouch * 0.8 + load * 0.22 + a.bend * 0.55 + a.tuck * 0.5 + a.grab * 0.3 - a.cheer * 0.3 - side * 0.42, open = 0.5 + a.tuck * 0.2 + a.cheer * 0.8 + a.out * 0.62 - swing * 0.35, wind = -a.turn * f0 * 0.3 * (1 - a.air) + a.air * clamp(s.spinV || 0, -7, 7) * -0.06;
+      const fold = 0.24 + crouch * 0.8 + load * 0.22 + a.bend * 0.55 + a.tuck * 0.5 + a.grab * [0.6, 0.0, 0.2, 0.5, 0.5][a.gk] - a.cheer * 0.3 - side * 0.42, open = 0.5 + a.tuck * 0.2 + a.cheer * 0.8 + a.out * 0.62 - swing * 0.35, wind = -a.turn * f0 * 0.3 * (1 - a.air) + a.air * clamp(s.spinV || 0, -7, 7) * -0.06;
       J[B.hips].set(side * 0.46 - crouch * 0.24 * (1 - a.out * 0.6) + 0.02 + a.out * 0.03, 0.95 - crouch * 0.74 - Math.abs(side) * 0.15, 0.03 - sp * 0.02 - a.tuck * 0.04 - a.out * (0.13 + load * 0.05) + a.bend * 0.1);
       Q[B.hips].setFromEuler(new THREE.Euler(-fold * 0.4, -H + open * (0.5 - a.sw) + wind * 0.4, 0, 'YXZ'));
       Q[B.chest].setFromEuler(new THREE.Euler(-fold, -H + open * (1 - 2 * a.sw) + wind - a.look * 0.5, 0, 'YXZ'));
@@ -395,7 +395,7 @@
         J[ar].copy(ta.set(d * 0.2, 0.325, 0).applyQuaternion(Q[B.chest]).add(J[B.chest]));
         // the front hand points where you are going, the back hand trails for balance; both drop in for speed and lift in the air
         const up = a.air * 0.26 * (1 - a.grab) + Math.sin(this.t * 2.3 + d) * 0.03 + Math.abs(side) * 0.05, hand = J[h].copy(J[ar]).add(V(lerp(0.2, 0.26, a.tuck) + side * 0.12, lerp(-0.2, -0.3, a.tuck) + up, d * lerp(0.4, 0.14, a.tuck) + shuffle * 0.1));
-        if (a.grab > 0.01 && d > 0) hand.lerp(ta.set(0.17, 0.05, 0.04).applyQuaternion(Q[B.deck]).add(J[B.deck]), a.grab * 0.9); if (a.bend > 0.01) hand.lerp(ta.set(0.12 + (d > 0 ? 0.03 : 0.08), 0.17 + Math.sin(this.t * 13) * 0.02, d > 0 ? 0.3 : 0.2), a.bend * (d > 0 ? 0.95 : 0.6)); if (a.tow > 0.01 && d < 0) hand.lerp(ta.set(0.12, 1.2, -0.36), a.tow);
+        if (a.grab > 0.01 && d === [1, -1, 1, -1, 1][a.gk]) { const [x, z] = [[0.15, 0.03], [-0.15, -0.02], [-0.15, 0.06], [0.03, -0.62], [0.03, 0.62]][a.gk]; hand.lerp(ta.set(x, 0.035, z).applyQuaternion(Q[B.deck]).add(J[B.deck]), a.grab); } else if (a.grab > 0.01) hand.lerp(ta.copy(J[ar]).add(tb.set(-0.1, 0.28, d * 0.45)), a.grab * 0.8); /* the other arm goes up and out for balance */ if (a.bend > 0.01) hand.lerp(ta.set(0.12 + (d > 0 ? 0.03 : 0.08), 0.17 + Math.sin(this.t * 13) * 0.02, d > 0 ? 0.3 : 0.2), a.bend * (d > 0 ? 0.95 : 0.6)); if (a.tow > 0.01 && d < 0) hand.lerp(ta.set(0.12, 1.2, -0.36), a.tow);
         this.wild(hand, d, J[ar]);
         bend(J[ar], hand, ARM, FORE, V(-0.35, -0.85, d * 0.4), J[fo]);
         Q[ar].copy(aim(J[ar], J[fo], fwd, tq)); Q[fo].copy(aim(J[fo], hand, fwd, tq)); Q[h].copy(Q[fo]);
@@ -416,14 +416,14 @@
       for (const d of [-1, 1]) {
         const f = d < 0 ? B.footL : B.footR, wedge = school * 0.34 * f0, edge = -side * 0.72 + d * school * -0.25;
         const inside = d * side > 0 ? Math.abs(side) : 0;
-        J[f].set(d * stance, 0.04 + inside * 0.05 + a.air * 0.1 + a.grab * 0.14, -inside * 0.09 + d * 0.02 * a.turn);
+        J[f].set(d * stance, 0.04 + inside * 0.05 + a.air * 0.1 + a.grab * [0.1, 0.12, 0.13, 0.16, 0.12][a.gk], -inside * 0.09 + d * 0.02 * a.turn + a.grab * [0, 0, 0.12, -0.2, 0.16][a.gk]);
         // with the legs reaching for the ground when the snow drops away
         J[f].y -= clamp(s.gap || 0, 0, 0.16) * (1 - a.air);
         Q[f].setFromEuler(new THREE.Euler(a.air * (0.1 - clamp(s.vy || 0, -8, 5) * 0.022), d * wedge + a.fall * d * 0.5, edge, 'YXZ'));
-        if (a.grab > 0.01) Q[f].multiply(tq.setFromAxisAngle(tb.set(0, 1, 0), d * 0.22 * a.grab));
+        if (a.grab > 0.01) { const K = a.gk; Q[f].multiply(tq.setFromEuler(new THREE.Euler(a.grab * [0.05, 0.12, -0.35, 0.55, -0.5][K], a.grab * [d * 0.1, d < 0 ? -0.3 : 0.26, d * -0.12, d * 0.05, d * 0.1][K], 0, 'YXZ'))); } // skis crossed for a mute, tips up for a truck driver, tails up for a japan
       }
       J[B.hips].set(hipX, hipY, hipZ);
-      const fold = (0.3 + 0.62 * crunch - 0.24 * a.tow + crouch * 0.95 + a.tuck * 0.55 + a.grab * 0.35 - a.cheer * 0.35 + sp * 0.06); // bend at the waist
+      const fold = (0.3 + 0.62 * crunch - 0.24 * a.tow + crouch * 0.95 + a.tuck * 0.55 + a.grab * [0.42, 0.5, 0.2, 0.5, 0.15][a.gk] - a.cheer * 0.35 + sp * 0.06); // bend at the waist
       const counter = -side * 0.62, twist = this.skew, faceDown = -a.turn * f0 * 0.2 * (1 - a.air) * (1 - Math.abs(skid)) + a.air * clamp(s.spinV || 0, -6, 6) * -0.05 + twist * 0.52; // shoulders keep facing the way you were going
       Q[B.hips].setFromEuler(new THREE.Euler(-fold * 0.45, faceDown * 0.5 - back * 0.3, -side * 0.42, 'YXZ'));
       Q[B.chest].setFromEuler(new THREE.Euler(-fold * (1 - Math.abs(look) * 0.3), faceDown - look * 0.62 - back * 0.75, counter * 0.35 - side * 0.12, 'YXZ'));
@@ -451,7 +451,7 @@
         const hx = d * lerp(lerp(0.4, 0.13, a.tuck), 0.62, a.air * (1 - a.grab)) + side * 0.22, hy = lerp(-0.2, 0.0, a.tuck) + a.air * 0.22 * (1 - a.grab) + inside * -0.08 + outside * 0.12 + beat * 0.12;
         const hz = -0.34 - a.tuck * 0.16 + a.air * 0.2 - beat * 0.28 - (s.eyes ? 0.42 : 0);
         const hand = J[h].copy(J[ar]).add(V(hx - d * (s.eyes ? 0.12 : 0.2), hy + (s.eyes ? 0.12 : 0), hz));
-        if (a.grab > 0.01 && d > 0) { ta.copy(J[B.footR]).add(V(0.09, 0.12, 0.05)); hand.lerp(ta, a.grab * 0.85); }
+        if (a.grab > 0.01) { /* where the glove goes, on which ski */ const K = a.gk, on = K === 3 || d === [1, -1, 1, 0, 1][K]; if (on) { const T = [[0.06, 0.05, 0.05], [0.07, 0.05, -0.24], [-0.05, 0.05, 0.2], [d * 0.03, 0.09, -0.62], [0.04, 0.05, 0.42]][K]; hand.lerp(ta.set(...T).applyQuaternion(Q[K === 3 && d < 0 ? B.footL : B.footR]).add(J[K === 3 && d < 0 ? B.footL : B.footR]), a.grab); } else hand.lerp(ta.copy(J[ar]).add(tb.set(d * 0.42, 0.24, 0.02)), a.grab * 0.8); }
         // a pole reaching for the snow: where its tip should be, where the hand should be, and the two exactly a pole's length apart
         let tipW = 0; if (dp > 0.01) { /* both poles at once: the hands go where a skier's hands go (up in front, down past the hips, out behind), and the pole reaches the snow from there */
           const k = p < 0.2 ? 0 : p < 0.58 ? smooth(0.2, 0.58, p) : 1 - smooth(0.58, 0.98, p), back3 = p >= 0.58, hy2 = back3 ? lerp(0.95, 0.64, Math.sqrt(k)) : lerp(0.97, 0.64, Math.sin(k * Math.PI * 0.5)), hz2 = lerp(-0.46, 0.3, k), lift = p < 0.16 ? 0.08 * (1 - p / 0.16) : back3 ? 0.16 * Math.sin(smooth(0.58, 0.9, p) * Math.PI) + 0.08 * smooth(0.8, 1, p) : 0;

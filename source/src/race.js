@@ -1,9 +1,9 @@
 /* race.js: races that start and finish out on the mountain. Ride into a start arch on a piste, and the gates come up in front
    of you while everything else carries on around you. */
 import * as THREE from 'three';
-import { rider, step } from './ride.js';
+import { rider, step, wake, DT } from './ride.js';
 import { plan, Racer } from './line.js'; import { Doll } from './doll.js';
-const G = window.G, { clamp, wrap, lerp } = G, { Shape, M4 } = G, MISS = 2;
+const G = window.G, { clamp, wrap, lerp, damp } = G, { Shape, M4 } = G, MISS = 2;
 const PICK = [['Renard', 1], ['Arpette', 1], ['Grands Mélèzes', 2], ['Myrtilles', 2], ['Grand Renard', 2], ['Vallée de l\'Arc 1', 1], ['Aiguille Rouge', 3], ['Aigle', 2], ['Morey', 2], ['Bois de l\'Ours', 3], ['Lac', 2], ['Droset', 3], ['Écureuils', 3], ['Mont-Blanc', 1]];
 const WHO = [['margaux', 'Margaux', 0], ['bastien', 'Bastien', 1], ['ines', 'Inès', 1], ['theo', 'Théo', 0]];
 
@@ -39,7 +39,7 @@ export class Races {
   tick(dt, say) {
     const R = this.now; if (!R) return; const M = this.M, C = R.c; if (R.count > 0) { const a = Math.ceil(R.count); R.count -= dt; const b = Math.ceil(R.count); if (a !== b) say('count', b); if (R.count <= 0) for (const w of R.who) { const s = w.s; s.vx = Math.sin(s.yaw) * 5; s.vn = Math.cos(s.yaw) * 5; } /* a good shove out of the gate */ if (R.count > 0) return; }
     R.t += dt; for (const w of R.who) {
-      if (!w.me && !w.sk) continue; const s = w.s, x0 = s.x, n0 = s.n; if (!w.me) { w.prev = { x: s.x, y: s.y, n: s.n, yaw: s.yaw }; const g = C.gates[w.gate], a = this.aim(C.run, (w.d || 0) + 26), cmd = w.pilot.drive(M, s, [a.x, a.n], g); step(M, s, cmd); s.ev.length = 0; if (s.fall && !s.doll && s.down > 0) s.doll = new Doll(M, w.sk, s); w.x0 = x0; w.n0 = n0; } else { w.x0 = w.lx === undefined ? s.x : w.lx; w.n0 = w.ln === undefined ? s.n : w.ln; w.lx = s.x; w.ln = s.n; }
+      if (!w.me && !w.sk) continue; const s = w.s, x0 = s.x, n0 = s.n; if (!w.me) { w.prev = { x: s.x, y: s.y, n: s.n, yaw: s.yaw }; const g = C.gates[w.gate], a = this.aim(C.run, (w.d || 0) + 26), cmd = w.pilot.drive(M, s, [a.x, a.n], g); s.draft = damp(s.draft || 0, s.air ? 0 : wake(s.x, s.n, Math.atan2(s.vx, s.vn), Math.hypot(s.vx, s.vn), this.people.pack || [], w), 2, DT); step(M, s, cmd); s.ev.length = 0; if (s.fall && !s.doll && s.down > 0) s.doll = new Doll(M, w.sk, s); w.x0 = x0; w.n0 = n0; } else { w.x0 = w.lx === undefined ? s.x : w.lx; w.n0 = w.ln === undefined ? s.n : w.ln; w.lx = s.x; w.ln = s.n; }
       if (w.done) continue; w.time = R.t; w.off = this.track(w); if (!w.me) this.rescue(w, dt); for (const n = Math.floor(w.d / 8); w.split.length <= n; ) w.split.push(R.t);
       const g = C.gates[w.gate]; if (g) { const a = (s.x - g.x) * g.ux + (s.n - g.n) * g.un; if (a >= 0) { const a0 = (w.x0 - g.x) * g.ux + (w.n0 - g.n) * g.un, k = a0 < 0 ? a0 / (a0 - a) : 1, x = lerp(w.x0, s.x, k), n = lerp(w.n0, s.n, k), u = (x - g.x) * g.un - (n - g.n) * g.ux, ok = Math.abs(u) < g.hw + 0.4; if (!ok) w.pen += MISS; if (w.me) say(ok ? 'gate' : 'miss', w.gate); w.gate++; } }
       const f = C.fin, e = (s.x - f.x) * f.ux + (s.n - f.n) * f.un; if (e >= 0 && w.off < 60) { w.pen += (C.gates.length - w.gate) * MISS; w.done = true; w.total = R.t + w.pen; if (w.me) this.finish(say); else { this.release(w); continue; } }

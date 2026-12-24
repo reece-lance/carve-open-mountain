@@ -49,7 +49,10 @@ export function step(M, s, input) {
   const steer = clamp(input.steer, -1, 1); s.pitch += (clamp(input.pitch, -1, 1) - s.pitch) * Math.min(1, dt * 9); const tuck = Math.max(0, s.pitch), brake = Math.max(0, -s.pitch);
   const press = input.jump && !s.jumpHeld, person = input.hop !== undefined; s.want = press ? 0.17 : person && s.want > 0 ? s.want - dt : 0;
   const e = 0.7, B0 = M.under(s.x, s.n, s.y), H = B0 ? (x, n) => M.skin(B0, x, n) : (x, n) => M.h(x, n); let gx = (H(s.x + e, s.n) - H(s.x - e, s.n)) / (2 * e), gn = (H(s.x, s.n + e) - H(s.x, s.n - e)) / (2 * e); const gg = 1 + gx * gx + gn * gn, groom = (s.on = B0 ? 0.75 : 1 - smooth(-0.5, 2.5, M.sd(s.x, s.n)));
+  if (s.tip) { s.tip *= Math.exp(-9 * dt); if (Math.abs(s.tip) < 0.005) s.tip = 0; }
   if (!s.air) {
+    // landed a bit crooked: the skis swing round to the way you are going
+    if (s.square > 0) { s.square -= dt; if (Math.hypot(s.vx, s.vn) > 2) s.yaw += clamp(wrap(Math.atan2(s.vx, s.vn) - s.yaw), -1.6, 1.6) * Math.min(1, dt * 8); }
     s.lean += (steer - s.lean) * Math.min(1, dt * R.edge); let v = Math.hypot(s.vx, s.vn);
     // a pole planted at the start of every turn gives something to swing round
     if (s.plant > 0) s.plant -= dt; if (Math.abs(steer) < 0.12) s.side = 0; else if (!s.board && Math.abs(steer) > 0.32 && Math.sign(steer) !== s.side) { s.side = Math.sign(steer); if (v > 1.5 && v < 25 && !s.sw) { s.plant = 0.36; s.ev.push(['plant', s.side]); } } const grip = 0.78 + 0.22 * groom, turn = Math.min(R.most, (R.turn * grip) / Math.max(v, 3)) * (1 + 0.3 * brake) * (1 - R.tall * tuck) * (1 + 0.26 * Math.max(0, s.plant / 0.36)) * (s.foot ? 0.65 : 1);
@@ -58,7 +61,7 @@ export function step(M, s, input) {
     s.yaw = wrap(s.yaw); const sx = Math.sin(s.yaw), st = Math.cos(s.yaw);
     s.vx -= ((g * gx) / gg) * dt; s.vn -= ((g * gn) / gg) * dt; let vf = s.vx * sx + s.vn * st, vr = s.vx * st - s.vn * sx; const before = vr * vr; vr *= Math.exp(-R.grip * grip * dt); s.slip = Math.atan2(Math.abs(vr), Math.max(0.5, Math.abs(vf)));
     const keep = 0.96 - 0.75 * smooth(0.13, 0.55, s.slip); vf = Math.sign(vf || 1) * Math.sqrt(vf * vf + keep * (before - vr * vr));
-    let slow = ((0.028 + R.soft * (1 - groom)) * g) / Math.sqrt(gg) + (R.drag - R.tuck * tuck) * (1 + 0.8 * (1 - groom)) * vf * vf + brake * (person ? 8.8 : 6.2);
+    let slow = ((0.028 + R.soft * (1 - groom)) * g) / Math.sqrt(gg) + (R.drag - R.tuck * tuck) * (1 - 0.27 * (s.draft || 0)) * (1 + 0.8 * (1 - groom)) * vf * vf - 0.35 * (s.draft || 0) * (1 - brake) + brake * (person ? 8.8 : 6.2);
     // skating along the flat, or up a gentle slope, when the stick is pushed forward
     vf -= Math.sign(vf || 1) * Math.min(Math.abs(vf), slow * dt); vf += gait(s, dt, tuck > 0.25 && !s.sw, vf, -(gx * sx + gn * st)) * dt; if (Math.abs(vf) < 0.25 && tuck < 0.2 && st0 < 0.09) { vf = 0; vr = 0; }
     s.vx = sx * vf + st * vr; s.vn = st * vf - sx * vr; if (s.sw && vf < 3.5 && (tuck > 0.25 || vf < 0.5)) { s.sw = 0; s.turnT = 0.45; } // nobody skates backwards: hop round to face forwards
@@ -69,11 +72,16 @@ export function step(M, s, input) {
   if (!s.air) { s.vy -= g * 1.7 * dt; s.y += s.vy * dt; if (s.y <= h) { s.y = h; s.vy = Math.max(s.vy, vs); } else if (s.y - h > 0.16) { s.air = true; s.airT = 0; s.popped = s.hop = false; } }
   else {
     s.po = s.foot = s.footT = s.stride = 0; s.poling = s.flapping = false; s.airT += dt; s.vy -= g * 1.12 * dt; s.y += s.vy * dt; s.lean += (steer * 0.4 - s.lean) * Math.min(1, dt * 4); const free = s.tricks && s.airT > (s.hop ? 0.04 : 0.16), want = free ? clamp(input.spin || 0, -1, 1) : 0, wantF = free ? clamp(input.flip || 0, -1, 1) : 0;
-    if (s.flail) s.spinV += ((s.flail - s.spin) * 16 - s.spinV * 8) * dt;
+    /* a person: turn over and round at once, at any speed, and keep turning when you let go. nothing pulls you to a set angle in the
+       air. only as the snow comes up do the legs reach for it, and only if you are nearly there and not still asking to turn */
+    if (person && !s.flail) {
+      s.spinV += (want * R.spin * (s.hop ? 1.12 : 1) - s.spinV) * Math.min(1, dt * (want ? 9 : 3.6)); s.flipV += (wantF * R.flip - s.flipV) * Math.min(1, dt * (wantF ? 8 : 3.6));
+      const T = 0.36; if (s.y + s.vy * T - g * 0.56 * T * T < M.floor(s.x + s.vx * T, s.n + s.vn * T, s.y) + 0.05 && s.airT > 0.1) { const oF = s.flip - Math.round(s.flip / G.TAU) * G.TAU, oS = s.spin - Math.round(s.spin / Math.PI) * Math.PI; if (!wantF && Math.abs(oF) < 1.45) s.flipV += (-oF * 95 - s.flipV * 15) * dt; if (!want && Math.abs(oS) < 0.8) s.spinV += (-oS * 60 - s.spinV * 12) * dt; }
+    } else if (s.flail) s.spinV += ((s.flail - s.spin) * 16 - s.spinV * 8) * dt;
     else if (s.hop && s.y + s.vy * 0.3 - g * 0.0504 < M.floor(s.x + s.vx * 0.3, s.n + s.vn * 0.3, s.y) + 0.05 && s.airT > 0.12) { if (s.goal === null) s.goal = Math.round((s.spin + s.spinV * 0.2) / Math.PI) * Math.PI; s.spinV += ((s.goal - s.spin) * 210 - s.spinV * 27) * dt; }
     else if (Math.abs(want) > 0.25) s.spinV += (want * R.spin * (s.hop ? 1.12 : 1) - s.spinV) * Math.min(1, dt * (s.hop ? 12 : 7));
     else { const goal = Math.round((s.spin + s.spinV * 0.12) / Math.PI) * Math.PI; s.spinV += ((goal - s.spin) * 60 - s.spinV * 13) * dt; }
-    if (Math.abs(wantF) > 0.45 && (s.y - h > 0.8 || s.flip !== 0)) s.flipV += (wantF * R.flip - s.flipV) * Math.min(1, dt * 7); else { const goal = Math.round((s.flip + s.flipV * 0.16) / G.TAU) * G.TAU; s.flipV += ((goal - s.flip) * 55 - s.flipV * 12) * dt; }
+    if (person && !s.flail) { /* done above */ } else if (Math.abs(wantF) > 0.45 && (s.y - h > 0.8 || s.flip !== 0)) s.flipV += (wantF * R.flip - s.flipV) * Math.min(1, dt * 7); else { const goal = Math.round((s.flip + s.flipV * 0.16) / G.TAU) * G.TAU; s.flipV += ((goal - s.flip) * 55 - s.flipV * 12) * dt; }
     s.spin += s.spinV * dt; s.flip += s.flipV * dt; if (s.y <= h) { const w = M.park && M.park.land(s); if (w) { touch(s, h, vs, gg, w.hit); if (!(s.down > 0)) { s.pipe = { s: w.s, vd: w.vd, va: w.va }; s.ev.push(['pipe', w.high]); } s.fly = null; } else { s.fly = null; touch(s, h, vs, gg); } }
   }
   const F = M.fence && M.fence(s.x, s.n); if (F) fence(M, s, F, dt); const hit = solid(M, s); if (hit && hit.into > 3.5) crash(s, hit.why, { vx: hit.vx, vy: hit.vy, vn: hit.vn, hit: hit.into, trip: 0.25 });
@@ -95,14 +103,20 @@ export function solid(M, s) {
   for (let i = 0; i < 4; i++) { const w = M.wall(s.x, s.n, 0.42); if (!w || s.roof === w.b || s.y > M.lid(w.b)) break; const f = M.over(w.b, s.x, s.n); if (f !== null && s.y > f - (w.inside ? 2.2 : 0.8)) { s.y = Math.max(s.y, f); s.roof = w.b; break; } push(w.nx, w.nn, w.depth + 0.01, 'wall'); }
   return hit;
 }
-function pop(s, R, input, gx, gn) { s.want = 0; s.vy = Math.max(s.vy, gx * s.vx + gn * s.vn) + R.pop * (input.hop ? 1.28 : 1); s.hop = !!input.hop; s.air = s.popped = true; s.airT = 0; s.ev.push(['jump']); }
+function pop(s, R, input, gx, gn) { s.want = 0; s.tip = s.square = 0; s.vy = Math.max(s.vy, gx * s.vx + gn * s.vn) + R.pop * (input.hop ? 1.28 : 1); s.hop = !!input.hop; s.air = s.popped = true; s.airT = 0; s.ev.push(['jump']); }
 function touch(s, h, vs, gg, square) {
   const vy0 = s.vy, hit = square === undefined ? (vs - s.vy) / Math.sqrt(gg) : square, airT = s.airT, halves = Math.round(s.spin / Math.PI), offS = s.spin - halves * Math.PI, flips = Math.round(s.flip / G.TAU), offF = s.flip - flips * G.TAU; s.y = h; s.air = false; s.vy = vs;
-  if (s.flail) { if (Math.abs(s.flail) < 1) { s.vx *= 0.8; s.vn *= 0.8; } s.flail = 0; } if (s.hop && Math.abs(offS) > 1.12) { s.vx *= 0.86; s.vn *= 0.86; }
-  if (Math.abs(offF) > 1 || (Math.abs(offS) > 1.12 && airT > 0.45 && !s.hop)) { crash(s, 'landing', { vy: vy0, hit }); s.spin = s.flip = 0; return; } // how far you dropped does not matter: land it straight and you ride away
+  if (s.flail) { if (Math.abs(s.flail) < 1) { s.vx *= 0.8; s.vn *= 0.8; } s.flail = 0; } { const k = 1 - 0.3 * Math.sin(offS) ** 2; s.vx *= k; s.vn *= k; } // the more sideways, the more it scrubs off
+  if (Math.abs(offF) > 1.2 || (Math.abs(offS) > 1.25 && airT > 0.6 && Math.hypot(s.vx, s.vn) > 9)) { /* on your back or head, or dead sideways at speed. anything roughly flat is fine, either way round */ crash(s, 'landing', { vy: vy0, hit }); s.spin = s.flip = 0; return; } // how far you dropped does not matter: land it straight and you ride away
   if (hit > 9) { const k = Math.max(0.93, 1 - 0.008 * (hit - 9)); s.vx *= k; s.vn *= k; } s.land = Math.min(0.55, 0.12 + hit * 0.035);
   if (airT > 0.35 || halves || flips) s.ev.push(['land', { air: airT, halves: Math.abs(halves), flips: Math.abs(flips), front: flips > 0, hop: s.hop, turned: halves % 2 ? Math.sign(halves) : 0, hit, clean: Math.abs(offS) < 0.35 && Math.abs(offF) < 0.35 }]);
-  if (halves % 2) s.sw = s.sw ? 0 : 1; s.spin = s.flip = s.spinV = s.flipV = s.airT = 0; s.goal = null; s.hop = false;
+  if (halves % 2) s.sw = s.sw ? 0 : 1; if (s.tricks) { s.yaw = wrap(s.yaw + offS); s.square = Math.abs(offS) > 0.05 ? 0.5 : 0; s.tip = offF; } s.spin = s.flip = s.spinV = s.flipV = s.airT = 0; s.goal = null; s.hop = false;
+}
+/* tucked in behind somebody you are out of the wind. 0 to 1: how sheltered you are at x, n going yaw at speed v. anyone in the list can
+   do the sheltering; each is { x, n, yaw, v, who } */
+export function wake(x, n, yaw, v, pack, me) {
+  if (v < 4) return 0; const sx = Math.sin(yaw), sn = Math.cos(yaw); let best = 0; for (const o of pack) { if (o.who === me || o.v < 4) continue; const dx = o.x - x, dn = o.n - n, f = dx * sx + dn * sn; if (f < 0.6 || f > 15) continue; const r = Math.abs(dx * sn - dn * sx); if (r > 1.9 || Math.cos(o.yaw - yaw) < 0.7) continue; best = Math.max(best, (1 - smooth(6, 15, f)) * (1 - smooth(0.7, 1.9, r)) * smooth(4, 9, o.v)); }
+  return best;
 }
 // seconds until landing, following the arc down to the snow
 export function hang(M, s) { let x = s.x, n = s.n, y = s.y, vy = s.vy, k = 0; for (; k < 80; k++) { vy -= g * 1.12 * 0.05; x += s.vx * 0.05; n += s.vn * 0.05; y += vy * 0.05; if (y <= M.floor(x, n, y + 0.5)) break; } return s.airT + k * 0.05; }
