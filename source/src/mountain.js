@@ -49,7 +49,9 @@ export class Mountain {
     const a0 = (1 - 3 * u + 3 * u2 - u3) / 6, a1 = (4 - 6 * u2 + 3 * u3) / 6, a2 = (1 + 3 * u + 3 * u2 - 3 * u3) / 6, a3 = u3 / 6;
     const b0 = (1 - 3 * v + 3 * v2 - v3) / 6, b1 = (4 - 6 * v2 + 3 * v3) / 6, b2 = (1 + 3 * v + 3 * v2 - 3 * v3) / 6, b3 = v3 / 6;
     let q = (j - 1) * NX + i - 1; const r0 = z[q] * a0 + z[q + 1] * a1 + z[q + 2] * a2 + z[q + 3] * a3; q += NX; const r1 = z[q] * a0 + z[q + 1] * a1 + z[q + 2] * a2 + z[q + 3] * a3; q += NX; const r2 = z[q] * a0 + z[q + 1] * a1 + z[q + 2] * a2 + z[q + 3] * a3; q += NX; const r3 = z[q] * a0 + z[q + 1] * a1 + z[q + 2] * a2 + z[q + 3] * a3;
-    const c = j * NX + i; this.gx = ((z[c + 1] - z[c]) * (1 - v) + (z[c + NX + 1] - z[c + NX]) * v) / G; this.gn = -((z[c + NX] - z[c]) * (1 - u) + (z[c + NX + 1] - z[c + 1]) * u) / G;
+    // the slope of that same smooth surface. it has to be: the crags are drawn from it, and a slope that jumped from square to square left steps in the snow as high as a person
+    const p = 1 - u, s0 = -0.5 * p * p, s1 = 1.5 * u2 - 2 * u, s2 = 0.5 + u - 1.5 * u2, s3 = 0.5 * u2, w = 1 - v; q = (j - 1) * NX + i - 1; const t0 = z[q] * s0 + z[q + 1] * s1 + z[q + 2] * s2 + z[q + 3] * s3; q += NX; const t1 = z[q] * s0 + z[q + 1] * s1 + z[q + 2] * s2 + z[q + 3] * s3; q += NX; const t2 = z[q] * s0 + z[q + 1] * s1 + z[q + 2] * s2 + z[q + 3] * s3; q += NX; const t3 = z[q] * s0 + z[q + 1] * s1 + z[q + 2] * s2 + z[q + 3] * s3;
+    this.gx = (t0 * b0 + t1 * b1 + t2 * b2 + t3 * b3) / G; this.gn = -(r0 * -0.5 * w * w + r1 * (1.5 * v2 - 2 * v) + r2 * (0.5 + v - 1.5 * v2) + r3 * 0.5 * v2) / G;
     return r0 * b0 + r1 * b1 + r2 * b2 + r3 * b3;
   }
   // metres from the edge of the nearest piste; negative on it
@@ -64,7 +66,7 @@ export class Mountain {
     let y = b + (1 - wild) * 0.2 * noise2(x / 24, n / 24, 7);
     if (wild > 0.01) {
       y += wild * (0.95 * noise2(x / 41, n / 41, 3) + 0.42 * noise2(x / 14.3, n / 14.3, 4) + 0.1 * noise2(x / 5.1, n / 5.1, 5));
-      const crag = smooth(0.72, 1.25, st) * wild; if (crag > 0.01) { const r = 1 - Math.abs(noise2(x / 23, n / 23, 11)), q = 1 - Math.abs(noise2(x / 8.3, n / 8.3, 12)); y += crag * (3.4 * r * r + 1.3 * q * q - 2.4); }
+      const crag = smooth(0.72, 1.25, st) * wild; if (crag > 0.01) { const e = noise2(x / 23, n / 23, 11), f = noise2(x / 8.3, n / 8.3, 12), r = 1.06 - Math.sqrt(e * e + 0.02), q = 1.1 - Math.sqrt(f * f + 0.06); /* ridges, but not so sharp that the drawn snow cuts their corners */ y += crag * (3.4 * r * r + 1.3 * q * q - 2.4); }
     }
     const Q = this.bank && this.bank.get(((x + 8192) >> 5) * 4096 + ((n + 8192) >> 5)); if (Q) for (const q of Q) { const a = this.heap(q, x, n, b); if (a > 0) y = Math.max(y, b + a); }
     return this.park ? y + this.park.add(x, n) : y;

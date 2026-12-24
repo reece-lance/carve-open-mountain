@@ -6,6 +6,7 @@
   const V = (x, y, z) => new THREE.Vector3(x, y, z);
 
   // bones, all positioned directly in the skier's own space
+  const PULL = '{ vec4 e_ = viewMatrix * vec4(vW, 1.); e_.xyz *= 1. - min(.02, .05 / length(e_.xyz) + .004); vec4 c_ = projectionMatrix * e_; gl_Position.z = c_.z / c_.w * gl_Position.w; }'; // judged a hand's width nearer than it is, so the last few millimetres of snow never flicker over a ski
   const B = { hips: 0, chest: 1, head: 2, thighL: 3, thighR: 4, shinL: 5, shinR: 6, footL: 7, footR: 8, armL: 9, armR: 10, foreL: 11, foreR: 12, handL: 13, handR: 14, deck: 15, skiL: 16, skiR: 17, poleL: 18, poleR: 19 }; // skis and poles have bones of their own so that they can come off
   const NB = 20;
   const THIGH = 0.45, SHIN = 0.46, ARM = 0.3, FORE = 0.29;
@@ -245,7 +246,7 @@
   // the detailed ones share a shape between everybody dressed alike, and a cloth each
   const FINE = new Map(), fine = (id, board) => { const K = KITS[id] || KITS.pepper, k = [board, !!K.wool, !!K.pony, !!K.bag].join(); let g = FINE.get(k); if (!g) FINE.set(k, (g = G.stitch(K, board, () => (SKI.g = SKI.g || skiGeo()), () => (SKI.b = SKI.b || boardGeo())))); return g; };
   const CLOTH = new Map(), cloth = (id, own) => { const k = id + (own ? '!' : ''); let m = CLOTH.get(k); if (m) return m; const K = KITS[id] || KITS.pepper;
-    m = G.dress(new THREE.MeshLambertMaterial({ color: '#ffffff' }), { key: 'suit', vHead: 'varying vec3 vR; varying vec2 vK;', vBegin: 'vR = position; vK = uv;', uniforms: { uVeil: own ? Skier.own : Skier.veil, tKit: { value: G.dye(id, K) }, tFold: { value: G.folds }, uPuff: { value: K.puff ? 1 : 0 } },
+    m = G.dress(new THREE.MeshLambertMaterial({ color: '#ffffff' }), { key: 'suit', vHead: 'varying vec3 vR; varying vec2 vK;', vBegin: 'vR = position; vK = uv;', vEnd: PULL, uniforms: { uVeil: own ? Skier.own : Skier.veil, tKit: { value: G.dye(id, K) }, tFold: { value: G.folds }, uPuff: { value: K.puff ? 1 : 0 } },
       fHead: 'uniform float uVeil, uPuff; uniform vec3 uMid; uniform sampler2D tKit, tFold; varying vec3 vR; varying vec2 vK;',
       fColor: `vec3 hemi_ = hemisphereLights[0].skyColor * .3; float cam_ = distance(vW, cameraPosition); if (cam_ < 2.6 && fract(sin(dot(floor(gl_FragCoord.xy * .5), vec2(12.9898, 78.233))) * 43758.5453) > mix(1., smoothstep(1.2, 2.6, cam_), uVeil)) discard;
         vec4 kit_ = texture2D(tKit, vK), fold_ = texture2D(tFold, vK); diffuseColor.rgb = kit_.rgb * kit_.rgb * (.92 + .16 * texture2D(uNoise, vec2(vR.x + vR.z, vR.y) * 6.1).r); float quilt_ = uPuff * step(1.212, vR.y) * step(vR.y, 1.5) * step(vR.z, .13) + uPuff * step(.17, abs(vR.x)) * step(.95, vR.y) * step(vR.y, 1.212); quilt_ = min(quilt_, 1.); diffuseColor.rgb *= 1. - .25 * quilt_ * smoothstep(.6, 1., -sin(vR.y * 78.));`,
@@ -259,7 +260,7 @@
     constructor(scene, kitId, hat, ghost, board) {
       this.ghost = ghost; this.board = board ? 1 : 0;
       const clothes = (veil) => G.dress(new THREE.MeshLambertMaterial({ vertexColors: true, side: THREE.DoubleSide }), {
-        key: 'skier', vHead: 'varying vec3 vR;', vBegin: 'vR = position;',
+        key: 'skier', vHead: 'varying vec3 vR;', vBegin: 'vR = position;', vEnd: PULL,
         fNormal: `vec3 f1_ = texture2D(uNoise, vec2(vR.x * 1.3 + vR.z, vR.y * .8) * 2.3).gbr - .5, f2_ = texture2D(uNoise, vec2(vR.x + vR.z * 1.4, vR.y * 2.6) * 1.1).gbr - .5; float cloth_ = step(.16, vR.y) * step(vR.y, 1.62);
           float arm_ = step(.185, abs(vR.x)) * step(.95, vR.y), quilt_ = step(1.212, vR.y) * step(vR.y, 1.5) * step(vR.z, .16) + arm_ * step(vR.y, 1.212); quilt_ = min(quilt_, 1.); float ph_ = vR.y * 74.;
           normal = normalize(normal + (viewMatrix * vec4(f1_ * .75 + f2_ * .9, 0.)).xyz * cloth_ + (viewMatrix * vec4(0., cos(ph_) * .5 * quilt_, 0., 0.)).xyz);`,
@@ -297,7 +298,7 @@
     remove() { this.scene.remove(this.root, this.mesh); this.mesh.skeleton.dispose(); }
     wear() { if (this.ghost) return; this.mesh.material = this.best && !this.away ? cloth(this.id, this.own) : this.own ? MINE : MAT; }
     // a long way off, the simple body does
-    distance(d) { const a = d > (this.away ? 42 : 48); if (a !== !!this.away) { this.away = a; this.setKit(this.id, '', this.board); } if (a) this.mesh.castShadow = false; else if (!this.ghost && d < 42) this.mesh.castShadow = true; }
+    distance(d) { this.far = d; const a = d > (this.away ? 42 : 48); if (a !== !!this.away) { this.away = a; this.setKit(this.id, '', this.board); } if (a) this.mesh.castShadow = false; else if (!this.ghost && d < 42) this.mesh.castShadow = true; }
     mine() { this.own = true; this.wear(); } // never blocks your own view, even when you look back over your shoulder
     show(v) { this.mesh.visible = v; }
 
@@ -353,6 +354,14 @@
     }
     // how tall this person is standing right now, feet to the top of the hat
     tall() { return this.bones[B.head].matrixWorld.elements[13] + 0.29 * this.root.scale.x - this.root.position.y; }
+    // lay a ski or the board on the snow as it is drawn: tip and tail follow the ground under them, and the lowest edge just touches
+    rest(s, b, w, z0, z1, pitch) {
+      const a = this.a, snow = G.snowAt, k = 1 - a.air; if (!snow || a.sit > 0.01 || this.far > 70 || (s.air && Math.cos(s.flip || 0) < 0.8)) return; const J = this.J[b], Q = this.Q[b], r = this.root, t = this.tilt, C = this.cl || (this.cl = new Float64Array(5)), Z = 5, z = r.scale.x || 1; let sz = 0, sc = 0, szz = 0, szc = 0;
+      for (let i = 0; i < Z; i++) { const l = lerp(z0, z1, i / (Z - 1)); let c = 9; for (const e of [-w, w]) { tv.set(e, 0, l).applyQuaternion(Q).add(J).applyQuaternion(t.quaternion).add(t.position).multiplyScalar(z).applyQuaternion(r.quaternion).add(r.position); c = Math.min(c, tv.y - snow(tv.x, -tv.z, tv.y)); } C[i] = c; sz += l; sc += c; szz += l * l; szc += l * c; }
+      const L = this.lie || (this.lie = {}), raw = clamp((Z * szc - sz * sc) / (Z * szz - sz * sz), -0.95, 0.95), m = clamp(raw, -0.4, 0.4) * (s.air ? 0 : pitch), lowest = (g) => { let l = 9; for (let i = 0; i < Z; i++) l = Math.min(l, C[i] - g * lerp(z0, z1, i / (Z - 1))); return 0.007 - l; };
+      L[b] = L[b] === undefined || Math.abs(L[b] - m) > 0.3 ? m : L[b] + (m - L[b]) * 0.6; let g = L[b] * k, up = lowest(g); if (up > 0.08 && !s.air) { /* landing on the tails: the snow brings the rest of the ski down */ g = lerp(g, raw, smooth(0.08, 0.24, up)); up = lowest(g); }
+      if (g) Q.multiply(tq.setFromAxisAngle(tb.set(1, 0, 0), Math.asin(g))); if (up > 0) J.y += Math.min(up, 0.32); else if (!s.air) J.y += Math.max(up, -0.09) * k;
+    }
     // hands thrown about: falling over, off balance in the air, or celebrating
     wild(hand, d, shoulder) {
       const a = this.a;
@@ -369,7 +378,7 @@
     standSideways(s, sp) {
       const a = this.a, J = this.J, Q = this.Q, f0 = this.f, side = a.lean * f0 * (1 - a.air), H = Math.PI / 2, swing = Math.sin((this.fl || 0) * Math.PI * 2) * a.flap, bob = Math.cos((this.fl || 0) * Math.PI * 4) * a.flap, crouch = this.crouching(s, sp) + 0.06 + 0.1 * bob + 0.5 * a.bend, shuffle = swing * 1.6;
       Q[B.deck].setFromEuler(new THREE.Euler(a.air * (0.1 - clamp(s.vy || 0, -8, 5) * 0.026) + a.grab * [0.1, 0.12, 0.05, 0.5, -0.5][a.gk] + Math.cos((this.fl || 0) * Math.PI * 2) * a.flap * 0.1, swing * 0.46 + a.fall * 0.4 + a.grab * [0, 0.5, -0.25, 0, 0][a.gk], -side * 0.66 + a.grab * [0.12, -0.55, -0.3, 0, 0][a.gk], 'YXZ'));
-      J[B.deck].set(0, 0.012 + Math.abs(side) * 0.05 + a.air * 0.1 + a.grab * [0.12, 0.2, 0.14, 0.12, 0.12][a.gk] - clamp(s.gap || 0, 0, 0.16) * (1 - a.air), 0);
+      J[B.deck].set(0, 0.012 + Math.abs(side) * 0.05 + a.air * 0.1 + a.grab * [0.12, 0.2, 0.14, 0.12, 0.12][a.gk] - clamp(s.gap || 0, 0, 0.16) * (1 - a.air), 0); this.rest(s, B.deck, 0.126, -0.62, 0.62, 1 - a.flap);
       for (const d of [-1, 1]) {
         const f = d < 0 ? B.footL : B.footR;
         J[f].copy(ta.set(0, 0.076, d * 0.27).applyQuaternion(Q[B.deck]).add(J[B.deck]));
@@ -421,6 +430,7 @@
         J[f].y -= clamp(s.gap || 0, 0, 0.16) * (1 - a.air);
         Q[f].setFromEuler(new THREE.Euler(a.air * (0.1 - clamp(s.vy || 0, -8, 5) * 0.022), d * wedge + a.fall * d * 0.5, edge, 'YXZ'));
         if (a.grab > 0.01) { const K = a.gk; Q[f].multiply(tq.setFromEuler(new THREE.Euler(a.grab * [0.05, 0.12, -0.35, 0.55, -0.5][K], a.grab * [d * 0.1, d < 0 ? -0.3 : 0.26, d * -0.12, d * 0.05, d * 0.1][K], 0, 'YXZ'))); } // skis crossed for a mute, tips up for a truck driver, tails up for a japan
+        this.rest(s, f, 0.045, -0.72, 0.66, 1);
       }
       J[B.hips].set(hipX, hipY, hipZ);
       const fold = (0.3 + 0.62 * crunch - 0.24 * a.tow + crouch * 0.95 + a.tuck * 0.55 + a.grab * [0.42, 0.5, 0.2, 0.5, 0.15][a.gk] - a.cheer * 0.35 + sp * 0.06); // bend at the waist

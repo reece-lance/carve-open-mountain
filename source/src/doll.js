@@ -28,7 +28,7 @@ export class Doll {
     for (let i = 0; i < NP; i++) { const q = i * 3, rx = this.x[q] - c.x, ry = this.x[q + 1] - c.y, rz = this.x[q + 2] - c.z, k = 1 - trip * clamp(0.5 - ry * 0.7, 0, 1); this.v[q] = vx * k + W.y * rz - W.z * ry; this.v[q + 1] = vy + W.z * rx - W.x * rz; this.v[q + 2] = -vn * k + W.x * ry - W.y * rx; }
     for (const i of [19, 20, 21, 22]) for (let c = 0; c < 3; c++) this.v[i * 3 + c] += (Math.random() - 0.5) * (c === 1 ? 2 : 3) + (c === 1 ? 1 : 0);
     // bindings: a gentle fall keeps both skis on, a hard one loses both, usually not quite together
-    const hard = Math.max(sp, (F.hit || 0) * 1.6); this.let = this.board ? [] : [0, 1].map(() => (hard < 6.5 ? 99 : Math.random() * (hard > 16 ? 0.14 : 0.4))); if (this.let.length && hard >= 6.5) this.let[(Math.random() * 2) | 0] = 0.02; this.a.set(this.x);
+    const hard = Math.max(sp, (F.hit || 0) * 1.6); this.let = this.board ? [] : [0, 1].map(() => (hard < 6.5 ? 99 : Math.random() * (hard > 16 ? 0.14 : 0.4))); if (this.let.length && hard >= 6.5) this.let[(Math.random() * 2) | 0] = 0.02; this.a.set(this.x); this.v0 = Math.max(sp, 2); this.y0 = c.y; // nothing can end up going faster than it set off, plus what it falls
   }
   mid(o) { const x = this.x; return o.set((x[0] + x[3] + x[6] + x[9]) / 4, (x[1] + x[4] + x[7] + x[10]) / 4, (x[2] + x[5] + x[8] + x[11]) / 4); }
   // move a joint out of whatever it is in. only as much of the push as undoes this step's own movement counts as a change of
@@ -36,11 +36,17 @@ export class Doll {
   out(j, nx, ny, nz, d) { const x = this.x, p = this.p, into = Math.max(0, -((x[j] - p[j]) * nx + (x[j + 1] - p[j + 1]) * ny + (x[j + 2] - p[j + 2]) * nz)), e = Math.max(0, d - into); x[j] += nx * d; x[j + 1] += ny * d; x[j + 2] += nz * d; if (e) { p[j] += nx * e; p[j + 1] += ny * e; p[j + 2] += nz * e; } }
   one(c) {
     const x = this.x, a = c[0] * 3, b = c[1] * 3, dx = x[b] - x[a], dy = x[b + 1] - x[a + 1], dz = x[b + 2] - x[a + 2], d = Math.sqrt(dx * dx + dy * dy + dz * dz) || 1e-6, e = d - c[2]; if ((c[4] === 1 && e > 0) || (c[4] === 2 && e < 0)) return; const lim = c[4] !== 0, k = ((lim ? clamp(e, -0.02, 0.02) : e) / d) * c[3], i = k * c[5], j = k * c[6]; if (lim) { this.ease(a, dx * i, dy * i, dz * i); this.ease(b, -dx * j, -dy * j, -dz * j); return; }
+    const far = Math.abs(e) - 0.05; if (far > 0) { /* a bone that has been pulled well out of true is put back where it belongs without that counting as speed, or it would go off like elastic */ const p = this.p, u = far / Math.abs(e); p[a] += dx * i * u; p[a + 1] += dy * i * u; p[a + 2] += dz * i * u; p[b] -= dx * j * u; p[b + 1] -= dy * j * u; p[b + 2] -= dz * j * u; }
     x[a] += dx * i; x[a + 1] += dy * i; x[a + 2] += dz * i; x[b] -= dx * j; x[b + 1] -= dy * j; x[b + 2] -= dz * j;
   }
   // joints that have gone past their limit are eased back, mostly without it counting as speed, so nothing snaps
   ease(j, a, b, c) { const x = this.x, p = this.p, q = 0.7; x[j] += a; x[j + 1] += b; x[j + 2] += c; p[j] += a * q; p[j + 1] += b * q; p[j + 2] += c * q; }
   // knees and elbows only bend one way, and a leg does not swing out behind the back
+  // a boulder is a dome: things roll off it or lie on top of it. pushed out along the way to its surface, a little at a time
+  boulder(o, j, r, i) {
+    const x = this.x, p = this.p, v = this.v, H = Math.max(0.3, o.top - o.y), A = o.r + r, B = H + r, dx = x[j] - o.x, dy = Math.max(0, x[j + 1] - o.y), dz = x[j + 2] + o.n, q = Math.sqrt((dx * dx + dz * dz) / (A * A) + (dy * dy) / (B * B)); if (q >= 1) return;
+    let nx = dx / (A * A), ny = dy / (B * B) + 0.12 / B, nz = dz / (A * A); const l = Math.hypot(nx, ny, nz) || 1; nx /= l; ny /= l; nz /= l; const into = -(v[j] * nx + v[j + 1] * ny + v[j + 2] * nz), d = Math.min((1 - q) * Math.min(A, B), 0.09 + Math.max(0, into) / 180); this.out(j, nx, ny, nz, d);
+    const k = 0.2; x[j] += (p[j] - x[j]) * k; x[j + 1] += (p[j + 1] - x[j + 1]) * k; x[j + 2] += (p[j + 2] - x[j + 2]) * k; if (i < 5 && into > this.thud) this.thud = into; }
   hinge(r0, r1, top, mid, end, sign, slack, firm) {
     const x = this.x, o = top * 3, m = mid * 3, e = end * 3; let rx = x[r1 * 3] - x[r0 * 3], ry = x[r1 * 3 + 1] - x[r0 * 3 + 1], rz = x[r1 * 3 + 2] - x[r0 * 3 + 2]; const tx = x[m] - x[o], ty = x[m + 1] - x[o + 1], tz = x[m + 2] - x[o + 2]; let fx = ry * tz - rz * ty, fy = rz * tx - rx * tz, fz = rx * ty - ry * tx; const l = Math.hypot(fx, fy, fz); if (l < 1e-5) return; fx *= sign / l; fy *= sign / l; fz *= sign / l;
     const c = (x[e] - x[m]) * fx + (x[e + 1] - x[m + 1]) * fy + (x[e + 2] - x[m + 2]) * fz - slack * this.z; if (c <= 0) return; const k = Math.min(0.025, c * firm); this.ease(e, -fx * k * 0.6, -fy * k * 0.6, -fz * k * 0.6); this.ease(m, fx * k * 0.4, fy * k * 0.4, fz * k * 0.4);
@@ -63,7 +69,7 @@ export class Doll {
       this.bones(); this.bones();
       for (let i = 0; i < NP; i++) {
         const j = i * 3, r = (i > 14 && i < 19 ? (this.board ? 0.074 : i & 1 ? 0.086 : 0.036) : RAD[i]) * this.z, soft = i < 5 ? 0.045 : i < 11 ? 0.02 : 0.012;
-        for (const o of near) { if (x[j + 1] > o.top || x[j + 1] < o.y - 1) continue; const dx = x[j] - o.x, dz = x[j + 2] + o.n, R = o.r * (o.tree ? 0.62 : 1) + r, d2 = dx * dx + dz * dz; if (d2 >= R * R) continue; const d = Math.sqrt(d2) || 0.01, into = -(v[j] * dx + v[j + 2] * dz) / d; this.out(j, dx / d, 0, dz / d, R - d); x[j] += (p[j] - x[j]) * 0.15; x[j + 2] += (p[j + 2] - x[j + 2]) * 0.15; if (i < 5 && into > this.thud) this.thud = into; }
+        for (const o of near) { if (x[j + 1] > o.top + r || x[j + 1] < o.y - 1) continue; if (!o.tree) { this.boulder(o, j, r, i); continue; } const dx = x[j] - o.x, dz = x[j + 2] + o.n, R = o.r * (o.tree ? 0.62 : 1) + r, d2 = dx * dx + dz * dz; if (d2 >= R * R) continue; const d = Math.sqrt(d2) || 0.01, into = -(v[j] * dx + v[j + 2] * dz) / d; this.out(j, dx / d, 0, dz / d, R - d); x[j] += (p[j] - x[j]) * 0.15; x[j + 2] += (p[j + 2] - x[j + 2]) * 0.15; if (i < 5 && into > this.thud) this.thud = into; }
         if (house && house.b !== top) { const lid = M.lid(house.b), f = M.over(house.b, x[j], -x[j + 2]); if (x[j + 1] < lid && !(f !== null && x[j + 1] > f - 0.7)) { const w = M.wall(x[j], -x[j + 2], r); if (w) { if (lid - x[j + 1] < 0.9 && w.depth > 0.5) this.out(j, 0, 1, 0, lid - x[j + 1]); else { const into = -(v[j] * w.nx - v[j + 2] * w.nn); this.out(j, w.nx, 0, -w.nn, w.depth); if (i < 5 && into > this.thud) this.thud = into; } } } }
         const y = M.floor(x[j], -x[j + 2], x[j + 1] + 0.4) + r - soft; if (x[j + 1] >= y) continue; if (F) { x[j + 1] = y; continue; }
         const dn = (y - x[j + 1]) * ny; this.out(j, nx, ny, nz, dn); if (i < 11) touch++; const into = -(v[j] * nx + v[j + 1] * ny + v[j + 2] * nz); if (i < 5 && into > this.thud) this.thud = into;
@@ -72,8 +78,9 @@ export class Doll {
         if (i > 14 && i < 19) { const u = i & 1 ? i : i - 1, A = u * 3, B = A + 3, sx = x[A] - x[B], sy = x[A + 1] - x[B + 1], sz = x[A + 2] - x[B + 2], sl = Math.hypot(sx, sy, sz) || 1, al = Math.abs(ax * sx + ay * sy + az * sz) / sl / l, free = !this.board && !this.S[i > 16 ? 1 : 0]; mu = (free ? 0.3 : 0.07) * al + (free ? 0.62 : 0.75) * (1 - al) + late; } else if (i > 18) mu = 0.6;
         const k = Math.min(1, (mu * Math.min(dn, 0.05)) / l + h * 0.8); x[j] -= ax * k; x[j + 1] -= ay * k; x[j + 2] -= az * k;
       }
-      for (let j = 0; j < NP * 3; j++) { let w = (x[j] - p[j]) / h; if (!(Math.abs(w) < 70)) w = clamp(w || 0, -70, 70); v[j] = w * 0.9992; }
+      const cap = F ? 60 : Math.sqrt(this.v0 * this.v0 + 2 * g * Math.max(0, this.y0 - (x[1] + x[4]) / 2)) * 1.25 + 1.5; for (let j = 0; j < NP * 3; j += 3) { let a = (x[j] - p[j]) / h, b = (x[j + 1] - p[j + 1]) / h, c = (x[j + 2] - p[j + 2]) / h; const w = Math.hypot(a, b, c); if (!(w < 1e4)) a = b = c = 0; else if (w > cap) { const k = cap / w; a *= k; b *= k; c *= k; } v[j] = a * 0.9992; v[j + 1] = b * 0.9992; v[j + 2] = c * 0.9992; }
     }
+    if (F) { this.v0 = Math.max(this.v0, this.speed()); this.y0 = (x[1] + x[4]) / 2; }
     const lx = M.W / 2 - 60, lz = M.H / 2 - 60; for (let i = 0; i < NP; i++) { x[i * 3] = clamp(x[i * 3], -lx, lx); x[i * 3 + 2] = clamp(x[i * 3 + 2], -lz, lz); }
     this.ground = touch / n; const s = this.speed(); this.still = s < 0.55 && touch ? this.still + dt : 0; if ((this.t > 1.1 && this.still > 0.3) || this.t > 6) this.over = true;
     // skis that have come off roll over by themselves in the air and lie down flat on the snow

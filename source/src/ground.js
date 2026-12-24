@@ -111,6 +111,13 @@ export class Ground {
     this.ring.forEach((v, k) => { const o = (W * W + k) * 3; for (let c = 0; c < 3; c++) { p[o + c] = p[v * 3 + c]; r[o + c] = r[v * 3 + c]; } p[o + 1] -= st * 3 + 2; }); P.needsUpdate = Q.needsUpdate = true;
     t.geometry.boundingSphere.center.set(x0 + size / 2, (lo + hi) / 2, -(n0 - size / 2)); t.geometry.boundingSphere.radius = Math.hypot(size * 0.72, (hi - lo) / 2 + st * 3); t.visible = true; t.userData = { key, L }; this.live.set(key, t); return t;
   }
+  // the snow exactly as it is drawn, flat facets and all, for anything that has to look as if it is lying on it
+  surface(x, n, y) {
+    const M = this.M; if (M.homesAt.get(((x + 8192) >> 6) * 4096 + ((n + 8192) >> 6))) return M.floor(x, n, y + 0.4); if (M.park && M.park.add(x, n) > 0.001) return M.h(x, n);
+    const i = Math.floor(x / BASE), j = Math.ceil(n / BASE), t = this.live.get((i + 2000) * 1e4 + j + 2000); if (!t || !t.visible) return M.h(x, n);
+    const st = BASE / N, a = (x - i * BASE) / st, b = (j * BASE - n) / st, I = Math.min(N - 1, a | 0), J = Math.min(N - 1, b | 0), u = a - I, v = b - J, p = t.geometry.attributes.position.array, k = (J * (N + 1) + I) * 3 + 1, A = p[k], B = p[k + 3], C = p[k + (N + 1) * 3], E = p[k + (N + 1) * 3 + 3];
+    return (I + J) % 2 ? (u + v < 1 ? A + (B - A) * u + (C - A) * v : E + (C - E) * (1 - u) + (B - E) * (1 - v)) : v > u ? A + (E - C) * u + (C - A) * v : A + (B - A) * u + (E - B) * v;
+  }
   // choose the tiles for this camera position. budget: milliseconds allowed for building new ones
   update(cx, cy, cn, budget = 4, detail = 1) {
     const want = [], need = [], M = this.M, hx = M.W / 2, hn = M.H / 2, live = this.live, keep = (this.keep ||= new Set()), out = (L, i, j) => { const S = BASE << L; return i * S >= hx || i * S + S <= -hx || j * S - S >= hn || j * S <= -hn; }, id = (L, i, j) => L * 1e8 + (i + 2000) * 1e4 + j + 2000; keep.clear();
