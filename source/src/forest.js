@@ -36,7 +36,7 @@ export class Forest {
           gl_Position = projectionMatrix * viewMatrix * vec4(vW, 1.); if (show < .02) gl_Position = vec4(2., 2., 2., 1.); }`,
       fragmentShader: `varying vec3 vLamp; varying float vL; uniform sampler2D tTree; uniform vec3 uSunCol, uFog, uGlow, uSunDir, uAmb; uniform float uFogD, uHaze; varying vec2 vU; varying vec3 vW; varying float vS, vG;
         void main() { vec4 t = texture2D(tTree, vU); if (t.a < mix(.42, .55, vG)) discard; vec3 rd = vW - cameraPosition; float d = length(rd); rd /= d; vec3 c = t.rgb / max(t.a, .5);
-          float face = .55 + .45 * max(0., dot(vec3(rd.x, 0., rd.z), -vec3(uSunDir.x, 0., uSunDir.z))); c *= uAmb * .78 + uSunCol * face * .74 * vL + vLamp * 1.3; c *= .9 + vS * .3; c = mix(c, vec3(.93, .95, 1.) * (uAmb * .8 + uSunCol * .3 * vL + vLamp), (1. - smoothstep(.0, .3, vU.y)) * .5 * vG);
+          float face = .55 + .45 * max(0., dot(vec3(rd.x, 0., rd.z), -vec3(uSunDir.x, 0., uSunDir.z))); c *= uAmb * .78 + uSunCol * face * .74 * vL + vLamp * mix(.75, .2, smoothstep(.0, .7, vU.y)); c *= .9 + vS * .3; c = mix(c, vec3(.93, .95, 1.) * (uAmb * .8 + uSunCol * .3 * vL + vLamp * .5), (1. - smoothstep(.0, .3, vU.y)) * .5 * vG);
           float f = (1. - exp(-pow(d * uFogD, 1.35))) * uHaze; c = mix(c, mix(uFog, uGlow, pow(max(dot(rd, uSunDir), 0.), 5.) * .85) , f);
           gl_FragColor = linearToOutputTexel(vec4(c, 1.)); gl_FragColor.rgb = mix(gl_FragColor.rgb, mix(uFog, uGlow, pow(max(dot(rd, uSunDir), 0.), 5.) * .85), f); }` });
   }

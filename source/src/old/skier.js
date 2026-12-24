@@ -320,6 +320,7 @@
       a.land = damp(a.land, s.land > 0 ? Math.min(1, s.land * 2.4) : 0, 14, dt);
       a.fall = damp(a.fall, busy ? 1 : 0, busy ? 14 : 5, dt);
       a.grab = damp(a.grab, s.air && !busy && (s.grab !== undefined ? s.grab : s.airT > 0.35 && (Math.abs(s.flip) > 0.6 || s.airT > 0.95)) ? 1 : 0, 7, dt); if (s.grab && a.grab < 0.25 || a.gk === undefined) a.gk = s.grabK || 0; // which grab stays put until they let go
+      a.duck = damp(a.duck || 0, s.duck && !s.air && !busy ? 1 : 0, s.duck ? 15 : 7, dt); // under a rope
       a.wave = damp(a.wave, s.air && s.flail && !busy ? 1 : 0, 9, dt); // arms going round: this one is not going to be landed
       a.look = s.look || 0; a.sit = damp(a.sit || 0, s.sit ? 1 : 0, 8, dt);
       a.cheer = damp(a.cheer, s.done && s.speed < 9 && s.happy ? 1 : 0, 4, dt);
@@ -371,7 +372,7 @@
     }
     crouching(s, sp) {
       const a = this.a, jig = Math.sin(this.t * 17) * 0.012 * sp * (1 - a.air) + Math.sin(this.t * 1.9) * 0.008 * (1 - sp);
-      return lerp(0.27 + 0.1 * sp + 0.1 * Math.abs(a.lean) + a.tuck * 0.3 + a.brake * 0.12 + a.land * 0.34 + a.air * 0.16 + a.grab * 0.06 + jig, 0.1, a.cheer);
+      return lerp(lerp(0.27 + 0.1 * sp + 0.1 * Math.abs(a.lean) + a.tuck * 0.3 + a.brake * 0.12 + a.land * 0.34 + a.air * 0.16 + a.grab * 0.06 + jig, 0.68, a.duck || 0), 0.1, a.cheer);
     }
 
     // on a board: left foot in front, facing right, so a right turn is on the toes and a left turn on the heels
@@ -386,7 +387,7 @@
       }
       // the back foot, out of its binding: planted beside the board, swept back, lifted forward again. it rests there between pushes
       let load = 0; if (a.out > 0.01) { const p = this.st, on = p > 0.16 && p < 0.58, q = clamp((p - 0.16) / 0.42, 0, 1), z = p <= 0.16 ? lerp(0.12, -0.12, smooth(0, 0.16, p)) : on ? lerp(-0.12, 0.72, q) : lerp(0.72, 0.12, smooth(0.58, 1, p)), y = p <= 0 || on ? 0 : p < 0.16 ? 0.05 * Math.sin((p / 0.16) * Math.PI) : 0.16 * Math.sin(smooth(0.58, 1, p) * Math.PI); load = on ? Math.sin(q * Math.PI) : 0; J[B.footR].lerp(ta.set(lerp(0.27, 0.02, a.tow), lerp(0.042 + y, 0.076, a.tow), lerp(0.14, z, a.step) * (1 - a.tow) + 0.02 * a.tow), a.out); Q[B.footR].slerp(tq.setFromEuler(new THREE.Euler(on ? -q * 0.5 : p > 0.58 ? -0.5 * (1 - smooth(0.58, 0.9, p)) : 0, -0.25, 0, 'YXZ')), a.out); }
-      const fold = 0.24 + crouch * 0.8 + load * 0.22 + a.bend * 0.55 + a.tuck * 0.5 + a.grab * [0.6, 0.0, 0.2, 0.5, 0.5][a.gk] - a.cheer * 0.3 - side * 0.42, open = 0.5 + a.tuck * 0.2 + a.cheer * 0.8 + a.out * 0.62 - swing * 0.35, wind = -a.turn * f0 * 0.3 * (1 - a.air) + a.air * clamp(s.spinV || 0, -7, 7) * -0.06;
+      const fold = 0.24 + crouch * 0.8 + load * 0.22 + a.bend * 0.55 + a.tuck * 0.5 * (1 - a.duck) + a.duck * 0.62 + a.grab * [0.6, 0.0, 0.2, 0.5, 0.5][a.gk] - a.cheer * 0.3 - side * 0.42, open = 0.5 + a.tuck * 0.2 + a.cheer * 0.8 + a.out * 0.62 - swing * 0.35, wind = -a.turn * f0 * 0.3 * (1 - a.air) + a.air * clamp(s.spinV || 0, -7, 7) * -0.06;
       J[B.hips].set(side * 0.46 - crouch * 0.24 * (1 - a.out * 0.6) + 0.02 + a.out * 0.03, 0.95 - crouch * 0.74 - Math.abs(side) * 0.15, 0.03 - sp * 0.02 - a.tuck * 0.04 - a.out * (0.13 + load * 0.05) + a.bend * 0.1);
       Q[B.hips].setFromEuler(new THREE.Euler(-fold * 0.4, -H + open * (0.5 - a.sw) + wind * 0.4, 0, 'YXZ'));
       Q[B.chest].setFromEuler(new THREE.Euler(-fold, -H + open * (1 - 2 * a.sw) + wind - a.look * 0.5, 0, 'YXZ'));
@@ -433,7 +434,7 @@
         this.rest(s, f, 0.045, -0.72, 0.66, 1);
       }
       J[B.hips].set(hipX, hipY, hipZ);
-      const fold = (0.3 + 0.62 * crunch - 0.24 * a.tow + crouch * 0.95 + a.tuck * 0.55 + a.grab * [0.42, 0.5, 0.2, 0.5, 0.15][a.gk] - a.cheer * 0.35 + sp * 0.06); // bend at the waist
+      const fold = (0.3 + 0.62 * crunch - 0.24 * a.tow + crouch * 0.95 + a.tuck * 0.55 * (1 - a.duck) + a.duck * 0.55 + a.grab * [0.42, 0.5, 0.2, 0.5, 0.15][a.gk] - a.cheer * 0.35 + sp * 0.06); // bend at the waist
       const counter = -side * 0.62, twist = this.skew, faceDown = -a.turn * f0 * 0.2 * (1 - a.air) * (1 - Math.abs(skid)) + a.air * clamp(s.spinV || 0, -6, 6) * -0.05 + twist * 0.52; // shoulders keep facing the way you were going
       Q[B.hips].setFromEuler(new THREE.Euler(-fold * 0.45, faceDown * 0.5 - back * 0.3, -side * 0.42, 'YXZ'));
       Q[B.chest].setFromEuler(new THREE.Euler(-fold * (1 - Math.abs(look) * 0.3), faceDown - look * 0.62 - back * 0.75, counter * 0.35 - side * 0.12, 'YXZ'));

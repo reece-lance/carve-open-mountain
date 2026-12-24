@@ -87,15 +87,28 @@ export function step(M, s, input) {
   }
   const F = M.fence && M.fence(s.x, s.n); if (F) fence(M, s, F, dt); const hit = solid(M, s); if (hit && hit.into > 3.5) crash(s, hit.why, { vx: hit.vx, vy: hit.vy, vn: hit.vn, hit: hit.into, trip: 0.25 });
   const lx = M.W / 2 - 90, ln = M.H / 2 - 90; if (Math.abs(s.x) > lx) { s.x = clamp(s.x, -lx, lx); s.vx *= -0.3; s.ev.push(['edge']); } if (Math.abs(s.n) > ln) { s.n = clamp(s.n, -ln, ln); s.vn *= -0.3; s.ev.push(['edge']); }
-  const v3 = Math.hypot(s.vx, s.vn, s.vy); if (v3 > s.top) s.top = v3;
+  s.duck = ducking(M, s); const v3 = Math.hypot(s.vx, s.vn, s.vy); if (v3 > s.top) s.top = v3;
 }
-// a net or a banner catches you, softly unless you were going straight at it fast. a rope gives way
+// a rope to get under: half a second away, or right overhead. you see it coming and fold up small
+export function ducking(M, s) {
+  if (!M.fence || s.air || s.down > 0 || s.rail) return 0; const v = Math.hypot(s.vx, s.vn), ux = v > 0.3 ? s.vx / v : 0, un = v > 0.3 ? s.vn / v : 0, R = Math.max(1.4, v * 0.5);
+  for (let q = 0; q < 2; q++) { const L = M.fence(s.x + ux * R * q, s.n + un * R * q); if (L) for (const f of L) { if (f.kind === 'board' ? f.y0 - s.y < 0.98 || f.y0 - s.y > 1.8 : f.kind !== 'rope' && f.kind !== 'line') continue; const ex = f.x1 - f.x0, en = f.n1 - f.n0, l = Math.hypot(ex, en) || 1, a = ((s.x - f.x0) * en - (s.n - f.n0) * ex) / l, r = (ux * en - un * ex) / l, d = Math.abs(r) > 0.05 ? -a / r : Math.abs(a) < 0.3 ? 0 : 99; if (d < -0.75 || d > R) continue; const t = ((s.x + ux * d - f.x0) * ex + (s.n + un * d - f.n0) * en) / (l * l); if (t > -0.04 && t < 1.04) return 1; } }
+  return 0;
+}
+// a net or a banner catches you, softly unless you were going straight at it fast. a rope you duck under, or jump right over; jump into it and it takes your legs
+const ROPE = 1.1; // how high the ropes hang
 function fence(M, s, L, dt) {
-  const px = s.x - s.vx * dt, pn = s.n - s.vn * dt; for (const f of L) {
-    const ux = f.x1 - f.x0, un = f.n1 - f.n0, l2 = ux * ux + un * un || 1, t = ((s.x - f.x0) * ux + (s.n - f.n0) * un) / l2; if (t < 0 || t > 1) continue; const l = Math.sqrt(l2), nx = un / l, nn = -ux / l, a = (px - f.x0) * nx + (pn - f.n0) * nn, b = (s.x - f.x0) * nx + (s.n - f.n0) * nn, soft = f.kind === 'rope' || f.kind === 'line' ? 0 : 0.3; if (a * b > 0 && Math.abs(b) > soft) continue; const x = f.x0 + ux * t, n = f.n0 + un * t; if (s.y > M.h(x, n) + f.h) continue;
-    if (!soft) { if (a * b <= 0 && a !== b) { s.vx *= 0.9; s.vn *= 0.9; s.ev.push([f.kind]); } continue; }
+  const px = s.x - s.vx * dt, pn = s.n - s.vn * dt; for (const f of L) { if (f.kind === 'board') { if (board(s, f, px, pn)) return; continue; }
+    const ux = f.x1 - f.x0, un = f.n1 - f.n0, l2 = ux * ux + un * un || 1, t = ((s.x - f.x0) * ux + (s.n - f.n0) * un) / l2; if (t < 0 || t > 1) continue; const l = Math.sqrt(l2), nx = un / l, nn = -ux / l, a = (px - f.x0) * nx + (pn - f.n0) * nn, b = (s.x - f.x0) * nx + (s.n - f.n0) * nn, soft = f.kind === 'rope' || f.kind === 'line' ? 0 : 0.3; if (a * b > 0 && Math.abs(b) > soft) continue; const x = f.x0 + ux * t, n = f.n0 + un * t; const H = s.y - M.h(x, n); if (H > (soft ? f.h : ROPE)) continue;
+    if (!soft) { if (a * b <= 0 && a !== b) { const v = Math.hypot(s.vx, s.vn); if (s.air && v > 2.5 && (s.popped || H > 0.35)) { s.ev.push(['twang', v]); crash(s, 'rope', { vx: s.vx * 0.72, vn: s.vn * 0.72, vy: Math.min(s.vy, 1), hit: v * 0.3, trip: H > 0.3 ? 0.95 : 0.45 }); return; } s.vx *= 0.985; s.vn *= 0.985; s.ev.push([f.kind]); } continue; }
     const sd = Math.sign(a) || 1, into = -(s.vx * nx + s.vn * nn) * sd; s.x = x + nx * sd * (soft + 0.01); s.n = n + nn * sd * (soft + 0.01); if (into > 0) { s.vx += nx * sd * into * 1.05; s.vn += nn * sd * into * 1.05; const k = Math.max(0.55, 1 - into * 0.05); s.vx *= k; s.vn *= k; if (into > 1.5) s.ev.push(['net', into]); if (into > 13 && f.kind === 'net') { crash(s, 'net', { vx: s.vx * 0.6, vn: s.vn * 0.6, hit: 5, trip: 0.3 }); return; } }
   }
+}
+// the flat part of a sign. there is room to go under a high one, and you duck for a lower one; meet it with your body and it stops you
+function board(s, f, px, pn) {
+  const ux = f.x1 - f.x0, un = f.n1 - f.n0, l = Math.hypot(ux, un) || 1, t = ((s.x - f.x0) * ux + (s.n - f.n0) * un) / l; if (t < -0.2 || t > l + 0.2) return false; const lo = f.y0 - s.y, hi = f.y1 - s.y, top = s.air ? 1.6 : s.duck ? 0.95 : 1.74 - 0.35 * Math.max(0, s.pitch || 0); if (lo > top || hi < 0.12) return false;
+  const nx = un / l, nn = -ux / l, a = (px - f.x0) * nx + (pn - f.n0) * nn, b = (s.x - f.x0) * nx + (s.n - f.n0) * nn; if (a * b > 0 && Math.abs(b) > 0.22) return false; const sd = Math.sign(a) || 1, into = -(s.vx * nx + s.vn * nn) * sd, v0 = { vx: s.vx, vy: s.vy, vn: s.vn }; s.x += nx * (sd * 0.23 - b); s.n += nn * (sd * 0.23 - b);
+  if (into > 0) { s.vx += nx * sd * into * 1.15; s.vn += nn * sd * into * 1.15; if (into > 3.5) { crash(s, 'sign', { vx: s.vx * 0.8, vy: v0.vy, vn: s.vn * 0.8, hit: into, trip: 0 }); return true; } } return false;
 }
 // trees, rocks, pylons and walls stop you whatever state you are in. into: how fast you were going straight at it
 export function solid(M, s) {

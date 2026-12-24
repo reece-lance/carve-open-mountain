@@ -124,7 +124,7 @@ export class Mountain {
       if (this.heaps && this.heaps.length && this.heap1(x, n)) continue; if (r < d * 0.92 && this.sd(x, n) > 4.5) c.push({ x, n, s: 0.72 + 0.75 * hash2(ci - q, cj + q * 7, 94), k: hash2(q, ci * 3 + cj, 95), tree: true });
       else if (d < 0.2 && r > 0.955 && this.sd(x, n) > 7) { const y = this.base(x, n), st = Math.hypot(this.gx, this.gn); if (y > 1750 && r > 1.03 - 0.075 * Math.min(1.4, st * 1.6)) c.push({ x, n, s: 0.6 + 2.6 * a * a, k: b, tree: false }); }
     }
-    for (const t of c) { t.r = t.tree ? 0.42 + 0.16 * t.s : t.s * 0.8; t.y = this.h(t.x, t.n); t.top = t.y + (t.tree ? 8.4 : 0.95) * t.s; }
+    for (const t of c) { t.r = t.tree ? 0.2 + 0.12 * t.s : t.s * 0.86; t.y = this.h(t.x, t.n); t.top = t.y + (t.tree ? 8.4 : 0.95) * t.s; }
     return c;
   }
   heap1(x, n) { const Q = this.bank.get(((x + 8192) >> 5) * 4096 + ((n + 8192) >> 5)); if (Q) for (const q of Q) { const dx = x - q.ex, dn = n - q.en, t = dx * q.ax + dn * q.an, o = Math.abs(dx * q.an - dn * q.ax); if (t > -3 && t < q.D + 16 && o < q.w + 4.5) return true; } return false; }
