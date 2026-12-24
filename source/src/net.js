@@ -3,7 +3,7 @@
    scrambled hello, and there is no server of ours. If a network will not let the two phones talk directly, the same messages go
    the long way round (post.js). Nobody is in charge: whoever is left when somebody goes simply carries on. */
 import { joinRoom, getRelaySockets } from 'trystero'; import { Post } from './post.js';
-const BROKERS = ['wss://broker.hivemq.com:8884/mqtt', 'wss://broker.emqx.io:8084/mqtt', 'wss://public:public@public.cloud.shiftr.io/'], GRACE = 5000; // how long a direct line gets before we settle for the long way
+const BROKERS = ['wss://broker.hivemq.com:8884/mqtt', 'wss://broker.emqx.io:8084/mqtt', 'wss://public:public@public.cloud.shiftr.io/', 'wss://mqtt.eclipseprojects.io/mqtt'], GRACE = 5000; // how long a direct line gets before we settle for the long way
 const ME = Array.from(crypto.getRandomValues(new Uint8Array(8)), (v) => v.toString(16).padStart(2, '0')).join(''); // who I am for as long as this page is open, whichever way the messages come
 const APP = 'carve-open-mountain/1', LETTERS = 'ABCDEFGHJKMNPQRTUVWXY'; // none that look like another letter or a number
 export const newCode = (n = 5) => { const b = crypto.getRandomValues(new Uint32Array(n)); return Array.from(b, (v) => LETTERS[v % LETTERS.length]).join(''); };
