@@ -1,7 +1,7 @@
 /* ground.js: draws the snow. The mountain is cut into square tiles, fine ones near the camera and coarser ones further off,
    built a few at a time so nothing ever stops. Light on the big shapes comes from maps, so a tile changing detail never flickers. */
 import * as THREE from 'three'; import { makeSnow } from './snow.js';
-const G = window.G, { clamp, smooth } = G;
+const G = window.G, { clamp, smooth, lerp } = G;
 const N = 40, V = N + 3, BASE = 56, TOP = 7; // squares along a tile, vertices with a border, size of the finest tile, number of sizes
 
 export class Ground {
@@ -142,9 +142,15 @@ export class Ground {
   // the rest of the Alps, from the same survey: Mont Blanc really is where it should be
   skyline(scene) {
     const { n, g, z } = this.M.far, P = new Float32Array(n * n * 3), I = [], hx = this.M.W / 2, hz = this.M.H / 2, o = ((n - 1) * g) / 2;
-    for (let j = 0; j < n; j++) for (let i = 0; i < n; i++) { const q = j * n + i, x = i * g - o, w = j * g - o, r = Math.hypot(x, w) / o; P[q * 3] = x; P[q * 3 + 2] = w; P[q * 3 + 1] = z[q] - smooth(0.92, 1.1, r) * 900 - (r * o) ** 2 / 12.74e6; if (i < n - 1 && j < n - 1 && !(Math.abs(x + g / 2) < hx - g * 0.6 && Math.abs(w + g / 2) < hz - g * 0.6)) I.push(q, q + n, q + 1, q + 1, q + n, q + n + 1); }
-    for (let j = 0; j < n; j++) for (let i = 0; i < n; i++) { const q = j * n + i, x = Math.abs(P[q * 3]), w = Math.abs(P[q * 3 + 2]); if (x < hx + 40 && w < hz + 40) P[q * 3 + 1] -= 28; } // tucked just under the edge of the real ground
-    const geo = new THREE.BufferGeometry(); geo.setAttribute('position', new THREE.BufferAttribute(P, 3)); geo.setIndex(I); geo.computeVertexNormals();
+    for (let j = 0; j < n; j++) for (let i = 0; i < n; i++) { const q = j * n + i, x = i * g - o, w = j * g - o, r = Math.hypot(x, w) / o; P[q * 3] = x; P[q * 3 + 2] = w; P[q * 3 + 1] = z[q] - smooth(0.92, 1.1, r) * 900 - (r * o) ** 2 / 12.74e6; if (i < n - 1 && j < n - 1 && !(Math.max(Math.abs(x), Math.abs(x + g)) < hx + 960 && Math.max(Math.abs(w), Math.abs(w + g)) < hz + 960)) I.push(q, q + n, q + 1, q + 1, q + n, q + n + 1); }
+    // This survey has a point every 320 m, so down in a valley it can be a hundred metres above the real floor: laid under our own mountain
+    // it hung overhead like a ceiling. So it stays outside, and a band a kilometre wide joins it to the true height along our edge
+    const OUT = 960, far = (x, w) => { const u = clamp((x + o) / g, 0, n - 1.001), v = clamp((w + o) / g, 0, n - 1.001), i = u | 0, j = v | 0, q = j * n + i, a = u - i, b = v - j, h = (k) => P[k * 3 + 1]; return a + b < 1 ? h(q) + (h(q + 1) - h(q)) * a + (h(q + n) - h(q)) * b : h(q + n + 1) + (h(q + n) - h(q + n + 1)) * (1 - a) + (h(q + 1) - h(q + n + 1)) * (1 - b); };
+    const edge = [], st = 64; for (let x = -hx; x < hx; x += st) edge.push([x, -hz]); for (let w = -hz; w < hz; w += st) edge.push([hx, w]); for (let x = hx; x > -hx; x -= st) edge.push([x, hz]); for (let w = hz; w > -hz; w -= st) edge.push([-hx, w]);
+    const rows = [0, 40, 110, 220, 380, 600, OUT], B = [], J = [], K = edge.length; for (const d of rows) for (const [x, w] of edge) { const sx = (hx + d) / hx, sz = (hz + d) / hz, X = x * sx, Z = w * sz, h = this.M.base(x, -w), k = smooth(0, 1, d / OUT); B.push(X, d ? h + (far(X, Z) - h) * k + (d === OUT ? 1.5 : 0) : h - 0.6, Z); }
+    for (let r = 0; r < rows.length - 1; r++) for (let k = 0; k < K; k++) { const a = r * K + k, b = r * K + ((k + 1) % K), c = a + K, e = b + K; J.push(a, b, c, b, e, c); }
+    const V0 = n * n, all = new Float32Array(P.length + B.length); all.set(P); all.set(B, P.length); for (const k of J) I.push(k + V0); this.outside = (x, n) => { const w = -n, d = Math.max(Math.abs(x) - hx, Math.abs(w) - hz); if (d <= 0) return this.M.base(x, n); if (d >= OUT) return far(x, w); const h = this.M.base((x * hx) / (hx + d), (n * hz) / (hz + d)); let r = 1; while (rows[r] < d) r++; const k = lerp(smooth(0, 1, rows[r - 1] / OUT), smooth(0, 1, rows[r] / OUT), (d - rows[r - 1]) / (rows[r] - rows[r - 1])); return h + (far(x, w) - h) * k; }; // how high the ground is past the edge of the map
+    const geo = new THREE.BufferGeometry(); geo.setAttribute('position', new THREE.BufferAttribute(all, 3)); geo.setIndex(I); geo.computeVertexNormals();
     this.far = new THREE.Mesh(geo, new THREE.ShaderMaterial({ uniforms: this.U,
       vertexShader: 'varying vec3 vN, vP; void main(){ vN = normal; vP = position; gl_Position = projectionMatrix * viewMatrix * vec4(position, 1.); }',
       fragmentShader: `varying vec3 vN, vP; uniform vec3 uFog, uHor, uGlow, uSunDir, uMid, uTop, uSunCol; uniform float uFogD, uNight, uHaze; uniform sampler2D uNoise;
@@ -154,7 +160,12 @@ export class Ground {
           float rock = smoothstep(.2, .4, 1. - n.y + (b.r - .5) * .34) * smoothstep(1300., 2100., vP.y), wood = smoothstep(2120., 1820., vP.y + (b.r - .5) * 620.) * smoothstep(.0, .13, 1. - n.y + (a.r - .5) * .22), l = smoothstep(.12, .72, max(dot(n, uSunDir), 0.));
           vec3 shade = mix(uTop, uMid, .62) * .55 + uHor * .34, sun = pow(uSunCol, vec3(.4545)) * (1. - uNight * .72);
           vec3 c = mix(shade + (sun - shade * .72) * l * .95, shade * vec3(.42, .4, .43) + sun * vec3(.3, .26, .25) * l, rock * .82); c = mix(c, shade * vec3(.38, .5, .5) + sun * vec3(.05, .07, .06) * l, wood * .85);
-          vec3 r = vP - cameraPosition; float d = length(r); r /= d; float s = pow(max(dot(r, uSunDir), 0.), 5.); vec3 hz = mix(mix(uHor, uFog, .5), uGlow, s * .8);
+          vec3 r = vP - cameraPosition; float d = length(r); r /= d;
+          float near = 1. - smoothstep(900., 4200., d); if (near > 0.) { // across the valley you can make out the trees and the gullies
+            vec2 q = vec2(vP.x + vP.y * .35, vP.z - vP.y * .35); vec4 e = texture2D(uNoise, q * .0105), f = texture2D(uNoise, q * .047), t = texture2D(uNoise, q * .21); float low = smoothstep(2150., 1750., vP.y + (e.r - .5) * 500.), stand = low * smoothstep(.36, .50, e.r * .62 + f.r * .12 + a.r * .24), crown = smoothstep(.34, .66, t.r);
+            vec3 open = shade * (1.02 + (f.g - .5) * .5) + (sun - shade * .72) * clamp(l + (f.b - .5) * .8 + (e.g - .5) * .5, 0., 1.) * .92, trees = shade * vec3(.26, .36, .37) * (.6 + .7 * crown) + (shade * .35 + sun * vec3(.13, .145, .14) * l) * smoothstep(.5, .8, crown * .6 + f.r * .5); float close = smoothstep(2600., 1500., d); stand *= mix(1., .22, close); /* nearer than that the trees are really there */ open = mix(open, shade * vec3(.5, .48, .5) + sun * vec3(.26, .24, .23) * l, smoothstep(.34, .5, 1. - n.y + (f.r - .5) * .3) * .7 * (1. - low * .5));
+            c = mix(c, mix(open, trees, stand), near * .92); }
+          float s = pow(max(dot(r, uSunDir), 0.), 5.); vec3 hz = mix(mix(uHor, uFog, .5), uGlow, s * .8);
           float f = 1. - exp(-d / 26000.); f = mix(f, 1., smoothstep(1100., 500., vP.y) * .35); f = max(f, (1. - exp(-pow(d * uFogD, 1.35))) * mix(.78, 1., smoothstep(.0009, .003, uFogD)) * uHaze);
           gl_FragColor = vec4(mix(c, hz, clamp(f, 0., 1.)), 1.);
         }` })); this.far.frustumCulled = false; this.far.renderOrder = -8; scene.add(this.far);

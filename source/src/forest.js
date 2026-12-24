@@ -40,17 +40,26 @@ export class Forest {
           float f = (1. - exp(-pow(d * uFogD, 1.35))) * uHaze; c = mix(c, mix(uFog, uGlow, pow(max(dot(rd, uSunDir), 0.), 5.) * .85) , f);
           gl_FragColor = linearToOutputTexel(vec4(c, 1.)); gl_FragColor.rgb = mix(gl_FragColor.rgb, mix(uFog, uGlow, pow(max(dot(rd, uSunDir), 0.), 5.) * .85), f); }` });
   }
+  // the woods carry on past the edge of the map, as far as you can see single trees
+  beyond(ci, cj) {
+    const M = this.M, out = this.outside, a = [], k = [], x0 = ci * 256 - M.W / 2, n0 = cj * 256 - M.H / 2; if (!out || Math.max(-x0 - 256 - M.W / 2, x0 - M.W / 2, -n0 - 256 - M.H / 2, n0 - M.H / 2) > 1500) return null;
+    for (let i = 0; i < 26; i++) for (let j = 0; j < 26; j++) { const h = hash2(i + ci * 26, j + cj * 26, 41), g = hash2(i + ci * 26, j + cj * 26, 42), x = x0 + ((i + h) * 256) / 26, n = n0 + ((j + g) * 256) / 26, y = out(x, n); if (y > 2060 + g * 120 || G.noise2(x / 170, n / 170, 6) + G.noise2(x / 60, n / 60, 7) * 0.5 < -0.18 + smooth(1500, 2100, y) * 0.5) continue; const s = 0.62 + h * 0.6; a.push(x, y - 1.2, -n, s); k.push(g > 0.45 ? 0 : 1, hash2(x | 0, n | 0, 3)); if ((i * 7 + j) % 5 === 0) { a.push(x, y - 1.6, -n, 1.75 * (0.75 + s * 0.3)); k.push(g > 0.5 ? 2 : 3, hash2(n | 0, x | 0, 3)); } }
+    return this.pictures(a, k, ci, cj, out(x0 + 128, n0 + 128), 420);
+  }
   chunk(ci, cj) { // 256 m of forest as pictures
     const M = this.M, a = [], k = []; for (let i = 0; i < 8; i++) for (let j = 0; j < 8; j++) { const c = M.cell(ci * 8 + i, cj * 8 + j); let n = 0; for (const t of c) if (t.tree) { a.push(t.x, t.y, -t.n, t.s); k.push(t.k > 0.45 ? 0 : 1, hash2(t.x | 0, t.n | 0, 3)); if (n++ % 5 === 0 && c.length > 3) { a.push(t.x, t.y - 0.4, -t.n, 1.75 * (0.75 + t.s * 0.3)); k.push(t.k > 0.5 ? 2 : 3, hash2(t.n | 0, t.x | 0, 3)); } } }
-    if (!a.length) return null; const g = new THREE.InstancedBufferGeometry(); g.index = this.quad.index; g.attributes.position = this.quad.attributes.position; g.setAttribute('tree', new THREE.InstancedBufferAttribute(new Float32Array(a), 4)); g.setAttribute('kind', new THREE.InstancedBufferAttribute(new Float32Array(k), 2)); g.instanceCount = a.length / 4;
-    const x = (ci + 0.5) * 256 - M.W / 2, n = (cj + 0.5) * 256 - M.H / 2; g.boundingSphere = new THREE.Sphere(new THREE.Vector3(x, M.base(x, n), -n), 260); const m = new THREE.Mesh(g, this.cardMat); m.matrixAutoUpdate = false; this.scene.add(m); return m;
+    return this.pictures(a, k, ci, cj, M.base((ci + 0.5) * 256 - M.W / 2, (cj + 0.5) * 256 - M.H / 2), 260);
+  }
+  pictures(a, k, ci, cj, y, R) {
+    const M = this.M; if (!a.length) return null; const g = new THREE.InstancedBufferGeometry(); g.index = this.quad.index; g.attributes.position = this.quad.attributes.position; g.setAttribute('tree', new THREE.InstancedBufferAttribute(new Float32Array(a), 4)); g.setAttribute('kind', new THREE.InstancedBufferAttribute(new Float32Array(k), 2)); g.instanceCount = a.length / 4;
+    const x = (ci + 0.5) * 256 - M.W / 2, n = (cj + 0.5) * 256 - M.H / 2; g.boundingSphere = new THREE.Sphere(new THREE.Vector3(x, y, -n), R); const m = new THREE.Mesh(g, this.cardMat); m.matrixAutoUpdate = false; this.scene.add(m); return m;
   }
   update(x, n, cam, budget, reach, hemi) {
     const M = this.M, i = Math.floor((x + M.W / 2) / 32), j = Math.floor((n + M.H / 2) / 32), U = this.cardMat.uniforms; U.uHere.value.set(this.hx === undefined ? x : this.hx, this.hz === undefined ? -n : this.hz); U.uAmb.value.copy(hemi.color).multiplyScalar(hemi.intensity * 0.5);
     if (i !== this.i || j !== this.j) { this.i = i; this.j = j; this.close(i, j); this.hx = (i + 0.5) * 32 - M.W / 2; this.hz = -((j + 0.5) * 32 - M.H / 2); U.uHere.value.set(this.hx, this.hz); }
     const I = Math.floor(i / 8), J = Math.floor(j / 8), R = Math.ceil(reach / 256); if (I !== this.I || J !== this.J || R !== this.R) { this.I = I; this.J = J; this.R = R; this.todo = []; for (let a = -R; a <= R; a++) for (let b = -R; b <= R; b++) { const d = Math.hypot(a, b); if (d > R + 0.3) continue; const k = (I + a) * 1000 + J + b; if (!this.far.has(k)) this.todo.push([d, k, I + a, J + b]); } this.todo.sort((p, q) => q[0] - p[0]);
       for (const [k, m] of this.far) { const a = Math.floor((k + 500) / 1000), b = k - a * 1000; if (Math.hypot(a - I, b - J) > R + 1.6) { if (m) { this.scene.remove(m); m.geometry.dispose(); } this.far.delete(k); } } }
-    const t0 = performance.now(); while (this.todo.length && performance.now() - t0 < budget && (!G.heavy || G.settling)) { const [, k, a, b] = this.todo.pop(); this.far.set(k, a >= 0 && b >= 0 && a * 256 < M.W && b * 256 < M.H ? this.chunk(a, b) : null); }
+    const t0 = performance.now(); while (this.todo.length && performance.now() - t0 < budget && (!G.heavy || G.settling)) { const [, k, a, b] = this.todo.pop(); this.far.set(k, a >= 0 && b >= 0 && a * 256 < M.W && b * 256 < M.H ? this.chunk(a, b) : this.beyond(a, b)); }
     return this.todo.length;
   }
   close(ci, cj) {
