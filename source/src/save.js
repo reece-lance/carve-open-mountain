@@ -1,7 +1,7 @@
 /* save.js: progress lives in this browser. Opened inside Claude by somebody signed in, a copy also goes to their own private
    corner of the page's storage, so phone and laptop share it. Two copies are merged, never overwritten. */
 const KEY = 'carve.open.v1';
-const fresh = () => ({ v: 1, at: 0, pos: null, hour: 12.3, kit: 'pepper', board: 0, wool: 0, pony: 0, bare: 0, skin: 1, view: 0, set: { music: true, sfx: true, quality: 'auto', weather: 'auto', level: 1, slides: true }, races: {}, runs: {}, lifts: {}, goals: {}, seen: {}, park: 0, tot: { drop: 0, dist: 0, top: 0, slides: 0, buried: 0, crashes: 0, spins: 0 } });
+const fresh = () => ({ v: 1, at: 0, pos: null, hour: 12.3, kit: 'pepper', board: 0, wool: 0, pony: 0, bare: 0, skin: 1, view: 0, set: { music: true, sfx: true, quality: 'auto', weather: 'auto', level: 1, slides: true }, races: {}, runs: {}, lifts: {}, goals: {}, seen: {}, park: 0, tot: { drop: 0, dist: 0, top: 0, slides: 0, buried: 0, crashes: 0, spins: 0, skill: 0, chain: 0 } });
 export function merge(a, b) {
   const n = (b.at || 0) > (a.at || 0) ? b : a, o = n === b ? a : b, f = fresh(), out = { ...f, ...n, set: { ...f.set, ...n.set }, goals: { ...o.goals, ...n.goals }, seen: { ...o.seen, ...n.seen }, runs: { ...o.runs, ...n.runs }, lifts: { ...o.lifts, ...n.lifts }, races: {}, tot: {}, park: Math.max(a.park || 0, b.park || 0) };
   for (const k of new Set([...Object.keys(a.races || {}), ...Object.keys(b.races || {})])) { const p = (a.races || {})[k], q = (b.races || {})[k]; out.races[k] = p && q ? { t: Math.min(p.t, q.t), place: Math.min(p.place, q.place) } : p || q; }
