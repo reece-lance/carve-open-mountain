@@ -38,7 +38,7 @@ export class Sky {
     U.uTime.value += dt; this.hour = (this.hour + dt * this.rate * (this.el < -7 ? 3.5 : 1)) % 24; // nights go quicker
     if (this.auto !== false) { this.next -= dt; if (this.next < 0) { this.next = 150 + Math.random() * 330; const q = Math.random(); this.want = q < 0.55 ? 0 : q < 0.8 ? 0.42 : 0.7 + Math.random() * 0.3; } } this.wet += clamp(this.want - this.wet, -dt / 40, dt / 40);
     this.place(); this.light(); const w = U.uWind.value, blow = 1 + this.snowing * 5; w.x += dt * blow * 0.9; w.y -= dt * (1.7 + this.snowing * 2.6); w.z += dt * blow * 0.4;
-    if (!this.last || (!ground.job && this.last.distanceTo(this.dir) > 0.012)) { ground.shade(this.dir, !this.last); this.last = this.dir.clone(); } ground.work();
+    if (!this.last || (!ground.busy && this.last.distanceTo(this.dir) > 0.012)) { ground.shade(this.dir, !this.last); this.last = this.dir.clone(); } ground.work(dt);
     this.dome.position.copy(cam.position); this.fall.visible = this.snowing > 0.02; this.fall.material.uniforms.uCam.value.copy(cam.position); this.fall.material.uniforms.uPx.value = this.r.domElement.height / Math.tan((cam.fov * Math.PI) / 360) / 2;
     const S = this.reach || 58, sc = this.sun.shadow.camera; if (this.size !== S) { this.size = S; sc.right = sc.top = S; sc.left = sc.bottom = -S; sc.updateProjectionMatrix(); }
     const px = (2 * S) / this.sun.shadow.mapSize.x, f = this.f.copy(focus); f.x += this.ahead ? this.ahead.x * S * 0.5 * (1 - 2 * back) : 0; f.z += this.ahead ? this.ahead.z * S * 0.5 * (1 - 2 * back) : 0; for (const k of ['x', 'y', 'z']) f[k] = Math.round(f[k] / px / 8) * px * 8;

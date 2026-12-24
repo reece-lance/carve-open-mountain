@@ -7,7 +7,7 @@ const N = 40, V = N + 3, BASE = 56, TOP = 7; // squares along a tile, vertices w
 export class Ground {
   constructor(M, scene, U) {
     this.M = M; this.U = U; this.g = new THREE.Group(); scene.add(this.g); this.live = new Map(); this.pool = []; this.queue = []; this.H = new Float32Array(V * V);
-    this.maps(); U.tSun = { value: this.tSun }; U.uSunAt = { value: new THREE.Vector4(M.G, M.W / 2, M.H / 2, 0) }; U.uSunSize = { value: new THREE.Vector2(M.NX, M.NY) }; this.mat = this.snow(); this.idx = this.index(); this.skyline(scene);
+    this.maps(); U.tSun = { value: this.tSun }; U.uSunK = this.k = { value: 0 }; U.uSunAt = { value: new THREE.Vector4(M.G, M.W / 2, M.H / 2, 0) }; U.uSunSize = { value: new THREE.Vector2(M.NX, M.NY) }; this.mat = this.snow(); this.idx = this.index(); this.skyline(scene);
   }
   // one picture of the whole mountain: which way it faces, where the sun reaches, and how thick the woods are. another for the pistes
   maps() {
@@ -17,23 +17,32 @@ export class Ground {
       d[q * 4] = 128 - a * k * 127; d[q * 4 + 1] = 128 - b * k * 127; d[q * 4 + 2] = 255; d[q * 4 + 3] = wood[Math.min(TY - 1, j >> 1) * TX + Math.min(TX - 1, i >> 1)]; p[q] = sdf[q];
     }
     const tex = (a, f, un) => { const t = new THREE.DataTexture(a, NX, NY, f); t.magFilter = THREE.LinearFilter; t.minFilter = THREE.LinearFilter; t.unpackAlignment = un; t.needsUpdate = true; return t; };
-    this.tMap = tex(d, THREE.RGBAFormat, 4); this.tPiste = tex(p, THREE.RedFormat, 1); this.sun = new Uint8Array(NX * NY).fill(255); this.tSun = tex(this.sun, THREE.RedFormat, 1);
+    this.tMap = tex(d, THREE.RGBAFormat, 4); this.tPiste = tex(p, THREE.RedFormat, 1); this.sun = new Uint8Array(NX * NY * 2).fill(255); this.tSun = tex(this.sun, THREE.RGFormat, 1);
   }
   // where the mountain hides the sun: walk away from the sun, row by row, carrying the height of the shadow along.
-  // a few rows a frame, then swapped in whole, so the picture never stutters
-  shade(dir, now) { this.job = { d: { x: dir.x, y: dir.y, z: dir.z }, k: 0 }; if (now || !this.shaded) { this.shaded = true; this.work(1e9); } }
-  work(rows = 56) {
-    const J = this.job; if (!J) return; const { NX, NY, z, G: g } = this.M, S = this.sh || (this.sh = new Float32Array(NX * NY)), T = this.next || (this.next = new Uint8Array(NX * NY)), dir = J.d, sx = dir.x, sn = -dir.z, hyp = Math.hypot(sx, sn) || 1e-4;
-    if (dir.y <= 0.01) { this.sun.fill(0); this.tSun.needsUpdate = true; this.job = null; return; }
-    const alongX = Math.abs(sx) > Math.abs(sn), ux = sx / (alongX ? Math.abs(sx) : Math.abs(sn)), uj = -sn / (alongX ? Math.abs(sx) : Math.abs(sn)), fall = (g * Math.hypot(ux, uj) * dir.y) / hyp;
-    const A = alongX ? NX : NY, B = alongX ? NY : NX, step = (alongX ? ux : uj) > 0 ? -1 : 1, off = alongX ? uj : ux, end = Math.min(A, J.k + rows);
-    for (let k = J.k, a = step > 0 ? k : A - 1 - k; k < end; k++, a += step) for (let b = 0; b < B; b++) {
-      const q = alongX ? b * NX + a : a * NX + b; let sh = -1e4; if (k) { const f = clamp(b + off, 0, B - 1.001), i = f | 0, w = f - i, pa = a - step; sh = (alongX ? S[i * NX + pa] * (1 - w) + S[(i + 1) * NX + pa] * w : S[pa * NX + i] * (1 - w) + S[pa * NX + i + 1] * w) - fall; }
-      const y = z[q]; S[q] = y > sh ? y : sh; const v = 255 - (sh - y) * 26; T[q] = v < 0 ? 0 : v > 255 ? 255 : v;
+  // the picture holds two versions side by side, the one you see and the next one. The next is worked out a few rows a
+  // frame, sent to the graphics chip in thin strips, and then faded in, so there is never a busy moment and never a jump
+  shade(dir, now) { this.job = { d: { x: dir.x, y: dir.y, z: dir.z }, k: 0, up: 0 }; if (now || !this.shaded) { this.shaded = true; this.work(0, 1e9); const T = this.next, D = this.sun; for (let q = 0; q < T.length; q++) D[q * 2] = D[q * 2 + 1] = T[q]; this.tSun.needsUpdate = true; this.k.value = this.to = 0; this.job = null; } }
+  work(dt, rows) {
+    const J = this.job; if (!J) { const to = this.to || 0, k = this.k; if (k.value !== to) k.value = clamp(k.value + Math.sign(to - k.value) * (dt / 2.2), 0, 1); return; }
+    const { NX, NY, z, G: g } = this.M, S = this.sh || (this.sh = new Float32Array(NX * NY)), T = this.next || (this.next = new Uint8Array(NX * NY)), dir = J.d, sx = dir.x, sn = -dir.z, hyp = Math.hypot(sx, sn) || 1e-4;
+    const alongX = Math.abs(sx) > Math.abs(sn), A = alongX ? NX : NY; if (!J.done) {
+      if (dir.y <= 0.01) { T.fill(0); J.done = true; if (!rows) return; } else {
+        const ux = sx / (alongX ? Math.abs(sx) : Math.abs(sn)), uj = -sn / (alongX ? Math.abs(sx) : Math.abs(sn)), fall = (g * Math.hypot(ux, uj) * dir.y) / hyp, B = alongX ? NY : NX, step = (alongX ? ux : uj) > 0 ? -1 : 1, off = alongX ? uj : ux, end = Math.min(A, J.k + (rows || Math.max(4, Math.ceil(dt * 700))));
+        for (let k = J.k, a = step > 0 ? k : A - 1 - k; k < end; k++, a += step) for (let b = 0; b < B; b++) {
+          const q = alongX ? b * NX + a : a * NX + b; let sh = -1e4; if (k) { const f = clamp(b + off, 0, B - 1.001), i = f | 0, w = f - i, pa = a - step; sh = (alongX ? S[i * NX + pa] * (1 - w) + S[(i + 1) * NX + pa] * w : S[pa * NX + i] * (1 - w) + S[pa * NX + i + 1] * w) - fall; }
+          const y = z[q]; S[q] = y > sh ? y : sh; const v = 255 - (sh - y) * 26; T[q] = v < 0 ? 0 : v > 255 ? 255 : v;
+        }
+        J.k = end; if (end >= A) J.done = true; return;
+      }
     }
-    J.k = end; if (end >= A) { this.sun.set(T); this.tSun.needsUpdate = true; this.job = null; }
+    if (rows) return; const c = this.to ? 0 : 1, D = this.sun, y0 = J.up, y1 = Math.min(NY, y0 + Math.max(8, Math.ceil(dt * 900))); for (let q = y0 * NX, e = y1 * NX; q < e; q++) D[q * 2 + c] = T[q]; this.strip(y0, y1); J.up = y1; if (y1 >= NY) { this.to = c; this.job = null; }
   }
-  sunAt(x, n) { const { NX, NY, G: g, W, H } = this.M; return this.sun[clamp(Math.round((H / 2 - n) / g), 0, NY - 1) * NX + clamp(Math.round((x + W / 2) / g), 0, NX - 1)] / 255; }
+  strip(y0, y1) { // straight to the chip: only these rows, and without asking it anything, which would make a phone wait
+    const r = this.r, t = r && r.properties.get(this.tSun).__webglTexture; if (!t) { this.tSun.needsUpdate = true; return; } const gl = r.getContext(), W = this.M.NX; r.state.bindTexture(gl.TEXTURE_2D, t); gl.pixelStorei(gl.UNPACK_FLIP_Y_WEBGL, false); gl.pixelStorei(gl.UNPACK_PREMULTIPLY_ALPHA_WEBGL, false); gl.pixelStorei(gl.UNPACK_ALIGNMENT, 1); gl.texSubImage2D(gl.TEXTURE_2D, 0, 0, y0, W, y1 - y0, gl.RG, gl.UNSIGNED_BYTE, this.sun.subarray(y0 * W * 2, y1 * W * 2)); r.state.unbindTexture();
+  }
+  get busy() { return !!this.job || this.k.value !== (this.to || 0); }
+  sunAt(x, n) { const { NX, NY, G: g, W, H } = this.M, q = (clamp(Math.round((H / 2 - n) / g), 0, NY - 1) * NX + clamp(Math.round((x + W / 2) / g), 0, NX - 1)) * 2, k = this.k.value; return (this.sun[q] * (1 - k) + this.sun[q + 1] * k) / 255; }
 
   snow() {
     const M = this.M, m = new THREE.MeshLambertMaterial({ color: '#ffffff' });
@@ -63,7 +72,7 @@ export class Ground {
         diffuseColor.rgb = mix(snow_, stone_, rock_);
         // beyond the last drawn trees the forest is painted onto the hillside
         float wd_ = map_.a * smoothstep(1500., 2500., dist_); wd_ = clamp(wd_ * 1.35 - (nB_.r - .5) * .7 * wd_, 0., 1.); vec4 nE_ = texture2D(uNoise, vW.xz * .031); vec3 trees_ = mix(vec3(.022, .075, .092), vec3(.2, .36, .44), smoothstep(.3, .75, nE_.r * .4 + nA_.r * .45 + nD_.r * .15)); diffuseColor.rgb = mix(diffuseColor.rgb, trees_, wd_ * .9);
-        float sunny0_ = texture2D(tSun, uv_).r; float under_ = map_.a * (1. - smoothstep(1500., 2500., dist_)) * .42;`,
+        vec2 sun2_ = texture2D(tSun, uv_).rg; float sunny0_ = mix(sun2_.x, sun2_.y, uSunK); float under_ = map_.a * (1. - smoothstep(1500., 2500., dist_)) * .42;`,
       fNormal: `
         float bump_ = (1. - groom_) * .5 * (1. - smoothstep(40., 260., dist_));
         vec2 pn_ = ((nB_.gb - .5) * .8 + (nC_.gb - .5) * .5) * bump_ + (nA_.gb - .5) * .22 + rock_ * (rB_.gb - .5) * 1.5; vec3 wn2_ = normalize(wnA_ + vec3(-pn_.x, rock_ * (rA_.g - .5) * .9, -pn_.y) + vec3(sx_, 0., sz_) / (2. * uSpan.x) * cord_ * .11 * cloth_);

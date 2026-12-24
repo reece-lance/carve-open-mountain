@@ -16,7 +16,7 @@ export class Forest {
     this.hi = [fir(13, 8, 2, 4, 0.12), fir(12, 7, 2, 12, 0.6)]; this.lo = [fir(8, 6, 1, 4, 0.12), fir(7, 6, 1, 12, 0.6)]; this.rock = [L.rockGeo(3), L.rockGeo(8)];
     const inst = (g, m, n, sh) => { const i = new THREE.InstancedMesh(g, m, n); i.frustumCulled = false; i.castShadow = sh; i.count = 0; i.receiveShadow = false; scene.add(i); return i; };
     this.a = this.hi.map((g) => inst(g, this.mat, 420, true)); this.b = this.lo.map((g) => inst(g, this.mat, 1900, false)); this.c = this.rock.map((g) => inst(g, this.rockMat, 260, true));
-    this.picture(renderer); this.cards(); this.far = new Map(); this.todo = [];
+    for (const m of [...this.a, ...this.b]) m.setColorAt(0, new THREE.Color(1, 1, 1)); this.picture(renderer); this.cards(); this.far = new Map(); this.todo = [];
   }
   // photograph both kinds of tree, alone and in a clump, onto one sheet
   picture(r) {
@@ -50,7 +50,7 @@ export class Forest {
     if (i !== this.i || j !== this.j) { this.i = i; this.j = j; this.close(i, j); this.hx = (i + 0.5) * 32 - M.W / 2; this.hz = -((j + 0.5) * 32 - M.H / 2); U.uHere.value.set(this.hx, this.hz); }
     const I = Math.floor(i / 8), J = Math.floor(j / 8), R = Math.ceil(reach / 256); if (I !== this.I || J !== this.J || R !== this.R) { this.I = I; this.J = J; this.R = R; this.todo = []; for (let a = -R; a <= R; a++) for (let b = -R; b <= R; b++) { const d = Math.hypot(a, b); if (d > R + 0.3) continue; const k = (I + a) * 1000 + J + b; if (!this.far.has(k)) this.todo.push([d, k, I + a, J + b]); } this.todo.sort((p, q) => q[0] - p[0]);
       for (const [k, m] of this.far) { const a = Math.floor((k + 500) / 1000), b = k - a * 1000; if (Math.hypot(a - I, b - J) > R + 1.6) { if (m) { this.scene.remove(m); m.geometry.dispose(); } this.far.delete(k); } } }
-    const t0 = performance.now(); while (this.todo.length && performance.now() - t0 < budget) { const [, k, a, b] = this.todo.pop(); this.far.set(k, a >= 0 && b >= 0 && a * 256 < M.W && b * 256 < M.H ? this.chunk(a, b) : null); }
+    const t0 = performance.now(); while (this.todo.length && performance.now() - t0 < budget && (!G.heavy || G.settling)) { const [, k, a, b] = this.todo.pop(); this.far.set(k, a >= 0 && b >= 0 && a * 256 < M.W && b * 256 < M.H ? this.chunk(a, b) : null); }
     return this.todo.length;
   }
   close(ci, cj) {
@@ -58,6 +58,6 @@ export class Forest {
     for (let a = -NEAR; a <= NEAR; a++) for (let b = -NEAR; b <= NEAR; b++) { const d = Math.hypot(a, b); if (d > NEAR + 0.2) continue; for (const t of this.M.cell(ci + a, cj + b)) {
       if (!t.tree) { const v = t.k > 0.5 ? 0 : 1; if (r[v] < 260) { o.position.set(t.x, t.y - t.s * 0.2, -t.n); o.rotation.set(t.k * 0.5, t.k * 30, t.k * 0.4); o.scale.set(t.s * 1.1, t.s * (0.95 + t.k * 0.55), t.s * 1.05); o.updateMatrix(); this.c[v].setMatrixAt(r[v]++, o.matrix); } continue; }
       const v = t.k > 0.45 ? 0 : 1, hi = d < 1.9, L = hi ? this.a : this.b, q = hi ? n : m; if (q[v] >= L[v].instanceMatrix.count) continue; put(L[v], q[v], t, 0.25, t.s * (0.92 + ((t.k * 13) % 1) * 0.2), t.s * (0.86 + ((t.k * 29) % 1) * 0.34), t.k); const c = 0.86 + ((t.k * 53) % 1) * 0.16; L[v].setColorAt(q[v]++, col.setRGB(c, c, c * 1.01)); } }
-    for (const [L, q] of [[this.a, n], [this.b, m], [this.c, r]]) L.forEach((im, v) => { im.count = q[v]; im.instanceMatrix.needsUpdate = true; if (im.instanceColor) im.instanceColor.needsUpdate = true; });
+    for (const [L, q] of [[this.a, n], [this.b, m], [this.c, r]]) L.forEach((im, v) => { im.count = q[v]; G.sent(im); });
   }
 }

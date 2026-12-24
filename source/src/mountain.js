@@ -24,7 +24,7 @@ export class Mountain {
     o = 0; this.lifts = H.lifts.map(([name, kind, n, seats, dur], id) => { const l = { id, name, kind, seats, dur, p: line(C.liftp, o, n) }; o += n; l.a = l.p[0]; l.b = l.p[n - 1]; l.len = Math.hypot(l.b[0] - l.a[0], l.b[1] - l.a[1]); return l; });
     o = 0; this.homes = Array.from(C.bn, (n, i) => { const p = line(C.bp, o, n); o += n; let x = 0, y = 0; for (const q of p) { x += q[0]; y += q[1]; } x /= n; y /= n; return { p, h: Math.max(4, C.bh[i] / 4), x, n: y, r: Math.max(...p.map((q) => Math.hypot(q[0] - x, q[1] - y))) }; });
     this.homes = this.homes.filter((b) => this.sd(b.x, b.n) > b.r * 0.5); // the map has a few huts drawn on the piste
-    this.posts = new Map(); this.solid = { push: (p) => { const k = ((p.x + 8192) >> 5) * 4096 + ((p.n + 8192) >> 5), a = this.posts.get(k); if (a) a.push(p); else this.posts.set(k, [p]); } }; this.cells = new Map(); this.index();
+    this.posts = new Map(); this.solid = { push: (p) => { if (p.y === undefined) { p.y = this.h(p.x, p.n); p.top = p.y + 5; } const k = ((p.x + 8192) >> 5) * 4096 + ((p.n + 8192) >> 5), a = this.posts.get(k); if (a) a.push(p); else this.posts.set(k, [p]); } }; this.cells = new Map(); this.index();
   }
   inside(x, n, pad = 0) { return Math.abs(x) < this.W / 2 - pad && Math.abs(n) < this.H / 2 - pad; }
 
@@ -80,7 +80,7 @@ export class Mountain {
       if (r < d * 0.92 && this.sd(x, n) > 4.5) c.push({ x, n, s: 0.72 + 0.75 * hash2(ci - q, cj + q * 7, 94), k: hash2(q, ci * 3 + cj, 95), tree: true });
       else if (d < 0.2 && r > 0.955 && this.sd(x, n) > 7) { const y = this.base(x, n), st = Math.hypot(this.gx, this.gn); if (y > 1750 && r > 1.03 - 0.075 * Math.min(1.4, st * 1.6)) c.push({ x, n, s: 0.6 + 2.6 * a * a, k: b, tree: false }); }
     }
-    for (const t of c) { t.r = t.tree ? 0.42 + 0.16 * t.s : t.s * 0.8; t.y = this.h(t.x, t.n); }
+    for (const t of c) { t.r = t.tree ? 0.42 + 0.16 * t.s : t.s * 0.8; t.y = this.h(t.x, t.n); t.top = t.y + (t.tree ? 8.4 : 0.95) * t.s; }
     return c;
   }
   // everything solid within reach of a skier
@@ -88,6 +88,16 @@ export class Mountain {
     const i = Math.floor((x + this.W / 2) / 32), j = Math.floor((n + this.H / 2) / 32), u = (x + this.W / 2) / 32 - i, v = (n + this.H / 2) / 32 - j;
     for (let a = u < 0.15 ? -1 : 0; a <= (u > 0.85 ? 1 : 0); a++) for (let b = v < 0.15 ? -1 : 0; b <= (v > 0.85 ? 1 : 0); b++) yield* this.cell(i + a, j + b);
     const I = (x + 8192) >> 5, J = (n + 8192) >> 5; for (let a = -1; a <= 1; a++) for (let b = -1; b <= 1; b++) { const q = this.posts.get((I + a) * 4096 + J + b); if (q) yield* q; }
+  }
+  // the top of a building, part-way up its roof
+  lid(b) { if (b.lid !== undefined) return b.lid; const p = b.p; let A = 0, lo = 1e9, hi = -1e9; for (let i = 0; i < p.length; i++) { const q = p[(i + 1) % p.length], y = this.h(p[i][0], p[i][1]); A += p[i][0] * q[1] - q[0] * p[i][1]; lo = Math.min(lo, y); hi = Math.max(hi, y); } const big = Math.abs(A) / 2 > 520; return (b.lid = Math.max(lo - 0.8 + b.h, hi + (big ? 9 : 4.7)) + (big ? 0.6 : 1.3)); }
+  // the wall of a building nearer than r: which way is out (nx, nn), and how far there is to go to be clear of it
+  wall(x, n, r) {
+    let best = null; for (const b of this.homesAt.get(((x + 8192) >> 6) * 4096 + ((n + 8192) >> 6)) || []) {
+      if (Math.hypot(b.x - x, b.n - n) > b.r + r) continue; const p = b.p; let c = false, d = 1e9, ex = 0, en = 0, wx = 0, wn = 0, A = 0;
+      for (let i = 0, j = p.length - 1; i < p.length; j = i++) { const a = p[j], q = p[i], ux = q[0] - a[0], un = q[1] - a[1], L = ux * ux + un * un; A += a[0] * q[1] - q[0] * a[1]; if (L < 1e-6) continue; if (q[1] > n !== a[1] > n && x < (ux * (n - a[1])) / un + a[0]) c = !c; const t = clamp(((x - a[0]) * ux + (n - a[1]) * un) / L, 0, 1), px = x - a[0] - ux * t, pn = n - a[1] - un * t, e = Math.hypot(px, pn); if (e < d) { d = e; ex = px; en = pn; wx = un; wn = -ux; } }
+      if (!c && d >= r) continue; let l = Math.hypot(ex, en); if (l < 1e-3) { const s = A > 0 ? 1 : -1; ex = wx * s; en = wn * s; l = Math.hypot(ex, en) || 1; } else if (c) { ex = -ex; en = -en; } const depth = c ? d + r : r - d; if (!best || depth > best.depth) best = { b, nx: ex / l, nn: en / l, depth, inside: c };
+    } return best;
   }
   // is this inside a building? returns the building
   home(x, n) {

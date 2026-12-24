@@ -42,8 +42,10 @@
     }`;
 
   // adds our haze and floodlights to one of three.js's own materials
-  const SUN = 'uniform sampler2D tSun; uniform vec4 uSunAt; uniform vec2 uSunSize; float sunny(vec3 p) { return smoothstep(.15, .85, texture2D(tSun, (vec2(p.x + uSunAt.y, p.z + uSunAt.z) / uSunAt.x + .5) / uSunSize).r); }'; // is this spot in the shadow of a mountain?
+  const SUN = 'uniform sampler2D tSun; uniform vec4 uSunAt; uniform vec2 uSunSize; uniform float uSunK; float sunny(vec3 p) { vec2 s = texture2D(tSun, (vec2(p.x + uSunAt.y, p.z + uSunAt.z) / uSunAt.x + .5) / uSunSize).rg; return smoothstep(.15, .85, mix(s.x, s.y, uSunK)); }'; // is this spot in the shadow of a mountain?
   G.SUN = SUN;
+  // send the graphics chip only as much of a list as is being used
+  G.sent = (im) => { for (const [a, n] of [[im.instanceMatrix, 16], [im.instanceColor, 3]]) { if (!a) continue; a.clearUpdateRanges(); if (im.count) { a.addUpdateRange(0, im.count * n); a.needsUpdate = true; } } };
   function dress(mat, opt = {}) {
     mat.onBeforeCompile = (sh) => {
       Object.assign(sh.uniforms, U, opt.uniforms || {});
