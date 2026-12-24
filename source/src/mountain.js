@@ -24,7 +24,7 @@ export class Mountain {
     o = 0; this.lifts = H.lifts.map(([name, kind, n, seats, dur], id) => { const l = { id, name, kind, seats, dur, p: line(C.liftp, o, n) }; o += n; l.a = l.p[0]; l.b = l.p[n - 1]; l.len = Math.hypot(l.b[0] - l.a[0], l.b[1] - l.a[1]); return l; });
     this.grade(); o = 0; this.homes = Array.from(C.bn, (n, i) => { const p = line(C.bp, o, n); o += n; let x = 0, y = 0; for (const q of p) { x += q[0]; y += q[1]; } x /= n; y /= n; return { p, h: Math.max(4, C.bh[i] / 4), x, n: y, r: Math.max(...p.map((q) => Math.hypot(q[0] - x, q[1] - y))) }; });
     this.homes = this.homes.filter((b) => this.sd(b.x, b.n) > b.r * 0.5); // the map has a few huts drawn on the piste
-    this.posts = new Map(); this.solid = { push: (p) => { if (p.y === undefined) { p.y = this.h(p.x, p.n); p.top = p.y + 5; } const k = ((p.x + 8192) >> 5) * 4096 + ((p.n + 8192) >> 5), a = this.posts.get(k); if (a) a.push(p); else this.posts.set(k, [p]); } }; this.cells = new Map(); this.index(); this.banks();
+    this.posts = new Map(); this.solid = { push: (p) => { if (p.y === undefined) { p.y = this.h(p.x, p.n); p.top = p.y + 5; } const k = ((p.x + 8192) >> 5) * 4096 + ((p.n + 8192) >> 5), a = this.posts.get(k); if (a) a.push(p); else this.posts.set(k, [p]); }, drop: (p) => { const a = this.posts.get(((p.x + 8192) >> 5) * 4096 + ((p.n + 8192) >> 5)), i = a ? a.indexOf(p) : -1; if (i >= 0) a.splice(i, 1); } }; this.cells = new Map(); this.index(); this.banks();
   }
   /* The survey has a height every thirty metres or so, which is too coarse to have seen the track that was dug into the hillside for a
      drag lift, or the shelf a piste runs along. Cut them back in: level from side to side (or nearly, for a piste), smooth from end to
