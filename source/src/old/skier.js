@@ -453,11 +453,13 @@
         const hand = J[h].copy(J[ar]).add(V(hx - d * (s.eyes ? 0.12 : 0.2), hy + (s.eyes ? 0.12 : 0), hz));
         if (a.grab > 0.01 && d > 0) { ta.copy(J[B.footR]).add(V(0.09, 0.12, 0.05)); hand.lerp(ta, a.grab * 0.85); }
         // a pole reaching for the snow: where its tip should be, where the hand should be, and the two exactly a pole's length apart
-        let tipW = 0; if (dp > 0.01) { const on = p > 0.17 && p < 0.6, q = clamp((p - 0.2) / 0.38, 0, 1), hz2 = lerp(-0.5, 0.44, back2), hx2 = d * lerp(0.27, 0.36, back2); tip.set(d * 0.33, on ? 0 : p <= 0.17 ? 0.1 * (1 - p / 0.17) : 0.3 * Math.sin(smooth(0.6, 1, p) * Math.PI) + 0.12 * smooth(0.6, 1, p), on ? lerp(-0.26, 1.12, q) : p <= 0.17 ? lerp(0.35, -0.26, smooth(0, 0.17, p)) : lerp(1.12, 0.35, smooth(0.6, 1, p))); grip.set(hx2, 0, hz2); grip.y = tip.y + Math.sqrt(Math.max(0.12, 1 - (hz2 - tip.z) ** 2 - (hx2 - tip.x) ** 2)); hand.lerp(grip, dp); tipW = dp; tipQ.copy(tip); }
+        let tipW = 0; if (dp > 0.01) { /* both poles at once: the hands go where a skier's hands go (up in front, down past the hips, out behind), and the pole reaches the snow from there */
+          const k = p < 0.2 ? 0 : p < 0.58 ? smooth(0.2, 0.58, p) : 1 - smooth(0.58, 0.98, p), back3 = p >= 0.58, hy2 = back3 ? lerp(0.95, 0.64, Math.sqrt(k)) : lerp(0.97, 0.64, Math.sin(k * Math.PI * 0.5)), hz2 = lerp(-0.46, 0.3, k), lift = p < 0.16 ? 0.08 * (1 - p / 0.16) : back3 ? 0.16 * Math.sin(smooth(0.58, 0.9, p) * Math.PI) + 0.08 * smooth(0.8, 1, p) : 0;
+          grip.set(d * lerp(0.27, 0.35, k), hy2, hz2); tip.set(d * 0.34, lift, hz2 + Math.sqrt(Math.max(0.01, 1 - (hy2 - lift) ** 2))); hand.lerp(grip, dp); tipW = dp; tipQ.copy(tip); }
         if (wp > 0.01 && PL.d === d) { const t = PL.t, on = t > 0.11 && t < 0.3, hz2 = lerp(-0.52, -0.2, smooth(0.11, 0.34, t)), hx2 = hipX * 0.8 + d * 0.36; tip.set(hipX * 0.5 + d * 0.52, on ? 0 : t <= 0.11 ? 0.16 * (1 - t / 0.11) : 0.3 * smooth(0.3, 0.46, t), on ? lerp(-0.62, 0.3, (t - 0.11) / 0.19) : t <= 0.11 ? lerp(-0.2, -0.62, t / 0.11) : 0.3 + smooth(0.3, 0.46, t) * 0.4); grip.set(hx2, 0, hz2); grip.y = tip.y + Math.sqrt(Math.max(0.2, 1 - (hz2 - tip.z) ** 2 - (hx2 - tip.x) ** 2)); hand.lerp(grip, wp); tipQ.copy(tip); tipW = Math.max(tipW, wp); }
         if (a.tow > 0.01) hand.lerp(d > 0 ? ta.set(0.05, 1.2, -0.4) : ta.set(-0.3, 0.98, -0.12), a.tow);
         this.wild(hand, d, J[ar]);
-        const hint = V(d * 0.75, -0.75, 0.35 + a.tuck * 0.2);
+        const hint = V(d * lerp(0.75, 0.5, dp), lerp(-0.75, -0.3, dp), lerp(0.35 + a.tuck * 0.2, 0.85, dp)); /* poling, the elbows stay behind the hands */
         bend(J[ar], hand, ARM, FORE, hint, J[fo]);
         Q[ar].copy(aim(J[ar], J[fo], fwd, tq)); Q[fo].copy(aim(J[fo], hand, fwd, tq));
         // poles trail behind; tucked under the arms at speed
