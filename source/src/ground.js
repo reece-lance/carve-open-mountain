@@ -106,17 +106,23 @@ export class Ground {
   }
   // choose the tiles for this camera position. budget: milliseconds allowed for building new ones
   update(cx, cy, cn, budget = 4, detail = 1) {
-    const want = [], need = [], M = this.M, hx = M.W / 2, hn = M.H / 2;
-    const visit = (L, i, j) => { // tile covers x: i*size..+size, n: j*size-size..j*size
-      const size = BASE << L, x = i * size, n = j * size; if (x >= hx || x + size <= -hx || n - size >= hn || n <= -hn) return true;
-      const dx = Math.max(0, x - cx, cx - x - size), dn = Math.max(0, n - size - cn, cn - n), d = Math.hypot(dx, dn), key = L * 1e8 + (i + 2000) * 1e4 + j + 2000;
-      if (L > 0 && d < size * 0.85 * detail) { const kids = [[2 * i, 2 * j], [2 * i + 1, 2 * j], [2 * i, 2 * j - 1], [2 * i + 1, 2 * j - 1]]; const at = want.length; let ok = true; for (const [a, b] of kids) ok = visit(L - 1, a, b) && ok; if (ok) return true; want.length = at; } // until all four are ready, keep showing this one
-      if (this.live.has(key)) { want.push(key); return true; } need.push([d + L * 30, key, L, i, j]); return false;
+    const want = [], need = [], M = this.M, hx = M.W / 2, hn = M.H / 2, live = this.live, keep = (this.keep ||= new Set()), out = (L, i, j) => { const S = BASE << L; return i * S >= hx || i * S + S <= -hx || j * S - S >= hn || j * S <= -hn; }, id = (L, i, j) => L * 1e8 + (i + 2000) * 1e4 + j + 2000; keep.clear();
+    const kids = (i, j) => [[2 * i, 2 * j], [2 * i + 1, 2 * j], [2 * i, 2 * j - 1], [2 * i + 1, 2 * j - 1]];
+    // The one rule here is that every bit of ground is covered in every frame. A square is drawn as itself, or as its four
+    // quarters if they are all ready, or, if it is missing, as whatever finer pieces are left over from a moment ago.
+    const finer = (L, i, j) => { if (out(L, i, j)) return true; const k = id(L, i, j); if (live.has(k)) { want.push(k); return true; } if (!L) return false; const at = want.length; for (const [a, b] of kids(i, j)) if (!finer(L - 1, a, b)) { want.length = at; return false; } return true; };
+    const visit = (L, i, j) => { // tile covers x: i*size..+size, n: j*size-size..j*size. true when it is fully covered
+      if (out(L, i, j)) return true; const size = BASE << L, x = i * size, n = j * size, dx = Math.max(0, x - cx, cx - x - size), dn = Math.max(0, n - size - cn, cn - n), d = Math.hypot(dx, dn), key = id(L, i, j), has = live.has(key);
+      if (L > 0 && d < size * 0.85 * detail) {
+        keep.add(key); const at = want.length; let ok = true; for (const [a, b] of kids(i, j)) ok = visit(L - 1, a, b) && ok; if (ok) { if (!has) need.push([1e6 + d, key, L, i, j]); return true; } // the big one underneath is always kept to hand, for when you have gone past
+        want.length = at; if (has) { want.push(key); return true; } need.push([d + L * 30, key, L, i, j]); return false;
+      }
+      if (has) { want.push(key); return true; } need.push([d + L * 30, key, L, i, j]); return finer(L, i, j);
     };
-    const S = BASE << (TOP - 1); for (let i = Math.floor(-hx / S); i <= Math.floor(hx / S); i++) for (let j = Math.ceil(-hn / S); j <= Math.ceil(hn / S) + 1; j++) visit(TOP - 1, i, j);
-    need.sort((a, b) => a[0] - b[0]); const t0 = performance.now(); let built = 0; for (const [, k, L, i, j] of need) { if (built && performance.now() - t0 > budget) break; this.build(k, L, i, j); this.live.get(k).visible = false; built++; }
-    const show = new Set(want); this.stale = this.stale || new Map(); for (const [k, t] of this.live) { t.visible = show.has(k); if (!t.visible) { const a = (t.userData.age = (t.userData.age || 0) + 1); if (a > 240 || this.live.size > 420) { this.live.delete(k); this.pool.push(t); } } else t.userData.age = 0; }
-    return need.length - built;
+    const S = BASE << (TOP - 1); for (let i = Math.floor(-hx / S); i <= Math.floor(hx / S); i++) for (let j = Math.ceil(-hn / S); j <= Math.ceil(hn / S) + 1; j++) if (!visit(TOP - 1, i, j)) { const k = id(TOP - 1, i, j); if (!live.has(k)) this.build(k, TOP - 1, i, j); want.push(k); } // nothing at all here yet: the coarsest one, straight away
+    need.sort((a, b) => a[0] - b[0]); const t0 = performance.now(); let built = 0; for (const [, k, L, i, j] of need) { if (live.has(k)) continue; if (built && performance.now() - t0 > budget) break; this.build(k, L, i, j); live.get(k).visible = false; built++; }
+    const show = (this.show ||= new Set()); show.clear(); for (const k of want) show.add(k); const full = live.size > 620; for (const [k, t] of live) { t.visible = show.has(k); if (t.visible || keep.has(k)) { t.userData.age = 0; continue; } const a = (t.userData.age = (t.userData.age || 0) + 1); if (a > 300 || (full && a > 40)) { live.delete(k); this.pool.push(t); } }
+    let left = 0; for (const n of need) if (n[0] < 1e6 && !live.has(n[1])) left++; return left;
   }
 
   // the rest of the Alps, from the same survey: Mont Blanc really is where it should be

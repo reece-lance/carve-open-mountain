@@ -101,6 +101,9 @@
       else if (name === 'miss') this.voice('sawtooth', 45, t, 0.28, 0.12, 500, [this.sfx]);
       else if (name === 'jump') this.hit(t, 'bandpass', 500, 0.28, 0.4, this.sfx, 2200);
       else if (name === 'duck') { this.hit(t, 'bandpass', 700, 0.3, 0.45, this.sfx, 180); this.hit(t + 0.05, 'highpass', 3000, 0.12, 0.16, this.sfx); }
+      else if (name === 'pole') { this.hit(t, 'bandpass', 2600, 0.05, 0.16 * k, this.sfx, 1500); this.hit(t + 0.03, 'highpass', 3200, 0.12 + 0.1 * k, 0.07 * k, this.sfx); }
+      else if (name === 'foot') { this.hit(t, 'lowpass', 620, 0.1, 0.24, this.sfx, 200); this.hit(t + 0.04, 'highpass', 2600, 0.22, 0.09, this.sfx); }
+      else if (name === 'clip') for (let i = 0; i < 4; i++) this.hit(t + 0.18 + i * 0.09, 'bandpass', 3600 + i * 240, 0.025, 0.2, this.sfx, 3000);
       else if (name === 'land') { this.hit(t, 'lowpass', 420, 0.26, clamp(0.25 + k * 0.05, 0, 0.9), this.sfx, 90); this.hit(t, 'highpass', 2500, 0.2, 0.12, this.sfx); }
       else if (name === 'crash') { this.hit(t, 'lowpass', 900, 0.6, 0.95, this.sfx, 90); this.hit(t + 0.12, 'bandpass', 1500, 0.5, 0.35, this.sfx, 400); this.hit(t + 0.35, 'lowpass', 500, 0.4, 0.4, this.sfx, 80); }
       else if (name === 'trick') this.bell([72, 76, 79, 84].slice(0, 2 + Math.min(2, k)), 0.07, 0.13);
