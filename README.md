@@ -8,7 +8,7 @@ A skiing and snowboarding game for the browser, set on the real slopes of Les Ar
 - A snow park with jumps, rails and a halfpipe
 - 18 challenges, from riding the lifts to skiing 1,900 m down in one go
 - Avalanches
-- Ski with up to three friends: swap a five-letter code and you are on the same mountain, phone to phone, with no server of ours in between
+- Ski with up to three friends: swap a five-letter code and you are on the same mountain, phone to phone, or through a public relay (encrypted) where a network won't allow that
 
 ## Controls
 
