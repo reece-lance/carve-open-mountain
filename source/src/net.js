@@ -13,6 +13,7 @@ export const Net = {
   // on: { join(id), leave(id), msg(kind, data, id), bad(why, code) }. You can be in more than one room at once: your own, and the one your group is in
   join(code) {
     if (this.rooms.has(code)) return; const urls = window.CARVE_RELAYS, R = { ids: new Map(), names: new Map(), far: new Map(), code } /* ids: person to line, names: line to person */, live = () => this.rooms.get(code) === R; this.rooms.set(code, R); this.mail(code);
+    if (typeof RTCPeerConnection === 'undefined') return; // this browser cannot do direct lines at all
     try {
       const room = (R.room = joinRoom({ appId: APP, password: 'carve ' + code, identity: 'none', relayConfig: urls ? { urls } : { redundancy: 9 } }, code)); if (room.ready) room.ready.catch(() => {});
       R.say = room.makeAction('say'); R.at = room.makeAction('at');
