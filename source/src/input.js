@@ -1,0 +1,28 @@
+/* input.js: thumbs, keys and controllers, read the same way as in the first game. */
+import { Save } from './save.js';
+const G = window.G, { clamp, smooth } = G, $ = (i) => document.getElementById(i);
+export const Input = {
+  keys: {}, steer: 0, stick: null, taps: {}, lookT: 0,
+  init(game) {
+    this.game = game; const map = { ArrowLeft: 'l', KeyA: 'l', ArrowRight: 'r', KeyD: 'r', ArrowUp: 'u', KeyW: 'u', ArrowDown: 'd', KeyS: 'd', Space: 'j', KeyQ: 'ql', KeyE: 'qr' };
+    addEventListener('keydown', (e) => { if (e.metaKey || e.ctrlKey) return; G.Audio.wake(); const k = map[e.code]; if (k && game.on()) { this.keys[k] = true; this.hands('keys'); e.preventDefault(); } if (e.repeat) return; if (e.code === 'Escape' || e.code === 'KeyP') game.escape(); if (!game.on()) return; if (e.code === 'KeyC' || e.code === 'KeyV') game.view(); if (e.code === 'KeyM') game.openMap(); if (e.code === 'Enter' || e.code === 'KeyF') { game.act(); e.preventDefault(); } });
+    addEventListener('keyup', (e) => { const k = map[e.code]; if (k) this.keys[k] = false; }); addEventListener('blur', () => this.clear());
+    const T = $('touch'), J = $('jump'), stop = (e) => { if (e.cancelable) e.preventDefault(); }; for (const el of [T, J]) for (const n of ['touchstart', 'touchmove', 'touchend']) el.addEventListener(n, stop, { passive: false }); for (const n of ['gesturestart', 'dblclick', 'contextmenu']) document.addEventListener(n, (e) => e.preventDefault());
+    T.addEventListener('pointerdown', (e) => { if (!game.on()) return; G.Audio.wake(); try { T.setPointerCapture(e.pointerId); } catch (x) {} if (e.pointerType !== 'mouse') this.hands('touch'); if (!this.stick) { this.stick = { id: e.pointerId, x: e.clientX, y: e.clientY, dx: 0, dy: 0 }; this.draw(); } });
+    T.addEventListener('pointermove', (e) => { const s = this.stick; if (!s || s.id !== e.pointerId) return; s.dx = e.clientX - s.x; s.dy = e.clientY - s.y; const R = 70, l = Math.hypot(s.dx, s.dy); if (l > R) { const k = 1 - R / l; s.x += s.dx * k; s.y += s.dy * k; s.dx = e.clientX - s.x; s.dy = e.clientY - s.y; } this.draw(); });
+    const end = (e) => { if (this.stick && this.stick.id === e.pointerId) { this.stick = null; this.draw(); } }; for (const n of ['pointerup', 'pointercancel', 'lostpointercapture']) T.addEventListener(n, end);
+    const jd = (e) => { this.tap = this.held = true; J.classList.add('on'); this.hands('touch'); G.Audio.wake(); e.preventDefault(); }, ju = () => { this.held = false; J.classList.remove('on'); }; J.addEventListener('pointerdown', jd); for (const n of ['pointerup', 'pointercancel', 'pointerleave']) J.addEventListener(n, ju);
+    for (const [id, side] of [['lookl', -1], ['lookr', 1]]) { const b = $(id), off = () => { if (this.lookT === side) this.lookT = 0; b.classList.remove('on'); }; for (const n of ['touchstart', 'touchmove', 'touchend']) b.addEventListener(n, stop, { passive: false }); b.addEventListener('pointerdown', (e) => { this.lookT = side; $('lookl').classList.toggle('on', side < 0); $('lookr').classList.toggle('on', side > 0); try { b.setPointerCapture(e.pointerId); } catch (x) {} this.hands('touch'); G.Audio.wake(); e.preventDefault(); }); for (const n of ['pointerup', 'pointercancel', 'lostpointercapture']) b.addEventListener(n, off); }
+  },
+  hands(k) { if (this.using === k) return; this.using = k; document.body.classList.toggle('nokeys', k === 'keys'); const h = $('keys'); h.hidden = k !== 'keys'; clearTimeout(this.kt); this.kt = setTimeout(() => (h.hidden = true), 9000); },
+  clear() { this.keys = {}; this.stick = null; this.held = this.tap = false; this.lookT = this.lookP = 0; for (const b of ['jump', 'lookl', 'lookr']) $(b).classList.remove('on'); this.draw(); },
+  draw() { const el = $('stick'), b = el.lastElementChild, s = this.stick; if (s) { el.style.left = s.x + 'px'; el.style.top = s.y + 'px'; const l = Math.max(1, Math.hypot(s.dx, s.dy) / 48); b.style.transform = `translate(${s.dx / l}px,${s.dy / l}px)`; el.style.opacity = 1; } else { el.style.left = el.style.top = b.style.transform = ''; el.style.opacity = 0.62; } },
+  look() { const k = this.keys; return this.lookT || (k.ql ? -1 : 0) || (k.qr ? 1 : 0) || this.lookP || 0; },
+  read(dt) {
+    if (this.bot) return this.bot(dt); let st = 0, up = 0; const k = this.keys; if (k.l || k.r) st = (k.r ? 1 : 0) - (k.l ? 1 : 0); if (k.u) up = 1; if (k.d) up = -1;
+    if (this.stick) { const x = clamp(this.stick.dx / 48, -1, 1), y = clamp(this.stick.dy / 48, -1, 1), a = Math.max(0, Math.abs(x) - 0.1) / 0.9; st = Math.sign(x) * Math.pow(a, 1.25); if (Math.abs(y) > 0.55 && Math.abs(y) > Math.abs(x) * 0.8) up = -Math.sign(y) * smooth(0.5, 0.85, Math.abs(y)); }
+    let jump = k.j || this.held || this.tap; this.tap = false; let pads = []; if (!this.noPads) try { pads = navigator.getGamepads ? navigator.getGamepads() : []; } catch (e) { this.noPads = true; }
+    for (const p of pads) if (p && p.connected && p.axes.length > 1) { const x = Math.abs(p.axes[0]) > 0.14 ? p.axes[0] : 0, y = Math.abs(p.axes[1]) > 0.4 ? p.axes[1] : 0, B = (i) => p.buttons[i] && p.buttons[i].pressed, once = (i) => { const n = B(i), w = this.taps[i]; this.taps[i] = n; return n && !w; }; if (x || y || B(0)) this.hands('keys'); st = x || (B(15) ? 1 : 0) - (B(14) ? 1 : 0) || st; if (y) up = -y; if (B(7) || B(12)) up = 1; if (B(6) || B(13)) up = -1; jump = jump || B(0); this.lookP = B(4) ? -1 : B(5) ? 1 : Math.abs(p.axes[2] || 0) > 0.6 ? Math.sign(p.axes[2]) : 0; if (once(3)) this.game.view(); if (once(2)) this.game.act(); if (once(8)) this.game.openMap(); if (once(9)) this.game.escape(); }
+    this.steer += (st - this.steer) * Math.min(1, dt * (this.stick ? 22 : 9)); return { steer: this.steer, raw: st, up, jump: !!jump };
+  },
+};

@@ -1,0 +1,97 @@
+/* mountain.js: the real Les Arcs, unpacked, and the one question everything asks of it: how high is the snow here?
+   x is metres east, n is metres north. The page draws the world with z = -n. */
+const { clamp, smooth, noise2, hash2 } = window.G;
+
+export async function unpack(b64) {
+  const s = atob(b64), b = new Uint8Array(s.length); for (let i = 0; i < s.length; i++) b[i] = s.charCodeAt(i);
+  return new Response(new Blob([b]).stream().pipeThrough(new DecompressionStream('gzip'))).arrayBuffer();
+}
+
+export class Mountain {
+  constructor(buf) {
+    const hl = new DataView(buf).getUint32(0, true), H = JSON.parse(new TextDecoder().decode(new Uint8Array(buf, 4, hl))), at = 4 + hl;
+    const T = { u1: Uint8Array, u2: Uint16Array, i2: Int16Array }, C = {};
+    for (const k in H.chunks) { const [o, n, t] = H.chunks[k]; C[k] = new T[t](buf, at + o, n); }
+    Object.assign(this, { W: H.W, H: H.H, G: H.G, NX: H.NX, NY: H.NY, TX: H.TX, TY: H.TY, info: H });
+    // heights were stored as steps from one square to the next
+    const { NX, NY } = this, z = (this.z = new Float32Array(NX * NY)), lo = C.hlo, hi = C.hhi; let row = 0;
+    for (let j = 0, q = 0; j < NY; j++) { let v = 0; for (let i = 0; i < NX; i++, q++) { let d = lo[q] | (hi[q] << 8); if (d > 32767) d -= 65536; if (i === 0) { row += d; v = row; } else v += d; v &= 65535; z[q] = v / 20 + 600; } row &= 65535; }
+    this.sdf = C.sdf; this.wood = C.wood;
+    this.far = { n: H.far[0], g: H.far[1], z: Float32Array.from(C.far, (v) => v / 10) };
+    const line = (A, o, n) => { const p = []; for (let i = 0; i < n; i++) p.push([A[(o + i) * 2] / 2, A[(o + i) * 2 + 1] / 2]); return p; };
+    let o = 0; const GR = ['green', 'blue', 'red', 'black', 'black'];
+    this.runs = H.runs.map(([name, d, n], id) => { const r = { id, name: name || ['Green', 'Blue', 'Red', 'Black', 'Black'][d] + ' piste', known: !!name, d, grade: GR[d], p: line(C.runp, o, n), w: Array.from(C.runw.subarray(o, o + n), (v) => v / 5) }; o += n; r.s = [0]; for (let i = 1; i < n; i++) r.s.push(r.s[i - 1] + Math.hypot(r.p[i][0] - r.p[i - 1][0], r.p[i][1] - r.p[i - 1][1])); r.len = r.s[n - 1]; return r; });
+    o = 0; this.lifts = H.lifts.map(([name, kind, n, seats, dur], id) => { const l = { id, name, kind, seats, dur, p: line(C.liftp, o, n) }; o += n; l.a = l.p[0]; l.b = l.p[n - 1]; l.len = Math.hypot(l.b[0] - l.a[0], l.b[1] - l.a[1]); return l; });
+    o = 0; this.homes = Array.from(C.bn, (n, i) => { const p = line(C.bp, o, n); o += n; let x = 0, y = 0; for (const q of p) { x += q[0]; y += q[1]; } x /= n; y /= n; return { p, h: Math.max(4, C.bh[i] / 4), x, n: y, r: Math.max(...p.map((q) => Math.hypot(q[0] - x, q[1] - y))) }; });
+    this.homes = this.homes.filter((b) => this.sd(b.x, b.n) > b.r * 0.5); // the map has a few huts drawn on the piste
+    this.posts = new Map(); this.solid = { push: (p) => { const k = ((p.x + 8192) >> 5) * 4096 + ((p.n + 8192) >> 5), a = this.posts.get(k); if (a) a.push(p); else this.posts.set(k, [p]); } }; this.cells = new Map(); this.index();
+  }
+  inside(x, n, pad = 0) { return Math.abs(x) < this.W / 2 - pad && Math.abs(n) < this.H / 2 - pad; }
+
+  // the survey, smoothed with a cubic B-spline so skis never feel its eight-metre squares. leaves the slope in this.gx, this.gn
+  base(x, n) {
+    const { NX, NY, z, G } = this, fx = clamp((x + this.W / 2) / G, 1, NX - 2.001), fy = clamp((this.H / 2 - n) / G, 1, NY - 2.001), i = fx | 0, j = fy | 0, u = fx - i, v = fy - j;
+    const u2 = u * u, u3 = u2 * u, v2 = v * v, v3 = v2 * v;
+    const a0 = (1 - 3 * u + 3 * u2 - u3) / 6, a1 = (4 - 6 * u2 + 3 * u3) / 6, a2 = (1 + 3 * u + 3 * u2 - 3 * u3) / 6, a3 = u3 / 6;
+    const b0 = (1 - 3 * v + 3 * v2 - v3) / 6, b1 = (4 - 6 * v2 + 3 * v3) / 6, b2 = (1 + 3 * v + 3 * v2 - 3 * v3) / 6, b3 = v3 / 6;
+    let q = (j - 1) * NX + i - 1; const r0 = z[q] * a0 + z[q + 1] * a1 + z[q + 2] * a2 + z[q + 3] * a3; q += NX; const r1 = z[q] * a0 + z[q + 1] * a1 + z[q + 2] * a2 + z[q + 3] * a3; q += NX; const r2 = z[q] * a0 + z[q + 1] * a1 + z[q + 2] * a2 + z[q + 3] * a3; q += NX; const r3 = z[q] * a0 + z[q + 1] * a1 + z[q + 2] * a2 + z[q + 3] * a3;
+    const c = j * NX + i; this.gx = ((z[c + 1] - z[c]) * (1 - v) + (z[c + NX + 1] - z[c + NX]) * v) / G; this.gn = -((z[c + NX] - z[c]) * (1 - u) + (z[c + NX + 1] - z[c + 1]) * u) / G;
+    return r0 * b0 + r1 * b1 + r2 * b2 + r3 * b3;
+  }
+  // metres from the edge of the nearest piste; negative on it
+  sd(x, n) {
+    const { NX, NY, sdf, G } = this, fx = clamp((x + this.W / 2) / G, 0, NX - 1.001), fy = clamp((this.H / 2 - n) / G, 0, NY - 1.001), i = fx | 0, j = fy | 0, u = fx - i, v = fy - j, q = j * NX + i;
+    return ((sdf[q] * (1 - u) + sdf[q + 1] * u) * (1 - v) + (sdf[q + NX] * (1 - u) + sdf[q + NX + 1] * u) * v - 80) / 4;
+  }
+  density(x, n) { const i = ((x + this.W / 2) / 16) | 0, j = ((this.H / 2 - n) / 16) | 0; return i < 0 || j < 0 || i >= this.TX || j >= this.TY ? 0 : this.wood[j * this.TX + i] / 255; }
+  // the snow itself: the survey plus everything too small for it to have seen
+  h(x, n) {
+    const b = this.base(x, n), st = Math.hypot(this.gx, this.gn), wild = smooth(-1, 9, this.sd(x, n));
+    let y = b + (1 - wild) * 0.2 * noise2(x / 24, n / 24, 7);
+    if (wild > 0.01) {
+      y += wild * (0.95 * noise2(x / 41, n / 41, 3) + 0.42 * noise2(x / 14.3, n / 14.3, 4) + 0.1 * noise2(x / 5.1, n / 5.1, 5));
+      const crag = smooth(0.72, 1.25, st) * wild; if (crag > 0.01) { const r = 1 - Math.abs(noise2(x / 23, n / 23, 11)), q = 1 - Math.abs(noise2(x / 8.3, n / 8.3, 12)); y += crag * (3.4 * r * r + 1.3 * q * q - 2.4); }
+    }
+    return this.park ? y + this.park.add(x, n) : y;
+  }
+  slope(x, n, e = 2) { return [(this.h(x + e, n) - this.h(x - e, n)) / (2 * e), (this.h(x, n + e) - this.h(x, n - e)) / (2 * e)]; }
+  downhill(x, n, e = 6) { const [a, b] = this.slope(x, n, e); return Math.atan2(-a, -b); }
+
+  /* ---------- finding things ---------- */
+  index() {
+    // pistes by square, so "which run is this?" is quick
+    this.near = new Map(); const put = (k, v) => { const a = this.near.get(k); if (a) a.push(v); else this.near.set(k, [v]); };
+    for (const r of this.runs) r.p.forEach((p, i) => put(((p[0] + 8192) >> 6) * 4096 + ((p[1] + 8192) >> 6), [r, i]));
+    this.homesAt = new Map(); for (const b of this.homes) { const R = b.r + 6; for (let i = (b.x - R + 8192) >> 6; i <= (b.x + R + 8192) >> 6; i++) for (let j = (b.n - R + 8192) >> 6; j <= (b.n + R + 8192) >> 6; j++) { const k = i * 4096 + j, a = this.homesAt.get(k); if (a) a.push(b); else this.homesAt.set(k, [b]); } }
+  }
+  // the nearest point of any piste within about 90 m: {run, i, d}
+  piste(x, n, want) {
+    let best = null, bd = 1e9; const I = (x + 8192) >> 6, J = (n + 8192) >> 6;
+    for (let a = -1; a <= 1; a++) for (let b = -1; b <= 1; b++) for (const [r, i] of this.near.get((I + a) * 4096 + J + b) || []) { if (want && !want(r)) continue; const d = Math.hypot(r.p[i][0] - x, r.p[i][1] - n) - r.w[i]; if (d < bd) { bd = d; best = { run: r, i, d }; } }
+    return best;
+  }
+  /* trees and rocks grow from the wood map, 32 m square by 32 m square, always the same ones */
+  cell(ci, cj) {
+    const k = ci * 4096 + cj; let c = this.cells.get(k); if (c) return c; c = []; this.cells.set(k, c); if (this.cells.size > 9000) { let i = 0; for (const q of this.cells.keys()) { this.cells.delete(q); if (++i > 2500) break; } this.cells.set(k, c); }
+    const x0 = ci * 32 - this.W / 2, n0 = cj * 32 - this.H / 2;
+    for (let q = 0; q < 14; q++) {
+      const a = hash2(ci * 17 + q, cj, 91), b = hash2(ci, cj * 19 + q, 92), r = hash2(ci + q * 311, cj - q * 73, 93), x = x0 + (((q % 4) + a) / 4) * 32, n = n0 + ((((q / 4) | 0) + b) / 3.6) * 32;
+      if (!this.inside(x, n, 30)) continue; const d = this.density(x, n);
+      if (r < d * 0.92 && this.sd(x, n) > 4.5) c.push({ x, n, s: 0.72 + 0.75 * hash2(ci - q, cj + q * 7, 94), k: hash2(q, ci * 3 + cj, 95), tree: true });
+      else if (d < 0.2 && r > 0.955 && this.sd(x, n) > 7) { const y = this.base(x, n), st = Math.hypot(this.gx, this.gn); if (y > 1750 && r > 1.03 - 0.075 * Math.min(1.4, st * 1.6)) c.push({ x, n, s: 0.6 + 2.6 * a * a, k: b, tree: false }); }
+    }
+    for (const t of c) { t.r = t.tree ? 0.42 + 0.16 * t.s : t.s * 0.8; t.y = this.h(t.x, t.n); }
+    return c;
+  }
+  // everything solid within reach of a skier
+  *around(x, n) {
+    const i = Math.floor((x + this.W / 2) / 32), j = Math.floor((n + this.H / 2) / 32), u = (x + this.W / 2) / 32 - i, v = (n + this.H / 2) / 32 - j;
+    for (let a = u < 0.15 ? -1 : 0; a <= (u > 0.85 ? 1 : 0); a++) for (let b = v < 0.15 ? -1 : 0; b <= (v > 0.85 ? 1 : 0); b++) yield* this.cell(i + a, j + b);
+    const I = (x + 8192) >> 5, J = (n + 8192) >> 5; for (let a = -1; a <= 1; a++) for (let b = -1; b <= 1; b++) { const q = this.posts.get((I + a) * 4096 + J + b); if (q) yield* q; }
+  }
+  // is this inside a building? returns the building
+  home(x, n) {
+    for (const b of this.homesAt.get(((x + 8192) >> 6) * 4096 + ((n + 8192) >> 6)) || []) { if (Math.hypot(b.x - x, b.n - n) > b.r + 0.6) continue; let c = false; const p = b.p; for (let i = 0, j = p.length - 1; i < p.length; j = i++) if (p[i][1] > n !== p[j][1] > n && x < ((p[j][0] - p[i][0]) * (n - p[i][1])) / (p[j][1] - p[i][1]) + p[i][0]) c = !c; if (c) return b; }
+    return null;
+  }
+}

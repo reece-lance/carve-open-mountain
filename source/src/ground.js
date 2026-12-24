@@ -1,0 +1,133 @@
+/* ground.js: draws the snow. The mountain is cut into square tiles, fine ones near the camera and coarser ones further off,
+   built a few at a time so nothing ever stops. Light on the big shapes comes from maps, so a tile changing detail never flickers. */
+import * as THREE from 'three';
+const G = window.G, { clamp, smooth } = G;
+const N = 40, V = N + 3, BASE = 56, TOP = 7; // squares along a tile, vertices with a border, size of the finest tile, number of sizes
+
+export class Ground {
+  constructor(M, scene, U) {
+    this.M = M; this.U = U; this.g = new THREE.Group(); scene.add(this.g); this.live = new Map(); this.pool = []; this.queue = []; this.H = new Float32Array(V * V);
+    this.maps(); U.tSun = { value: this.tSun }; U.uSunAt = { value: new THREE.Vector4(M.G, M.W / 2, M.H / 2, 0) }; U.uSunSize = { value: new THREE.Vector2(M.NX, M.NY) }; this.mat = this.snow(); this.idx = this.index(); this.skyline(scene);
+  }
+  // one picture of the whole mountain: which way it faces, where the sun reaches, and how thick the woods are. another for the pistes
+  maps() {
+    const { NX, NY, z, G: g, wood, TX, TY, sdf } = this.M, d = new Uint8Array(NX * NY * 4), p = new Uint8Array(NX * NY);
+    for (let j = 0; j < NY; j++) for (let i = 0; i < NX; i++) {
+      const q = j * NX + i, a = z[q + (i < NX - 1 ? 1 : 0)] - z[q - (i ? 1 : 0)], b = z[q + (j < NY - 1 ? NX : 0)] - z[q - (j ? NX : 0)], k = 1 / Math.hypot(a, 2 * g, b);
+      d[q * 4] = 128 - a * k * 127; d[q * 4 + 1] = 128 - b * k * 127; d[q * 4 + 2] = 255; d[q * 4 + 3] = wood[Math.min(TY - 1, j >> 1) * TX + Math.min(TX - 1, i >> 1)]; p[q] = sdf[q];
+    }
+    const tex = (a, f, un) => { const t = new THREE.DataTexture(a, NX, NY, f); t.magFilter = THREE.LinearFilter; t.minFilter = THREE.LinearFilter; t.unpackAlignment = un; t.needsUpdate = true; return t; };
+    this.tMap = tex(d, THREE.RGBAFormat, 4); this.tPiste = tex(p, THREE.RedFormat, 1); this.sun = new Uint8Array(NX * NY).fill(255); this.tSun = tex(this.sun, THREE.RedFormat, 1);
+  }
+  // where the mountain hides the sun: walk away from the sun, row by row, carrying the height of the shadow along.
+  // a few rows a frame, then swapped in whole, so the picture never stutters
+  shade(dir, now) { this.job = { d: { x: dir.x, y: dir.y, z: dir.z }, k: 0 }; if (now || !this.shaded) { this.shaded = true; this.work(1e9); } }
+  work(rows = 56) {
+    const J = this.job; if (!J) return; const { NX, NY, z, G: g } = this.M, S = this.sh || (this.sh = new Float32Array(NX * NY)), T = this.next || (this.next = new Uint8Array(NX * NY)), dir = J.d, sx = dir.x, sn = -dir.z, hyp = Math.hypot(sx, sn) || 1e-4;
+    if (dir.y <= 0.01) { this.sun.fill(0); this.tSun.needsUpdate = true; this.job = null; return; }
+    const alongX = Math.abs(sx) > Math.abs(sn), ux = sx / (alongX ? Math.abs(sx) : Math.abs(sn)), uj = -sn / (alongX ? Math.abs(sx) : Math.abs(sn)), fall = (g * Math.hypot(ux, uj) * dir.y) / hyp;
+    const A = alongX ? NX : NY, B = alongX ? NY : NX, step = (alongX ? ux : uj) > 0 ? -1 : 1, off = alongX ? uj : ux, end = Math.min(A, J.k + rows);
+    for (let k = J.k, a = step > 0 ? k : A - 1 - k; k < end; k++, a += step) for (let b = 0; b < B; b++) {
+      const q = alongX ? b * NX + a : a * NX + b; let sh = -1e4; if (k) { const f = clamp(b + off, 0, B - 1.001), i = f | 0, w = f - i, pa = a - step; sh = (alongX ? S[i * NX + pa] * (1 - w) + S[(i + 1) * NX + pa] * w : S[pa * NX + i] * (1 - w) + S[pa * NX + i + 1] * w) - fall; }
+      const y = z[q]; S[q] = y > sh ? y : sh; const v = 255 - (sh - y) * 26; T[q] = v < 0 ? 0 : v > 255 ? 255 : v;
+    }
+    J.k = end; if (end >= A) { this.sun.set(T); this.tSun.needsUpdate = true; this.job = null; }
+  }
+  sunAt(x, n) { const { NX, NY, G: g, W, H } = this.M; return this.sun[clamp(Math.round((H / 2 - n) / g), 0, NY - 1) * NX + clamp(Math.round((x + W / 2) / g), 0, NX - 1)] / 255; }
+
+  snow() {
+    const M = this.M, m = new THREE.MeshLambertMaterial({ color: '#ffffff' });
+    return G.dress(m, {
+      key: 'ground', uniforms: { tMap: { value: this.tMap }, tPiste: { value: this.tPiste }, uSpan: { value: new THREE.Vector4(M.G, M.W / 2, M.H / 2, 0) }, uSize: { value: new THREE.Vector2(M.NX, M.NY) } },
+      fHead: `uniform sampler2D tMap, tPiste; uniform vec4 uSpan; uniform vec2 uSize; // graphics chips round off when they blend a map, which would turn fine grooves into tiles: blend this one by hand
+      float edge_(vec2 uv) { vec2 p = uv * uSize - .5; ivec2 i = ivec2(floor(p)), m = ivec2(uSize) - 1; vec2 f = p - floor(p); float a = texelFetch(tPiste, clamp(i, ivec2(0), m), 0).r, b = texelFetch(tPiste, clamp(i + ivec2(1, 0), ivec2(0), m), 0).r, c = texelFetch(tPiste, clamp(i + ivec2(0, 1), ivec2(0), m), 0).r, d = texelFetch(tPiste, clamp(i + ivec2(1, 1), ivec2(0), m), 0).r; return mix(mix(a, b, f.x), mix(c, d, f.x), f.y); }
+      float hs(vec2 p) { return fract(sin(dot(p, vec2(12.9898, 78.233))) * 43758.5453); }`,
+      fColor: `
+        float dist_ = distance(vW, cameraPosition); vec2 uv_ = (vec2(vW.x + uSpan.y, vW.z + uSpan.z) / uSpan.x + .5) / uSize;
+        vec4 map_ = texture2D(tMap, uv_); float sd_ = (edge_(uv_) * 255. - 80.) * .25;
+        vec4 nA_ = texture2D(uNoise, vW.xz * .012), nB_ = texture2D(uNoise, vW.xz * .085), nC_ = texture2D(uNoise, vW.xz * .55), nD_ = texture2D(uNoise, vW.xz * .0021); vec2 cp_ = abs(vWN.x) > abs(vWN.z) ? vW.zy : vW.xy; vec4 rA_ = texture2D(uNoise, cp_ * vec2(.011, .019)), rB_ = texture2D(uNoise, cp_ * vec2(.06, .11));
+        float soft_ = clamp(dist_ * .02, .35, 6.); float groom_ = 1. - smoothstep(-soft_, soft_, sd_ + (nB_.r - .5) * 1.6);
+        vec2 mn_ = (map_.rg * 255. - 128.) / 127.; vec3 big_ = normalize(vec3(mn_.x, sqrt(max(.02, 1. - dot(mn_, mn_))), mn_.y));
+        float far_ = smoothstep(70., 190., dist_); vec3 wnA_ = normalize(mix(normalize(vWN), big_, far_));
+        float up_ = wnA_.y;
+        float rock_ = smoothstep(.735, .64, up_ + (rB_.r - .5) * .24 + (rA_.r - .5) * .34 + (nD_.r - .5) * .16) * (1. - groom_);
+        vec3 snow_ = vec3(.925, .945, .985) * (.955 + .07 * nA_.r + .03 * nD_.r);
+        // corduroy follows the edge of the piste, with a faint seam every pass of the piste basher
+        float pass_ = sd_ / 4.6, seam_ = abs(fract(pass_) - .5);
+        snow_ *= 1. - groom_ * (.022 * step(.5, fract(pass_ * .5)) + .03 * smoothstep(.45, .5, seam_)) * (1. - smoothstep(90., 420., dist_));
+        vec2 tx_ = 1. / uSize; float sx_ = (texture2D(tPiste, uv_ + vec2(tx_.x, 0.)).r - texture2D(tPiste, uv_ - vec2(tx_.x, 0.)).r) * 63.75, sz_ = (texture2D(tPiste, uv_ + vec2(0., tx_.y)).r - texture2D(tPiste, uv_ - vec2(0., tx_.y)).r) * 63.75, true_ = smoothstep(.8, .97, length(vec2(sx_, sz_)) / (2. * uSpan.x)); // where the distance grows evenly the lines run straight
+        float fw_ = fwidth(sd_), fine_ = 1. - smoothstep(.02, .06, fw_), wide_ = (1. - fine_) * (1. - smoothstep(.07, .26, fw_)); float cloth_ = true_ * groom_; float cord_ = sin(sd_ * 46.) * fine_ + sin(sd_ * 13.1) * wide_ * .7; snow_ *= 1. + .045 * cord_ * cloth_;
+        // from far away a piste is a smooth, slightly brighter ribbon
+        snow_ *= mix(.955, 1.03, groom_ * smoothstep(150., 700., dist_) + (1. - smoothstep(150., 700., dist_)));
+        vec3 stone_ = mix(vec3(.13, .12, .135), vec3(.44, .405, .39), clamp(rB_.r * .62 + rA_.r * .5 - .08, 0., 1.)); stone_ *= .82 + .3 * smoothstep(.3, .7, fract(vW.y * .045 + rA_.r * 1.7)); // layers in the cliff
+        diffuseColor.rgb = mix(snow_, stone_, rock_);
+        // beyond the last drawn trees the forest is painted onto the hillside
+        float wd_ = map_.a * smoothstep(1500., 2500., dist_); wd_ = clamp(wd_ * 1.35 - (nB_.r - .5) * .7 * wd_, 0., 1.); vec4 nE_ = texture2D(uNoise, vW.xz * .031); vec3 trees_ = mix(vec3(.022, .075, .092), vec3(.2, .36, .44), smoothstep(.3, .75, nE_.r * .4 + nA_.r * .45 + nD_.r * .15)); diffuseColor.rgb = mix(diffuseColor.rgb, trees_, wd_ * .9);
+        float sunny0_ = texture2D(tSun, uv_).r; float under_ = map_.a * (1. - smoothstep(1500., 2500., dist_)) * .42;`,
+      fNormal: `
+        float bump_ = (1. - groom_) * .5 * (1. - smoothstep(40., 260., dist_));
+        vec2 pn_ = ((nB_.gb - .5) * .8 + (nC_.gb - .5) * .5) * bump_ + (nA_.gb - .5) * .22 + rock_ * (rB_.gb - .5) * 1.5; vec3 wn2_ = normalize(wnA_ + vec3(-pn_.x, rock_ * (rA_.g - .5) * .9, -pn_.y) + vec3(sx_, 0., sz_) / (2. * uSpan.x) * cord_ * .11 * cloth_);
+        normal = normalize((viewMatrix * vec4(wn2_, 0.)).xyz);`,
+      fLight: `
+        vec3 view_ = normalize(cameraPosition - vW), half_ = normalize(view_ + uSunDir); float lit_ = smoothstep(.15, .85, sunny0_);
+        float shape_ = 1. + (1. - rock_) * (dot(wn2_.xz - vec2(0.), vec2(.55, .62)) * .55 + (nA_.r - .5) * .16 + (nB_.r - .5) * .12 * (1. - groom_ * .5) + (nD_.r - .5) * .2); shape_ = clamp(shape_, .62, 1.4); // the sky is brighter on one side, which is what gives shaded snow its form
+        vec3 direct_ = reflectedLight.directDiffuse * lit_ * (1. - under_ * .55); float sunny_ = clamp(dot(direct_, vec3(.4)) * 1.6, 0., 1.);
+        outgoingLight = direct_ * mix(1.62, 1.1, rock_) + reflectedLight.indirectDiffuse * (1. - under_ * .5) * shape_; outgoingLight = mix(outgoingLight, 1. - exp(-outgoingLight * 1.35), smoothstep(.45, 1.1, outgoingLight)); // snow scatters light until it glows
+        // low sun glancing off the snow, and a little light coming through the crests
+        outgoingLight += uSunCol * uSpec * pow(max(dot(wn2_, half_), 0.), 22.) * sunny_ * (1. - rock_) * 1.2;
+        outgoingLight += uSunCol * .05 * pow(max(dot(-view_, uSunDir), 0.), 3.) * lit_ * (1. - rock_);
+        vec2 gp_ = vW.xz * 34.; vec2 cell_ = floor(gp_); float tw_ = hs(mod(cell_, 611.));
+        float glit_ = smoothstep(.42, .1, length(fract(gp_) - .5)) * step(.94, fract(tw_ * 7. + dot(view_, vec3(11., 7., 13.)) * (1. + tw_))) * step(.84, hs(mod(cell_ + 5., 577.)));
+        outgoingLight += glit_ * uSunCol * sunny_ * 1.1 * (1. - smoothstep(6., 20., dist_)) * (1. - rock_) * (1. - groom_ * .5);`,
+    });
+  }
+  index() { // the grid plus a skirt that hides the join between coarse and fine
+    const a = [], W = N + 1, q = (i, j) => j * W + i, S = W * W; for (let j = 0; j < N; j++) for (let i = 0; i < N; i++) { const p = q(i, j); if ((i + j) % 2) a.push(p, p + W, p + 1, p + 1, p + W, p + W + 1); else a.push(p, p + W, p + W + 1, p, p + W + 1, p + 1); }
+    const ring = this.ring = []; for (let i = 0; i < N; i++) ring.push(q(i, 0)); for (let j = 0; j < N; j++) ring.push(q(N, j)); for (let i = N; i > 0; i--) ring.push(q(i, N)); for (let j = N; j > 0; j--) ring.push(q(0, j));
+    ring.forEach((v, k) => { const w = ring[(k + 1) % ring.length], s = S + k, t = S + ((k + 1) % ring.length); a.push(v, w, s, w, t, s); }); return new THREE.BufferAttribute(new Uint16Array(a), 1);
+  }
+  build(key, L, i, j) {
+    const M = this.M, size = BASE << L, st = size / N, x0 = i * size, n0 = j * size, H = this.H, W = N + 1, cnt = W * W + this.ring.length; let t = this.pool.pop();
+    if (!t) { const g = new THREE.BufferGeometry(); g.setIndex(this.idx); g.setAttribute('position', new THREE.BufferAttribute(new Float32Array(cnt * 3), 3)); g.setAttribute('normal', new THREE.BufferAttribute(new Float32Array(cnt * 3), 3)); g.boundingSphere = new THREE.Sphere(); t = new THREE.Mesh(g, this.mat); t.receiveShadow = true; t.matrixAutoUpdate = false; this.g.add(t); }
+    const hx = M.W / 2, hn = M.H / 2, park = M.park; M.park = null; for (let b = 0, q = 0; b < V; b++) for (let a = 0; a < V; a++, q++) H[q] = M.h(clamp(x0 + (a - 1) * st, -hx, hx), clamp(n0 - (b - 1) * st, -hn, hn)); M.park = park; // the park brings its own, finer snow
+    const P = t.geometry.attributes.position, Q = t.geometry.attributes.normal, p = P.array, r = Q.array; let lo = 1e9, hi = -1e9;
+    for (let b = 0, k = 0; b < W; b++) for (let a = 0; a < W; a++, k += 3) { const q = (b + 1) * V + a + 1, y = H[q], dx = (H[q + 1] - H[q - 1]) / (2 * st), dz = (H[q + V] - H[q - V]) / (2 * st), l = 1 / Math.hypot(dx, 1, dz); p[k] = clamp(x0 + a * st, -hx, hx); p[k + 1] = y; p[k + 2] = -clamp(n0 - b * st, -hn, hn); r[k] = -dx * l; r[k + 1] = l; r[k + 2] = -dz * l; if (y < lo) lo = y; if (y > hi) hi = y; }
+    this.ring.forEach((v, k) => { const o = (W * W + k) * 3; for (let c = 0; c < 3; c++) { p[o + c] = p[v * 3 + c]; r[o + c] = r[v * 3 + c]; } p[o + 1] -= st * 3 + 2; }); P.needsUpdate = Q.needsUpdate = true;
+    t.geometry.boundingSphere.center.set(x0 + size / 2, (lo + hi) / 2, -(n0 - size / 2)); t.geometry.boundingSphere.radius = Math.hypot(size * 0.72, (hi - lo) / 2 + st * 3); t.visible = true; t.userData = { key, L }; this.live.set(key, t); return t;
+  }
+  // choose the tiles for this camera position. budget: milliseconds allowed for building new ones
+  update(cx, cy, cn, budget = 4, detail = 1) {
+    const want = [], need = [], M = this.M, hx = M.W / 2, hn = M.H / 2;
+    const visit = (L, i, j) => { // tile covers x: i*size..+size, n: j*size-size..j*size
+      const size = BASE << L, x = i * size, n = j * size; if (x >= hx || x + size <= -hx || n - size >= hn || n <= -hn) return true;
+      const dx = Math.max(0, x - cx, cx - x - size), dn = Math.max(0, n - size - cn, cn - n), d = Math.hypot(dx, dn), key = L * 1e8 + (i + 2000) * 1e4 + j + 2000;
+      if (L > 0 && d < size * 0.85 * detail) { const kids = [[2 * i, 2 * j], [2 * i + 1, 2 * j], [2 * i, 2 * j - 1], [2 * i + 1, 2 * j - 1]]; const at = want.length; let ok = true; for (const [a, b] of kids) ok = visit(L - 1, a, b) && ok; if (ok) return true; want.length = at; } // until all four are ready, keep showing this one
+      if (this.live.has(key)) { want.push(key); return true; } need.push([d + L * 30, key, L, i, j]); return false;
+    };
+    const S = BASE << (TOP - 1); for (let i = Math.floor(-hx / S); i <= Math.floor(hx / S); i++) for (let j = Math.ceil(-hn / S); j <= Math.ceil(hn / S) + 1; j++) visit(TOP - 1, i, j);
+    need.sort((a, b) => a[0] - b[0]); const t0 = performance.now(); let built = 0; for (const [, k, L, i, j] of need) { if (built && performance.now() - t0 > budget) break; this.build(k, L, i, j); this.live.get(k).visible = false; built++; }
+    const show = new Set(want); this.stale = this.stale || new Map(); for (const [k, t] of this.live) { t.visible = show.has(k); if (!t.visible) { const a = (t.userData.age = (t.userData.age || 0) + 1); if (a > 240 || this.live.size > 420) { this.live.delete(k); this.pool.push(t); } } else t.userData.age = 0; }
+    return need.length - built;
+  }
+
+  // the rest of the Alps, from the same survey: Mont Blanc really is where it should be
+  skyline(scene) {
+    const { n, g, z } = this.M.far, P = new Float32Array(n * n * 3), I = [], hx = this.M.W / 2, hz = this.M.H / 2, o = ((n - 1) * g) / 2;
+    for (let j = 0; j < n; j++) for (let i = 0; i < n; i++) { const q = j * n + i, x = i * g - o, w = j * g - o, r = Math.hypot(x, w) / o; P[q * 3] = x; P[q * 3 + 2] = w; P[q * 3 + 1] = z[q] - smooth(0.92, 1.1, r) * 900 - (r * o) ** 2 / 12.74e6; if (i < n - 1 && j < n - 1 && !(Math.abs(x + g / 2) < hx - g * 0.6 && Math.abs(w + g / 2) < hz - g * 0.6)) I.push(q, q + n, q + 1, q + 1, q + n, q + n + 1); }
+    for (let j = 0; j < n; j++) for (let i = 0; i < n; i++) { const q = j * n + i, x = Math.abs(P[q * 3]), w = Math.abs(P[q * 3 + 2]); if (x < hx + 40 && w < hz + 40) P[q * 3 + 1] -= 28; } // tucked just under the edge of the real ground
+    const geo = new THREE.BufferGeometry(); geo.setAttribute('position', new THREE.BufferAttribute(P, 3)); geo.setIndex(I); geo.computeVertexNormals();
+    this.far = new THREE.Mesh(geo, new THREE.ShaderMaterial({ uniforms: this.U,
+      vertexShader: 'varying vec3 vN, vP; void main(){ vN = normal; vP = position; gl_Position = projectionMatrix * viewMatrix * vec4(position, 1.); }',
+      fragmentShader: `varying vec3 vN, vP; uniform vec3 uFog, uHor, uGlow, uSunDir, uMid, uTop, uSunCol; uniform float uFogD, uStars, uHaze; uniform sampler2D uNoise;
+        void main() {
+          vec3 n = normalize(vN); vec4 a = texture2D(uNoise, vP.xz * .00042), b = texture2D(uNoise, vP.xz * .0023 + vP.y * .0011);
+          n = normalize(n + vec3((a.g - .5) * .5 + (b.g - .5) * .22, 0., (a.b - .5) * .5 + (b.b - .5) * .22));
+          float rock = smoothstep(.2, .4, 1. - n.y + (b.r - .5) * .34) * smoothstep(1300., 2100., vP.y), wood = smoothstep(2120., 1820., vP.y + (b.r - .5) * 620.) * smoothstep(.0, .13, 1. - n.y + (a.r - .5) * .22), l = smoothstep(.12, .72, max(dot(n, uSunDir), 0.));
+          vec3 shade = mix(uTop, uMid, .62) * .55 + uHor * .34, sun = pow(uSunCol, vec3(.4545)) * (1. - uStars * .72);
+          vec3 c = mix(shade + (sun - shade * .72) * l * .95, shade * vec3(.42, .4, .43) + sun * vec3(.3, .26, .25) * l, rock * .82); c = mix(c, shade * vec3(.38, .5, .5) + sun * vec3(.05, .07, .06) * l, wood * .85);
+          vec3 r = vP - cameraPosition; float d = length(r); r /= d; float s = pow(max(dot(r, uSunDir), 0.), 5.); vec3 hz = mix(mix(uHor, uFog, .5), uGlow, s * .8);
+          float f = 1. - exp(-d / 26000.); f = mix(f, 1., smoothstep(1100., 500., vP.y) * .35); f = max(f, (1. - exp(-pow(d * uFogD, 1.35))) * mix(.78, 1., smoothstep(.0009, .003, uFogD)) * uHaze);
+          gl_FragColor = vec4(mix(c, hz, clamp(f, 0., 1.)), 1.);
+        }` })); this.far.frustumCulled = false; this.far.renderOrder = -8; scene.add(this.far);
+  }
+}
