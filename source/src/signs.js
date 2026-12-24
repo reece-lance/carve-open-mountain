@@ -5,7 +5,7 @@ import * as THREE from 'three';
 const G = window.G, { clamp, smooth, lerp, wrap } = G;
 const COL = { green: '#1d8a45', blue: '#1b5fce', red: '#d11f2e', black: '#15161a' }, WORD = { green: 'GREEN · VERTE', blue: 'BLUE · BLEUE', red: 'RED · ROUGE', black: 'BLACK · NOIRE' };
 const KIND = { chair_lift: 'Chairlift', gondola: 'Gondola', cable_car: 'Cable car', drag_lift: 'Drag lift', rope_tow: 'Rope tow', platter: 'Button lift', magic_carpet: 'Moving carpet', 't-bar': 'T-bar' };
-const TILE = 192, SEE = 560, READ = 270, FONT = '700 72px "Barlow Condensed","Arial Narrow",sans-serif';
+const TILE = 192, SEE = 840, READ = 270, FONT = '700 72px "Barlow Condensed","Arial Narrow",sans-serif';
 const C = (() => { const m = new Map(); return (c) => { let q = m.get(c); if (!q) { const k = new THREE.Color(c); m.set(c, (q = [k.r, k.g, k.b])); } return q; }; })();
 const metres = (v) => Math.round(v).toString().replace(/\B(?=(\d{3})+$)/g, ' ') + ' m', far = (v) => (v < 950 ? Math.round(v / 10) * 10 + ' m' : (v / 1000).toFixed(1) + ' km');
 
@@ -175,7 +175,7 @@ export class Signs {
     if (K.p.length) T.solid = mesh(geo([['position', K.p, 3], ['normal', K.n, 3], ['color', K.c, 3]]), this.lit); if (K.ip.length) { T.ink = mesh(geo([['position', K.ip, 3], ['normal', K.in, 3], ['color', K.ic, 3], ['ink', K.iu, 2]]), this.letters); T.ink.renderOrder = 5; } if (K.r.p.length) { T.rope = mesh(geo([['position', K.r.p, 3], ['to', K.r.q, 3], ['side', K.r.s, 1]]), this.string); T.rope.geometry.setAttribute('tint', new THREE.Uint8BufferAttribute(K.r.t.map((v) => v * 255), 3, true)); T.rope.renderOrder = 4; } return T;
   }
   update(x, n) {
-    const I = Math.floor(x / TILE), J = Math.floor(n / TILE), R = Math.ceil(SEE / TILE); let made = 0; const most = G.settling ? 6 : G.heavy ? 0 : 1, L = this.order || (this.order = (() => { const o = []; for (let a = -R; a <= R; a++) for (let b = -R; b <= R; b++) o.push([a, b, Math.hypot(a, b)]); return o.sort((p, q) => p[2] - q[2]); })());
+    const I = Math.floor(x / TILE), J = Math.floor(n / TILE), R = Math.ceil(SEE / TILE); let made = 0; const most = G.settling ? 12 : G.rush ? 3 : G.heavy ? 0 : 1, L = this.order || (this.order = (() => { const o = []; for (let a = -R; a <= R; a++) for (let b = -R; b <= R; b++) o.push([a, b, Math.hypot(a, b)]); return o.sort((p, q) => p[2] - q[2]); })());
     for (const [a, b] of L) { if (made >= most) break; const k = (I + a) * 1000 + J + b; if (this.at.has(k) && !this.tiles.has(k)) { this.tiles.set(k, this.build(k)); made++; G.heavy = 1; } }
     for (const [k, T] of this.tiles) { const a = Math.round(k / 1000), b = k - a * 1000, dx = Math.max(0, a * TILE - x, x - (a + 1) * TILE), dn = Math.max(0, b * TILE - n, n - (b + 1) * TILE), d = Math.hypot(dx, dn); if (d > SEE * 2.2) { for (const m of [T.solid, T.ink, T.rope]) if (m) { this.scene.remove(m); m.geometry.dispose(); } this.tiles.delete(k); continue; } if (T.solid) { T.solid.visible = d < SEE; T.solid.castShadow = d < 90; } if (T.ink) T.ink.visible = d < READ; if (T.rope) T.rope.visible = d < 200; } return made;
   }

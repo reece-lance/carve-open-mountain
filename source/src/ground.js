@@ -11,13 +11,13 @@ export class Ground {
   }
   // one picture of the whole mountain: which way it faces, where the sun reaches, and how thick the woods are. another for the pistes
   maps() {
-    const { NX, NY, z, G: g, wood, TX, TY, sdf } = this.M, d = new Uint8Array(NX * NY * 4), p = new Uint8Array(NX * NY);
+    const { NX, NY, z, G: g, wood, TX, TY, sdf } = this.M, d = new Uint8Array(NX * NY * 4), p = new Uint8Array(NX * NY * 4);
     for (let j = 0; j < NY; j++) for (let i = 0; i < NX; i++) {
       const q = j * NX + i, a = z[q + (i < NX - 1 ? 1 : 0)] - z[q - (i ? 1 : 0)], b = z[q + (j < NY - 1 ? NX : 0)] - z[q - (j ? NX : 0)], k = 1 / Math.hypot(a, 2 * g, b);
-      d[q * 4] = 128 - a * k * 127; d[q * 4 + 1] = 128 - b * k * 127; d[q * 4 + 2] = 255; d[q * 4 + 3] = wood[Math.min(TY - 1, j >> 1) * TX + Math.min(TX - 1, i >> 1)]; p[q] = sdf[q];
+      d[q * 4] = 128 - a * k * 127; d[q * 4 + 1] = 128 - b * k * 127; d[q * 4 + 2] = 255; d[q * 4 + 3] = wood[Math.min(TY - 1, j >> 1) * TX + Math.min(TX - 1, i >> 1)]; { const l = (v) => Math.round(128 + clamp(v / 64, -1, 1) * 127); p[q * 4] = sdf[q]; p[q * 4 + 1] = l(sdf[q + (i < NX - 1 ? 1 : 0)] - sdf[q - (i ? 1 : 0)]); p[q * 4 + 2] = l(sdf[q + (j < NY - 1 ? NX : 0)] - sdf[q - (j ? NX : 0)]); }
     }
-    const tex = (a, f, un) => { const t = new THREE.DataTexture(a, NX, NY, f); t.magFilter = THREE.LinearFilter; t.minFilter = THREE.LinearFilter; t.unpackAlignment = un; t.needsUpdate = true; return t; };
-    this.tMap = tex(d, THREE.RGBAFormat, 4); this.tPiste = tex(p, THREE.RedFormat, 1); this.sun = new Uint8Array(NX * NY * 2).fill(255); this.tSun = tex(this.sun, THREE.RGFormat, 1);
+    const tex = (a, f, un, mip) => { const t = new THREE.DataTexture(a, NX, NY, f); t.magFilter = THREE.LinearFilter; t.minFilter = THREE.LinearFilter; t.unpackAlignment = un; if (mip) { t.generateMipmaps = true; t.minFilter = THREE.LinearMipmapLinearFilter; t.anisotropy = 4; } t.needsUpdate = true; return t; };
+    this.tMap = tex(d, THREE.RGBAFormat, 4, true); /* smaller copies for the distance, or far slopes sparkle as you move */ this.tPiste = tex(p, THREE.RGBAFormat, 4); this.sun = new Uint8Array(NX * NY * 2).fill(255); this.tSun = tex(this.sun, THREE.RGFormat, 1);
   }
   // where the mountain hides the sun: walk away from the sun, row by row, carrying the height of the shadow along.
   // the picture holds two versions side by side, the one you see and the next one. The next is worked out a few rows a
@@ -47,54 +47,60 @@ export class Ground {
   snow() {
     const M = this.M, m = new THREE.MeshLambertMaterial({ color: '#ffffff' });
     return G.dress(m, {
-      key: 'ground', uniforms: { ...(this.close = makeSnow()), tMap: { value: this.tMap }, tPiste: { value: this.tPiste }, uSpan: { value: new THREE.Vector4(M.G, M.W / 2, M.H / 2, 0) }, uSize: { value: new THREE.Vector2(M.NX, M.NY) } },
-      fHead: `uniform sampler2D tMap, tPiste, tGrain, tDrift, tCuts; uniform vec4 uSpan; uniform vec2 uSize; // graphics chips round off when they blend a map, which would turn fine grooves into tiles: blend this one by hand
-      float edge_(vec2 uv) { vec2 p = uv * uSize - .5; ivec2 i = ivec2(floor(p)), m = ivec2(uSize) - 1; vec2 f = p - floor(p); float a = texelFetch(tPiste, clamp(i, ivec2(0), m), 0).r, b = texelFetch(tPiste, clamp(i + ivec2(1, 0), ivec2(0), m), 0).r, c = texelFetch(tPiste, clamp(i + ivec2(0, 1), ivec2(0), m), 0).r, d = texelFetch(tPiste, clamp(i + ivec2(1, 1), ivec2(0), m), 0).r; return mix(mix(a, b, f.x), mix(c, d, f.x), f.y); }
+      key: 'ground', uniforms: { ...(this.close = makeSnow()), tMap: { value: this.tMap }, tPiste: { value: this.tPiste }, uSpan: { value: new THREE.Vector4(M.G, M.W / 2, M.H / 2, 0) }, uSize: { value: new THREE.Vector2(M.NX, M.NY) }, uWood: (this.wood = { value: new THREE.Vector2(1500, 2500) }) },
+      fHead: `uniform sampler2D tMap, tPiste, tGrain, tDrift, tCuts; uniform vec4 uSpan; uniform vec2 uSize, uWood; // graphics chips round off when they blend a map, which would turn fine grooves into tiles: blend this one by hand
+      vec3 edge_(vec2 uv) { vec2 p = uv * uSize - .5; ivec2 i = ivec2(floor(p)), m = ivec2(uSize) - 1; vec2 f = p - floor(p); return mix(mix(texelFetch(tPiste, clamp(i, ivec2(0), m), 0).rgb, texelFetch(tPiste, clamp(i + ivec2(1, 0), ivec2(0), m), 0).rgb, f.x), mix(texelFetch(tPiste, clamp(i + ivec2(0, 1), ivec2(0), m), 0).rgb, texelFetch(tPiste, clamp(i + ivec2(1, 1), ivec2(0), m), 0).rgb, f.x), f.y); }
       vec3 slope_(vec4 t) { return vec3(t.rg * 2. - 1.00392, t.b * 2. - 1.); }
       float hs(vec2 p) { return fract(sin(dot(p, vec2(12.9898, 78.233))) * 43758.5453); }`,
       fColor: `
-        float dist_ = distance(vW, cameraPosition); vec2 uv_ = (vec2(vW.x + uSpan.y, vW.z + uSpan.z) / uSpan.x + .5) / uSize;
-        vec4 map_ = texture2D(tMap, uv_); float sd_ = (edge_(uv_) * 255. - 80.) * .25;
-        vec4 nA_ = texture2D(uNoise, vW.xz * .012), nB_ = texture2D(uNoise, vW.xz * .085), nD_ = texture2D(uNoise, vW.xz * .0021); vec2 cp_ = abs(vWN.x) > abs(vWN.z) ? vW.zy : vW.xy; vec4 rA_ = texture2D(uNoise, cp_ * vec2(.011, .019)), rB_ = texture2D(uNoise, cp_ * vec2(.06, .11));
+        // nothing is looked up unless it can be seen: fine grain only close by, rock only where it is steep, forest only far away
+        float dist_ = distance(vW, cameraPosition); vec2 px_ = dFdx(vW.xz), py_ = dFdy(vW.xz); vec2 uv_ = (vec2(vW.x + uSpan.y, vW.z + uSpan.z) / uSpan.x + .5) / uSize;
+        vec4 map_ = texture2D(tMap, uv_); vec3 ed_ = dist_ < 170. ? edge_(uv_) : textureLod(tPiste, uv_, 0.).rgb; float sd_ = (ed_.r * 255. - 80.) * .25, fw_ = fwidth(sd_); vec2 sg_ = (ed_.gb * 255. - 128.) / 127.;
+        vec4 nA_ = texture2D(uNoise, vW.xz * .012), nB_ = texture2D(uNoise, vW.xz * .085), nD_ = texture2D(uNoise, vW.xz * .0021), rA_ = vec4(.5), rB_ = vec4(.5);
         float soft_ = clamp(dist_ * .02, .35, 6.); float groom_ = 1. - smoothstep(-soft_, soft_, sd_ + (nB_.r - .5) * 1.6);
         vec2 mn_ = (map_.rg * 255. - 128.) / 127.; vec3 big_ = normalize(vec3(mn_.x, sqrt(max(.02, 1. - dot(mn_, mn_))), mn_.y));
         float far_ = smoothstep(70., 190., dist_); vec3 wnA_ = normalize(mix(normalize(vWN), big_, far_));
-        float up_ = wnA_.y;
-        float rock_ = smoothstep(.735, .64, up_ + (rB_.r - .5) * .24 + (rA_.r - .5) * .34 + (nD_.r - .5) * .16) * (1. - groom_);
+        float up_ = wnA_.y, rock_ = 0.;
+        vec2 cp_ = abs(vWN.x) > abs(vWN.z) ? vW.zy : vW.xy, c1_ = vW.xz * .3846, c2_ = mat2(.8, .6, -.6, .8) * vW.xz * .061, c3_ = vW.xz * .0556, c4_ = vW.xz * .0333, c5_ = vW.xz * .031; // worked out here, for every pixel, so that the chip still knows how far apart its neighbours are
+        if (up_ < .975 && groom_ < .996) { rA_ = texture2D(uNoise, cp_ * vec2(.011, .019)); rB_ = texture2D(uNoise, cp_ * vec2(.06, .11));
+          rock_ = smoothstep(.735, .64, up_ + (rB_.r - .5) * .24 + (rA_.r - .5) * .34 + (nD_.r - .5) * .16) * (1. - groom_); }
         vec3 snow_ = vec3(.925, .945, .985) * (.955 + .07 * nA_.r + .03 * nD_.r);
         // corduroy follows the edge of the piste, with a faint seam every pass of the piste basher
-        float pass_ = sd_ / 4.6, seam_ = abs(fract(pass_) - .5);
-        snow_ *= 1. - groom_ * (.022 * step(.5, fract(pass_ * .5)) + .03 * smoothstep(.45, .5, seam_)) * (1. - smoothstep(90., 420., dist_));
-        vec2 tx_ = 1. / uSize; float sx_ = (texture2D(tPiste, uv_ + vec2(tx_.x, 0.)).r - texture2D(tPiste, uv_ - vec2(tx_.x, 0.)).r) * 63.75, sz_ = (texture2D(tPiste, uv_ + vec2(0., tx_.y)).r - texture2D(tPiste, uv_ - vec2(0., tx_.y)).r) * 63.75, true_ = smoothstep(.8, .97, length(vec2(sx_, sz_)) / (2. * uSpan.x)); // where the distance grows evenly the lines run straight
-        float fw_ = fwidth(sd_), fine_ = 1. - smoothstep(.02, .06, fw_), wide_ = (1. - fine_) * (1. - smoothstep(.07, .26, fw_)); float cloth_ = true_ * groom_; float cord_ = sin(sd_ * 46.) * fine_ + sin(sd_ * 13.1) * wide_ * .7; // pistes get skied out: old tracks cross the corduroy, more in some places than others. off them, tracks thin out with distance and the wind has been at work
-        float used_ = smoothstep(.34, .62, nA_.r * .6 + nD_.r * .45), trod_ = mix(smoothstep(26., 2., sd_) * smoothstep(.4, .6, nD_.r) * .85, .3 + .7 * used_, groom_); cloth_ *= 1. - .8 * used_ * step(.0, groom_);
-        vec3 gr_ = slope_(texture2D(tGrain, vW.xz * .3846)), gs_ = slope_(texture2D(tGrain, mat2(.8, .6, -.6, .8) * vW.xz * .061)), dr_ = slope_(texture2D(tDrift, vW.xz * .0556)), cu_ = slope_(texture2D(tCuts, vW.xz * .0333));
-        float wild_ = (1. - groom_) * (1. - rock_), blown_ = wild_ * mix(.3, 1., smoothstep(.42, .6, nA_.r));
+        float cord_ = 0., cloth_ = 0., used_ = smoothstep(.34, .62, nA_.r * .6 + nD_.r * .45);
+        if (groom_ > .004 && dist_ < 420.) { float pass_ = sd_ / 4.6, seam_ = abs(fract(pass_) - .5);
+          snow_ *= 1. - groom_ * (.022 * step(.5, fract(pass_ * .5)) + .03 * smoothstep(.45, .5, seam_)) * (1. - smoothstep(90., 420., dist_));
+          float fine_ = 1. - smoothstep(.02, .06, fw_), wide_ = (1. - fine_) * (1. - smoothstep(.07, .26, fw_)); // where the distance grows evenly the lines run straight
+          if (fine_ + wide_ > .004) { cloth_ = smoothstep(.8, .97, length(sg_)) * groom_ * (1. - .8 * used_); cord_ = sin(sd_ * 46.) * fine_ + sin(sd_ * 13.1) * wide_ * .7; } }
+        // pistes get skied out: old tracks cross the corduroy, more in some places than others. off them, tracks thin out with distance and the wind has been at work
+        float trod_ = mix(smoothstep(26., 2., sd_) * smoothstep(.4, .6, nD_.r) * .85, .3 + .7 * used_, groom_), wild_ = (1. - groom_) * (1. - rock_), blown_ = wild_ * mix(.3, 1., smoothstep(.42, .6, nA_.r));
+        float ka_ = 1. - smoothstep(80., 150., dist_), kb_ = 1. - smoothstep(330., 620., dist_), kc_ = 1. - smoothstep(420., 900., dist_); vec3 gr_ = vec3(0.), gs_ = vec3(0.), dr_ = vec3(0.), cu_ = vec3(0.);
+        if (ka_ > 0.) gr_ = slope_(texture2D(tGrain, c1_)) * ka_;
+        if (kb_ > 0.) gs_ = slope_(texture2D(tGrain, c2_)) * kb_;
+        if (kc_ > 0.) { if (blown_ > .01) dr_ = slope_(texture2D(tDrift, c3_)) * kc_; if (trod_ > .01) cu_ = slope_(texture2D(tCuts, c4_)) * kc_; }
         snow_ *= 1. + gr_.z * .05 + cu_.z * .09 * trod_ + dr_.z * .035 * blown_; // hollows are a little darker
         snow_ *= 1. + .045 * cord_ * cloth_;
         // from far away a piste is a smooth, slightly brighter ribbon
         snow_ *= mix(.955, 1.03, groom_ * smoothstep(150., 700., dist_) + (1. - smoothstep(150., 700., dist_)));
-        vec3 stone_ = mix(vec3(.13, .12, .135), vec3(.44, .405, .39), clamp(rB_.r * .62 + rA_.r * .5 - .08, 0., 1.)); stone_ *= .82 + .3 * smoothstep(.3, .7, fract(vW.y * .045 + rA_.r * 1.7)); // layers in the cliff
-        diffuseColor.rgb = mix(snow_, stone_, rock_);
+        diffuseColor.rgb = snow_; if (rock_ > 0.) { vec3 stone_ = mix(vec3(.13, .12, .135), vec3(.44, .405, .39), clamp(rB_.r * .62 + rA_.r * .5 - .08, 0., 1.)); stone_ *= .82 + .3 * smoothstep(.3, .7, fract(vW.y * .045 + rA_.r * 1.7)); /* layers in the cliff */ diffuseColor.rgb = mix(snow_, stone_, rock_); }
         // beyond the last drawn trees the forest is painted onto the hillside
-        float wd_ = map_.a * smoothstep(1500., 2500., dist_); wd_ = clamp(wd_ * 1.35 - (nB_.r - .5) * .7 * wd_, 0., 1.); vec4 nE_ = texture2D(uNoise, vW.xz * .031); vec3 trees_ = mix(vec3(.022, .075, .092), vec3(.2, .36, .44), smoothstep(.3, .75, nE_.r * .4 + nA_.r * .45 + nD_.r * .15)); diffuseColor.rgb = mix(diffuseColor.rgb, trees_, wd_ * .9);
-        vec2 sun2_ = texture2D(tSun, uv_).rg; float sunny0_ = mix(sun2_.x, sun2_.y, uSunK); float under_ = map_.a * (1. - smoothstep(1500., 2500., dist_)) * .42;`,
+        float past_ = smoothstep(uWood.x, uWood.y, dist_), wd_ = map_.a * max(past_, .6 * smoothstep(450., 1100., dist_)); if (wd_ > 0.) { wd_ = clamp(wd_ * 1.35 - (nB_.r - .5) * .7 * wd_, 0., 1.); vec4 nE_ = texture2D(uNoise, c5_); vec3 trees_ = mix(vec3(.030, .062, .066), vec3(.23, .31, .34), smoothstep(.3, .75, nE_.r * .4 + nA_.r * .45 + nD_.r * .15)); diffuseColor.rgb = mix(diffuseColor.rgb, trees_, wd_ * .9); }
+        vec2 sun2_ = texture2D(tSun, uv_).rg; float sunny0_ = mix(sun2_.x, sun2_.y, uSunK); float under_ = map_.a * (1. - past_) * .42;`,
       fNormal: `
-        vec2 pn_ = gr_.xy * .34 * (1. - rock_) + gs_.xy * mix(.12, .3, wild_) + dr_.xy * .42 * blown_ + cu_.xy * .5 * trod_ * (1. - rock_) + (nA_.gb - .5) * .22 + (nB_.gb - .5) * .18 * wild_ + rock_ * (rB_.gb - .5) * 1.5; vec3 wn2_ = normalize(wnA_ + vec3(-pn_.x, rock_ * (rA_.g - .5) * .9, -pn_.y) + vec3(sx_, 0., sz_) / (2. * uSpan.x) * cord_ * .11 * cloth_);
+        vec2 pn_ = gr_.xy * .34 * (1. - rock_) + gs_.xy * mix(.12, .3, wild_) + dr_.xy * .42 * blown_ + cu_.xy * .5 * trod_ * (1. - rock_) + (nA_.gb - .5) * .22 + (nB_.gb - .5) * .18 * wild_ + rock_ * (rB_.gb - .5) * 1.5; vec3 wn2_ = normalize(wnA_ + vec3(-pn_.x, rock_ * (rA_.g - .5) * .9, -pn_.y) + vec3(sg_.x, 0., sg_.y) * cord_ * .11 * cloth_);
         normal = normalize((viewMatrix * vec4(wn2_, 0.)).xyz);`,
       fLight: `
         vec3 view_ = normalize(cameraPosition - vW), half_ = normalize(view_ + uSunDir); float lit_ = smoothstep(.15, .85, sunny0_);
         float shape_ = 1. + (1. - rock_) * (dot(wn2_.xz - vec2(0.), vec2(.55, .62)) * .55 + (nA_.r - .5) * .16 + (nB_.r - .5) * .06 + (nD_.r - .5) * .16 + gr_.z * .1); shape_ = clamp(shape_, .62, 1.4); // the sky is brighter on one side, which is what gives shaded snow its form
         vec3 direct_ = reflectedLight.directDiffuse * lit_ * (1. - under_ * .55); float sunny_ = clamp(dot(direct_, vec3(.4)) * 1.6, 0., 1.);
-        outgoingLight = direct_ * mix(1.62, 1.1, rock_) + mix(reflectedLight.indirectDiffuse, vec3(dot(reflectedLight.indirectDiffuse, vec3(.3, .5, .2))), .2) * 1.16 * (1. - under_ * .5) * shape_; vec3 lamp_ = lampSoft(vW, wn2_) * (1. - under_ * .5); outgoingLight += diffuseColor.rgb * lamp_ * mix(1.05, .8, rock_); outgoingLight = mix(outgoingLight, 1. - exp(-outgoingLight * 1.35), smoothstep(.45, 1.1, outgoingLight)); // snow scatters light until it glows
+        outgoingLight = direct_ * mix(1.62, 1.1, rock_) + mix(reflectedLight.indirectDiffuse, vec3(dot(reflectedLight.indirectDiffuse, vec3(.3, .5, .2))), .2) * 1.16 * (1. - under_ * .5) * shape_; vec3 lamp_ = vec3(0.); if (uLampK > .01) lamp_ = lampSoft(vW, wn2_) * (1. - under_ * .5); outgoingLight += diffuseColor.rgb * lamp_ * mix(1.05, .8, rock_); outgoingLight = mix(outgoingLight, 1. - exp(-outgoingLight * 1.35), smoothstep(.45, 1.1, outgoingLight)); // snow scatters light until it glows
         // low sun glancing off the snow, and a little light coming through the crests
         outgoingLight += uSunCol * uSpec * pow(max(dot(wn2_, half_), 0.), 22.) * sunny_ * (1. - rock_) * 1.2;
         outgoingLight += uSunCol * .05 * pow(max(dot(-view_, uSunDir), 0.), 3.) * lit_ * (1. - rock_);
         // glitter: every crystal is a tiny mirror, and only the few that happen to point the right way flash. far off, the cells grow so they never get smaller than a pixel
-        float lg_ = max(0., log2(max(length(fwidth(vW.xz)) * 26., .0001))), lo_ = floor(lg_); vec3 glim_ = vec3(0.);
+        if (dist_ < 90. && rock_ < .95) { float lg_ = max(0., log2(max(length(abs(px_) + abs(py_)) * 26., .0001))), lo_ = floor(lg_); vec3 glim_ = vec3(0.);
         for (int k_ = 0; k_ < 2; k_++) { float z_ = exp2(-(lo_ + float(k_))) * 42.; vec2 gp_ = vW.xz * z_ + float(k_) * 17.3, cell_ = mod(floor(gp_), 611.); float a_ = hs(cell_), b_ = hs(cell_ + 7.7), c_ = hs(cell_ + 3.1); vec2 off_ = (vec2(a_, b_) - .5) * .5; float face_ = abs(fract(a_ * 9. + b_ * 5. + dot(view_, vec3(17., 23., 19.)) * (.6 + c_)) - .5) * 2.; float w_ = k_ == 0 ? 1. - fract(lg_) : fract(lg_);
           glim_ += w_ * smoothstep(.34, .06, length(fract(gp_) - .5 - off_)) * smoothstep(.965, 1., face_) * step(.55, c_) * mix(vec3(1.), .55 + .9 * vec3(a_, .75 - abs(a_ - .5), 1. - a_), .35); }
-        outgoingLight += glim_ * (uSunCol * sunny_ * 2.6 + min(vec3(.10, .12, .16), dot(reflectedLight.indirectDiffuse, vec3(.4))) * (1. - sunny_) + lamp_ * .8) * (1. - smoothstep(30., 90., dist_)) * (1. - rock_) * (1. - groom_ * .35);`,
+        outgoingLight += glim_ * (uSunCol * sunny_ * 2.6 + min(vec3(.10, .12, .16), dot(reflectedLight.indirectDiffuse, vec3(.4))) * (1. - sunny_) + lamp_ * .8) * (1. - smoothstep(30., 90., dist_)) * (1. - rock_) * (1. - groom_ * .35); }`,
     });
   }
   index() { // the grid plus a skirt that hides the join between coarse and fine
@@ -104,7 +110,7 @@ export class Ground {
   }
   build(key, L, i, j) {
     const M = this.M, size = BASE << L, st = size / N, x0 = i * size, n0 = j * size, H = this.H, W = N + 1, cnt = W * W + this.ring.length; let t = this.pool.pop();
-    if (!t) { const g = new THREE.BufferGeometry(); g.setIndex(this.idx); g.setAttribute('position', new THREE.BufferAttribute(new Float32Array(cnt * 3), 3)); g.setAttribute('normal', new THREE.BufferAttribute(new Float32Array(cnt * 3), 3)); g.boundingSphere = new THREE.Sphere(); t = new THREE.Mesh(g, this.mat); t.receiveShadow = true; t.matrixAutoUpdate = false; this.g.add(t); }
+    if (!t) { const g = new THREE.BufferGeometry(); g.setIndex(this.idx); g.setAttribute('position', new THREE.BufferAttribute(new Float32Array(cnt * 3), 3)); g.setAttribute('normal', new THREE.BufferAttribute(new Float32Array(cnt * 3), 3)); g.boundingSphere = new THREE.Sphere(); t = new THREE.Mesh(g, this.mat); t.receiveShadow = true; t.renderOrder = 0.3; t.matrixAutoUpdate = false; this.g.add(t); }
     const hx = M.W / 2, hn = M.H / 2, park = M.park; M.park = null; for (let b = 0, q = 0; b < V; b++) for (let a = 0; a < V; a++, q++) H[q] = M.h(clamp(x0 + (a - 1) * st, -hx, hx), clamp(n0 - (b - 1) * st, -hn, hn)); M.park = park; // the park brings its own, finer snow
     const P = t.geometry.attributes.position, Q = t.geometry.attributes.normal, p = P.array, r = Q.array; let lo = 1e9, hi = -1e9;
     for (let b = 0, k = 0; b < W; b++) for (let a = 0; a < W; a++, k += 3) { const q = (b + 1) * V + a + 1, y = H[q], dx = (H[q + 1] - H[q - 1]) / (2 * st), dz = (H[q + V] - H[q - V]) / (2 * st), l = 1 / Math.hypot(dx, 1, dz); p[k] = clamp(x0 + a * st, -hx, hx); p[k + 1] = y; p[k + 2] = -clamp(n0 - b * st, -hn, hn); r[k] = -dx * l; r[k + 1] = l; r[k + 2] = -dz * l; if (y < lo) lo = y; if (y > hi) hi = y; }
@@ -151,23 +157,23 @@ export class Ground {
     for (let r = 0; r < rows.length - 1; r++) for (let k = 0; k < K; k++) { const a = r * K + k, b = r * K + ((k + 1) % K), c = a + K, e = b + K; J.push(a, b, c, b, e, c); }
     const V0 = n * n, all = new Float32Array(P.length + B.length); all.set(P); all.set(B, P.length); for (const k of J) I.push(k + V0); this.outside = (x, n) => { const w = -n, d = Math.max(Math.abs(x) - hx, Math.abs(w) - hz); if (d <= 0) return this.M.base(x, n); if (d >= OUT) return far(x, w); const h = this.M.base((x * hx) / (hx + d), (n * hz) / (hz + d)); let r = 1; while (rows[r] < d) r++; const k = lerp(smooth(0, 1, rows[r - 1] / OUT), smooth(0, 1, rows[r] / OUT), (d - rows[r - 1]) / (rows[r] - rows[r - 1])); return h + (far(x, w) - h) * k; }; // how high the ground is past the edge of the map
     const geo = new THREE.BufferGeometry(); geo.setAttribute('position', new THREE.BufferAttribute(all, 3)); geo.setIndex(I); geo.computeVertexNormals();
-    this.far = new THREE.Mesh(geo, new THREE.ShaderMaterial({ uniforms: this.U,
-      vertexShader: 'varying vec3 vN, vP; void main(){ vN = normal; vP = position; gl_Position = projectionMatrix * viewMatrix * vec4(position, 1.); }',
-      fragmentShader: `varying vec3 vN, vP; uniform vec3 uFog, uHor, uGlow, uSunDir, uMid, uTop, uSunCol; uniform float uFogD, uNight, uHaze; uniform sampler2D uNoise;
-        void main() {
-          vec3 n = normalize(vN); vec4 a = texture2D(uNoise, vP.xz * .00042), b = texture2D(uNoise, vP.xz * .0023 + vP.y * .0011);
-          n = normalize(n + vec3((a.g - .5) * .5 + (b.g - .5) * .22, 0., (a.b - .5) * .5 + (b.b - .5) * .22));
-          float rock = smoothstep(.2, .4, 1. - n.y + (b.r - .5) * .34) * smoothstep(1300., 2100., vP.y), wood = smoothstep(2120., 1820., vP.y + (b.r - .5) * 620.) * smoothstep(.0, .13, 1. - n.y + (a.r - .5) * .22), l = smoothstep(.12, .72, max(dot(n, uSunDir), 0.));
-          vec3 shade = mix(uTop, uMid, .62) * .55 + uHor * .34, sun = pow(uSunCol, vec3(.4545)) * (1. - uNight * .72);
-          vec3 c = mix(shade + (sun - shade * .72) * l * .95, shade * vec3(.42, .4, .43) + sun * vec3(.3, .26, .25) * l, rock * .82); c = mix(c, shade * vec3(.38, .5, .5) + sun * vec3(.05, .07, .06) * l, wood * .85);
-          vec3 r = vP - cameraPosition; float d = length(r); r /= d;
-          float near = 1. - smoothstep(900., 4200., d); if (near > 0.) { // across the valley you can make out the trees and the gullies
-            vec2 q = vec2(vP.x + vP.y * .35, vP.z - vP.y * .35); vec4 e = texture2D(uNoise, q * .0105), f = texture2D(uNoise, q * .047), t = texture2D(uNoise, q * .21); float low = smoothstep(2150., 1750., vP.y + (e.r - .5) * 500.), stand = low * smoothstep(.36, .50, e.r * .62 + f.r * .12 + a.r * .24), crown = smoothstep(.34, .66, t.r);
-            vec3 open = shade * (1.02 + (f.g - .5) * .5) + (sun - shade * .72) * clamp(l + (f.b - .5) * .8 + (e.g - .5) * .5, 0., 1.) * .92, trees = shade * vec3(.26, .36, .37) * (.6 + .7 * crown) + (shade * .35 + sun * vec3(.13, .145, .14) * l) * smoothstep(.5, .8, crown * .6 + f.r * .5); float close = smoothstep(2600., 1500., d); stand *= mix(1., .22, close); /* nearer than that the trees are really there */ open = mix(open, shade * vec3(.5, .48, .5) + sun * vec3(.26, .24, .23) * l, smoothstep(.34, .5, 1. - n.y + (f.r - .5) * .3) * .7 * (1. - low * .5));
-            c = mix(c, mix(open, trees, stand), near * .92); }
-          float s = pow(max(dot(r, uSunDir), 0.), 5.); vec3 hz = mix(mix(uHor, uFog, .5), uGlow, s * .8);
-          float f = 1. - exp(-d / 26000.); f = mix(f, 1., smoothstep(1100., 500., vP.y) * .35); f = max(f, (1. - exp(-pow(d * uFogD, 1.35))) * mix(.78, 1., smoothstep(.0009, .003, uFogD)) * uHaze);
-          gl_FragColor = vec4(mix(c, hz, clamp(f, 0., 1.)), 1.);
-        }` })); this.far.frustumCulled = false; this.far.renderOrder = -8; scene.add(this.far);
+    const mat = G.dress(new THREE.MeshLambertMaterial({ color: '#ffffff' }), { key: 'far', // the same snow, rock and forest as the mountain you ski on, in the same light, so there is no telling where one stops
+      fColor: `
+        float d_ = distance(vW, cameraPosition), k1_ = 1. - smoothstep(7000., 16000., d_), k2_ = 1. - smoothstep(2200., 5200., d_); vec2 q2_ = vW.xz * .0101 + .37, q3_ = vW.xz * .043;
+        vec4 a_ = texture2D(uNoise, vW.xz * .00042), b_ = texture2D(uNoise, vW.xz * .0021), c_ = vec4(.5), e_ = vec4(.5); if (k1_ > 0.) c_ = mix(c_, texture2D(uNoise, q2_), k1_); if (k2_ > 0.) e_ = mix(e_, texture2D(uNoise, q3_), k2_);
+        vec3 w0_ = normalize(vWN); float steep_ = clamp((1. - w0_.y) * 4.5, .25, 1.4); vec2 bump_ = ((a_.gb - .5) * .5 + (b_.gb - .5) * .62 + (c_.gb - .5) * .46 + (e_.gb - .5) * .3) * steep_; vec3 wn2_ = normalize(w0_ + vec3(-bump_.x, 0., -bump_.y));
+        float rock_ = smoothstep(.885, .76, w0_.y + (b_.r - .5) * .34 + (c_.r - .5) * .3 + (e_.r - .5) * .12 + (a_.r - .5) * .16) * smoothstep(1500., 2350., vW.y + (a_.r - .5) * 700.);
+        vec3 snow_ = vec3(.925, .945, .985) * (.955 + .07 * b_.r + .03 * a_.r), stone_ = mix(vec3(.13, .12, .135), vec3(.44, .405, .39), clamp(c_.r * .7 + b_.r * .4 - .08, 0., 1.)) * (.82 + .3 * smoothstep(.3, .7, fract(vW.y * .012 + b_.r * 1.7)));
+        float line_ = smoothstep(2190., 1800., vW.y + (b_.r - .5) * 900. + (a_.r - .5) * 900. + (c_.r - .5) * 200.), wood_ = line_ * smoothstep(.40, .53, a_.r * .34 + b_.r * .34 + c_.r * .32 + (1. - w0_.y) * .25), crown_ = clamp(c_.r * .5 + e_.r * .75 - .12, 0., 1.);
+        wood_ = clamp(wood_ * 1.3 - (e_.r - .5) * .9 * wood_, 0., 1.); vec3 trees_ = mix(vec3(.030, .062, .066), vec3(.23, .31, .34), smoothstep(.25, .8, crown_)); /* real trees stand on the first kilometre and a half out there, so nearby only those are seen */ wood_ *= max(smoothstep(1150., 1500., max(abs(vW.x) - uEdge.x, abs(vW.z) - uEdge.y)), max(smoothstep(uWood.x, uWood.y, d_), .6 * smoothstep(450., 1100., d_)));
+        diffuseColor.rgb = mix(mix(snow_, stone_, rock_), trees_, wood_ * .9);`,
+      fNormal: 'normal = normalize((viewMatrix * vec4(wn2_, 0.)).xyz);',
+      fLight: `
+        float shape_ = clamp(1. + (dot(wn2_.xz, vec2(.55, .62)) * .55 + (b_.r - .5) * .2) * (1. - rock_), .62, 1.4);
+        outgoingLight = reflectedLight.directDiffuse * mix(1.62, 1.1, rock_) + mix(reflectedLight.indirectDiffuse, vec3(dot(reflectedLight.indirectDiffuse, vec3(.3, .5, .2))), .2) * 1.16 * shape_; outgoingLight = mix(outgoingLight, 1. - exp(-outgoingLight * 1.35), smoothstep(.45, 1.1, outgoingLight));`,
+      // the air between: thicker the further off, and pooling in the valleys
+      fAir: `vec3 rd_ = normalize(vW - cameraPosition), air_ = mix(mix(uHor, uFog, .5), uGlow, pow(max(dot(rd_, uSunDir), 0.), 5.) * .8); float thick_ = smoothstep(1800., 4500., d_) * (1. - exp(-d_ / 48000.)); thick_ = max(thick_, smoothstep(1100., 500., vW.y) * .2 * smoothstep(2500., 6000., d_)); gl_FragColor.rgb = mix(gl_FragColor.rgb, air_, thick_);`, fHead: 'uniform vec3 uHor; uniform vec2 uWood, uEdge;', uniforms: { uWood: this.wood, uEdge: { value: new THREE.Vector2(this.M.W / 2, this.M.H / 2) } } });
+    this.far = new THREE.Group(); scene.add(this.far); const cut = new Map(), W_ = ((n - 1) * g + 1) / 9; for (let i = 0; i < I.length; i += 3) { const k = Math.floor((all[I[i] * 3] + o) / W_) * 32 + Math.floor((all[I[i] * 3 + 2] + o) / W_); let c = cut.get(k); if (!c) cut.set(k, (c = [])); c.push(I[i], I[i + 1], I[i + 2]); }
+    for (const c of cut.values()) { const g = new THREE.BufferGeometry(); g.setAttribute('position', geo.attributes.position); g.setAttribute('normal', geo.attributes.normal); g.setIndex(c); const b = new THREE.Box3(), v = new THREE.Vector3(); for (const k of c) b.expandByPoint(v.fromArray(all, k * 3)); g.boundingBox = b; g.boundingSphere = b.getBoundingSphere(new THREE.Sphere()); const m = new THREE.Mesh(g, mat); m.renderOrder = 0.2; m.matrixAutoUpdate = false; this.far.add(m); }
   }
 }

@@ -27,7 +27,8 @@ export class Lamps {
     // the snow park, both sides
     if (M.park) for (let d = 10; d < M.park.L; d += 56) for (const s of [-1, 1]) for (const o of [22, 26, 30]) { const [x, n] = M.park.at(d + (s > 0 ? 28 : 0), s * o); if (this.put(x, n, BIG, R(M.park.at(d + (s > 0 ? 28 : 0), 0), x, n), 26, -3)) break; }
     // street lamps, between houses that stand together
-    for (const b of M.homes) { let c = 0; for (const o of M.homes) if (o !== b && Math.hypot(o.x - b.x, o.n - b.n) < 75 && ++c > 2) break; if (c < 2) continue; const s = hash2(b.x | 0, b.n | 0, 21) * G.TAU; for (let i = 0; i < 6; i++) { const a = s + (i / 6) * G.TAU, q = b.r + 2.6, x = b.x + Math.sin(a) * q, n = b.n + Math.cos(a) * q; if (this.put(x, n, STREET, a, 27, 1.2)) break; } }
+    const near = new Map(), at = (x, n) => Math.floor(x / 80) * 4096 + Math.floor(n / 80); for (const b of M.homes) { const k = at(b.x, b.n), a = near.get(k); if (a) a.push(b); else near.set(k, [b]); }
+    for (const b of M.homes) { let c = 0; for (let i = -1; i <= 1 && c < 3; i++) for (let j = -1; j <= 1 && c < 3; j++) for (const o of near.get(at(b.x + i * 80, b.n + j * 80)) || []) if (o !== b && Math.hypot(o.x - b.x, o.n - b.n) < 75 && ++c > 2) break; if (c < 2) continue; const s = hash2(b.x | 0, b.n | 0, 21) * G.TAU; for (let i = 0; i < 6; i++) { const a = s + (i / 6) * G.TAU, q = b.r + 2.6, x = b.x + Math.sin(a) * q, n = b.n + Math.cos(a) * q; if (this.put(x, n, STREET, a, 27, 1.2)) break; } }
     for (const l of this.all) M.solid.push({ x: l.x, n: l.n, r: l.T === BIG ? 0.3 : 0.16, y: l.y, top: l.top, tree: true });
   }
   bake() {
@@ -51,6 +52,6 @@ export class Lamps {
   update(x, n, dark, h, fov) {
     const k = smooth(0.3, 0.75, dark); U.uLampK.value = k; this.glow.visible = k > 0.01; this.glow.material.uniforms.uPx.value = h / Math.tan((fov * Math.PI) / 360) / 2;
     if (this.x !== undefined && Math.hypot(x - this.x, n - this.n) < 40) return; this.x = x; this.n = n; const m = new THREE.Matrix4(), q = new THREE.Quaternion(), up = new THREE.Vector3(0, 1, 0), o = new THREE.Vector3(1, 1, 1);
-    for (const [T, a, b] of this.kinds) { const L = this.all.filter((l) => l.T === T && Math.hypot(l.x - x, l.n - n) < (T === BIG ? 1100 : 600)).sort((p, r) => Math.hypot(p.x - x, p.n - n) - Math.hypot(r.x - x, r.n - n)).slice(0, 150); L.forEach((l, i) => { m.compose(new THREE.Vector3(l.x, l.y, -l.n), q.setFromAxisAngle(up, Math.PI - l.face), o); a.setMatrixAt(i, m); b.setMatrixAt(i, m); }); a.count = b.count = L.length; G.sent(a); G.sent(b); }
+    for (const [T, a, b] of this.kinds) { const L = this.all.filter((l) => l.T === T && Math.hypot(l.x - x, l.n - n) < (T === BIG ? 1100 : 600)).sort((p, r) => Math.hypot(p.x - x, p.n - n) - Math.hypot(r.x - x, r.n - n)).slice(0, 150); L.forEach((l, i) => { m.compose(new THREE.Vector3(l.x, l.y, -l.n), q.setFromAxisAngle(up, Math.PI - l.face), o); a.setMatrixAt(i, m); b.setMatrixAt(i, m); }); a.count = b.count = L.length; G.sent(a); G.sent(b); G.refill && (G.refill(a, L.length), G.refill(b, L.length)); }
   }
 }

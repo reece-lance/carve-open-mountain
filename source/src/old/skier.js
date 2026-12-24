@@ -292,7 +292,7 @@
       this.tilt.updateMatrixWorld(true);
       const sk = new THREE.Skeleton(bones, REST.map((p) => new THREE.Matrix4().makeTranslation(-p.x, -p.y, -p.z)));
       this.mesh = new THREE.SkinnedMesh(g, this.ghost ? GHOST : MAT); this.wear();
-      this.mesh.bind(sk, new THREE.Matrix4()); this.mesh.bindMode = 'detached'; this.mesh.frustumCulled = false; this.mesh.castShadow = !this.ghost; this.mesh.receiveShadow = false; this.mesh.renderOrder = 1;
+      this.mesh.bind(sk, new THREE.Matrix4()); this.mesh.bindMode = 'detached'; { const S = new THREE.Sphere(), me = this; Object.defineProperty(this.mesh, 'boundingSphere', { configurable: true, get() { S.center.setFromMatrixPosition(me.bones[0].matrixWorld); S.radius = me.flopped ? 60 : 3.4; return S; }, set() {} }); } this.mesh.frustumCulled = true; this.mesh.castShadow = !this.ghost; this.mesh.receiveShadow = false; this.mesh.renderOrder = 1;
       this.bones = bones; this.scene.add(this.mesh);
     }
     remove() { this.scene.remove(this.root, this.mesh); this.mesh.skeleton.dispose(); }

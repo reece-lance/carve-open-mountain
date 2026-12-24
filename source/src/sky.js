@@ -9,9 +9,11 @@ const P = {}; for (const n in LOOKS) { const o = (P[n] = {}); for (const k of CO
 const LAT = (45.5755 * Math.PI) / 180, DEC = (-23.3 * Math.PI) / 180;
 
 export class Sky {
+  // the shadow picture. its depth is what gets read, by hardware that can compare and blend; the colours are never looked at, so they are kept as small as they can be
+  shades(n) { const L = this.sun.shadow; if (L.map) { if (L.map.width === n) return; L.map.depthTexture.dispose(); L.map.dispose(); } const d = new THREE.DepthTexture(n, n, THREE.UnsignedShortType); d.compareFunction = THREE.LessEqualCompare; d.minFilter = d.magFilter = THREE.LinearFilter; L.mapSize.set(n, n); L.map = new THREE.WebGLRenderTarget(n, n, { format: THREE.RedFormat, minFilter: THREE.NearestFilter, magFilter: THREE.NearestFilter, depthTexture: d, generateMipmaps: false }); L.camera.updateProjectionMatrix(); U.tShade = U.tShade || { value: null }; U.tShade.value = d; }
   constructor(scene, renderer) {
     this.r = renderer; U.uNoise.value = G.Look.noiseTexture(); this.dome = G.Look.makeSky(); scene.add(this.dome);
-    this.sun = new THREE.DirectionalLight('#fff', 2); this.sun.castShadow = true; this.sun.shadow.mapSize.set(2048, 2048); const c = this.sun.shadow.camera; c.near = 10; c.far = 460; this.sun.shadow.bias = -0.0006; this.sun.shadow.normalBias = 0.05; this.size = 0;
+    this.sun = new THREE.DirectionalLight('#fff', 2); this.sun.castShadow = true; this.sun.shadow.mapSize.set(2048, 2048); const c = this.sun.shadow.camera; c.near = 10; c.far = 460; this.sun.shadow.bias = -0.0006; this.sun.shadow.normalBias = 0.05; this.size = 0; this.shades(2048);
     this.hemi = new THREE.HemisphereLight('#fff', '#fff', 1); scene.add(this.sun, this.sun.target, this.hemi);
     this.hour = 10.2; this.rate = 24 / (40 * 60); /* a day lasts forty minutes */ this.wet = 0; this.want = 0; this.next = 240; this.dir = new THREE.Vector3(); this.mix = {}; for (const k of [...COLS, ...LIGHTS]) this.mix[k] = new THREE.Color();
     this.flakes(scene); this.f = new THREE.Vector3(); this.place();

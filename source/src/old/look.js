@@ -55,13 +55,24 @@
       float big = t.a < 1.5 ? 1. : 0., R = mix(${STREET.reach}., ${BIG.reach}., big), d2 = dot(l, l), a = max(0., 1. - d2 / (R * R)); l /= sqrt(d2) + .001;
       return mix(vec3(.80, .54, .29), vec3(.86, .83, .76), big) * a * a * (.22 + .78 * max(dot(n, l), 0.)) * smoothstep(-.03, .1, l.y); }
     ivec2 lampCell(vec3 p) { return ivec2(floor((p.xz + uLampAt.yz) / uLampAt.x)); }
-    vec3 lampAt(vec3 p, vec3 n) { return uLampK < .01 ? vec3(0.) : lampOf(lampCell(p), p, n) * uLampK; }
+    vec3 lampAt(vec3 p, vec3 n) { return uLampK < .01 ? vec3(0.) : lampOf(lampCell(p), p, n) * uLampK * .74; }
     vec3 lampSoft(vec3 p, vec3 n) { // for the ground, where the join between two pools would show: ask the four squares around
-      if (uLampK < .01) return vec3(0.); ivec2 i = ivec2(floor((p.xz + uLampAt.yz) / uLampAt.x - .5)); return max(max(lampOf(i, p, n), lampOf(i + ivec2(1, 0), p, n)), max(lampOf(i + ivec2(0, 1), p, n), lampOf(i + ivec2(1, 1), p, n))) * uLampK; }`;
+      if (uLampK < .01) return vec3(0.); ivec2 i = ivec2(floor((p.xz + uLampAt.yz) / uLampAt.x - .5)); return max(max(lampOf(i, p, n), lampOf(i + ivec2(1, 0), p, n)), max(lampOf(i + ivec2(0, 1), p, n), lampOf(i + ivec2(1, 1), p, n))) * uLampK * .62; }`;
   // for things that are drawn without three.js's own lighting: how much light really falls here. Nothing gets to be bright on its own
   G.LIT = SUN + G.LAMP + ' uniform vec3 uAir, uSunCol; vec3 litAt(vec3 p, float face) { return uAir + uSunCol * face * sunny(p) + lampAt(p, vec3(0., 1., 0.)); }';
   // send the graphics chip only as much of a list as is being used
-  G.sent = (im) => { for (const [a, n] of [[im.instanceMatrix, 16], [im.instanceColor, 3]]) { if (!a) continue; a.clearUpdateRanges(); if (im.count) { a.addUpdateRange(0, im.count * n); a.needsUpdate = true; } } };
+  G.sent = (im, count = im.count) => { for (const [a, n] of [[im.instanceMatrix, 16], [im.instanceColor, 3]]) { if (!a) continue; a.clearUpdateRanges(); if (count) { a.addUpdateRange(0, count * n); a.needsUpdate = true; } } };
+  const SHADE = `
+    #if defined( USE_SHADOWMAP ) && NUM_DIR_LIGHT_SHADOWS > 0
+      varying vec4 vDirectionalShadowCoord[ NUM_DIR_LIGHT_SHADOWS ];
+      struct DirectionalLightShadow { float shadowIntensity; float shadowBias; float shadowNormalBias; float shadowRadius; vec2 shadowMapSize; };
+      uniform DirectionalLightShadow directionalLightShadows[ NUM_DIR_LIGHT_SHADOWS ]; uniform highp sampler2DShadow tShade;
+      float shade_(vec2 size, float power, float bias, float r_, vec4 c) {
+        vec3 p = c.xyz / c.w; p.z += bias; if (p.x < 0. || p.x > 1. || p.y < 0. || p.y > 1. || p.z > 1.) return 1.;
+        vec2 t = 1. / size, u = p.xy * size, b = floor(u + .5), s = u + .5 - b, w0 = 3. - 2. * s, w1 = 1. + 2. * s, o0 = (2. - s) / w0 - 1., o1 = s / w1 + 1.; b = (b - .5) * t; o0 *= t; o1 *= t;
+        float l = w0.x * w0.y * texture(tShade, vec3(b + o0, p.z)) + w1.x * w0.y * texture(tShade, vec3(b + vec2(o1.x, o0.y), p.z)) + w0.x * w1.y * texture(tShade, vec3(b + vec2(o0.x, o1.y), p.z)) + w1.x * w1.y * texture(tShade, vec3(b + o1, p.z));
+        vec2 e = smoothstep(vec2(.5), vec2(.44), abs(p.xy - .5)); return mix(1., l / 16., power * e.x * e.y); } // and it fades out towards the edge of the picture, so shadows do not pop in
+    #endif`, LIT_ = THREE.ShaderChunk.lights_fragment_begin.replace('getShadow( directionalShadowMap[ i ], ', 'shade_( ');
   function dress(mat, opt = {}) {
     mat.onBeforeCompile = (sh) => {
       Object.assign(sh.uniforms, U, opt.uniforms || {});
@@ -75,15 +86,16 @@
           #endif
           vW = (modelMatrix * wp_).xyz; vWN = normalize(mat3(modelMatrix) * wn_);\n${opt.vEnd || ''}`);
       sh.fragmentShader = sh.fragmentShader
+        .replace('#include <shadowmap_pars_fragment>', SHADE).replace('#include <lights_fragment_begin>', LIT_)
         .replace('#include <common>', `#include <common>\n${FOG_FN}\n${FLOOD_FN}\nvarying vec3 vWN; uniform float uTime, uSpec; uniform vec3 uSunCol, uFocus; uniform float uNear; uniform sampler2D uNoise;\n${U.tSun ? SUN : ''}\n${G.LAMP}\n${opt.fHead || ''}`)
-        .replace('#include <lights_fragment_end>', `#include <lights_fragment_end>\n${U.tSun && opt.key !== 'ground' ? 'reflectedLight.directDiffuse *= sunny(vW);' : ''}`)
+        .replace('#include <lights_fragment_end>', `#include <lights_fragment_end>\n${U.tSun && opt.key !== 'ground' && opt.key !== 'far' ? 'reflectedLight.directDiffuse *= sunny(vW);' : ''}`)
         .replace('#include <color_fragment>', `#include <color_fragment>\n${opt.fColor || ''}`)
         .replace('#include <normal_fragment_maps>', `#include <normal_fragment_maps>\n${opt.fNormal || ''}`)
         .replace('#include <opaque_fragment>', `
           ${opt.fLight === undefined ? 'outgoingLight += diffuseColor.rgb * vec3(1., .74, .45) * uFlood * .8 * pool(-vW.z, vW.x - uFocus.x) * (1. - smoothstep(3., 15., vW.y - uFocus.y)) * (.55 + .45 * vWN.y);' : opt.fLight}
-          ${opt.key === 'ground' || opt.key === 'tracks' ? '' : 'if (uLampK > .01) outgoingLight += diffuseColor.rgb * lampAt(vW, normalize((vec4(normal, 0.) * viewMatrix).xyz));'}
+          ${opt.key === 'ground' || opt.key === 'tracks' || opt.key === 'far' ? '' : 'if (uLampK > .01) outgoingLight += diffuseColor.rgb * lampAt(vW, normalize((vec4(normal, 0.) * viewMatrix).xyz));'}
           #include <opaque_fragment>`)
-        .replace('#include <fog_fragment>', 'gl_FragColor.rgb = haze(gl_FragColor.rgb);');
+        .replace('#include <fog_fragment>', 'gl_FragColor.rgb = haze(gl_FragColor.rgb);' + (opt.fAir || ''));
     };
     mat.customProgramCacheKey = () => opt.key || 'dressed';
     return mat;
@@ -158,7 +170,7 @@
   /* ---------- sky and far peaks ---------- */
   function makeSky() {
     const mat = new THREE.ShaderMaterial({
-      uniforms: U, side: THREE.BackSide, depthWrite: false, depthTest: false,
+      uniforms: U, side: THREE.BackSide, depthWrite: false,
       vertexShader: 'varying vec3 vD; void main(){ vD = position; vec4 p = projectionMatrix * mat4(mat3(viewMatrix)) * vec4(position, 1.); gl_Position = p.xyww; }',
       fragmentShader: `
         precision highp float; varying vec3 vD;
@@ -197,7 +209,7 @@
         }`,
     });
     const m = new THREE.Mesh(new THREE.SphereGeometry(1, 32, 24), mat);
-    m.frustumCulled = false; m.renderOrder = -10;
+    m.frustumCulled = false; m.renderOrder = 0.4;
     return m;
   }
 
