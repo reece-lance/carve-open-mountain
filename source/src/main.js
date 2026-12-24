@@ -138,7 +138,7 @@ const game = {
 
   /* ---------- one frame ---------- */
   loop() { const go = (t) => { requestAnimationFrame(go); try { this.frame(t); this.bad = 0; } catch (e) { this.bad = (this.bad || 0) + 1; if (this.bad === 1) console.error(e); if (this.bad === 60) this.sorry(e); } }; requestAnimationFrame(go); },
-  sorry(e) { $('load').classList.remove('off'); $('loadtxt').textContent = 'The game hit a problem and stopped. Reload the page to carry on from where you were. (' + String((e && e.message) || e).slice(0, 120) + ')'; },
+  sorry(e) { $('load').classList.remove('off'); const m = String((e && e.message) || e); $('loadtxt').textContent = /webgl/i.test(m) && !this.r ? 'This browser can’t show 3D graphics, so the game can’t start here. Try Safari or Chrome on a phone or computer, with graphics acceleration (WebGL) turned on.' : 'The game hit a problem and stopped. Reload the page to carry on from where you were. (' + m.slice(0, 120) + ')'; },
   frame(now) {
     if (this.lost || this.manual) return; this.resize(); const raw = this.last ? (now - this.last) / 1000 : 0.016; this.last = now; const dt = Math.min(raw, 0.06); if (this.shooting && this.stopped) { this.frameShot(dt); return; } if (this.dressing && this.stopped) { this.showroom(dt); return; } if (this.stopped || (this.map && this.map.shown)) { if (this.drawn++ < 3) this.render(0); return; } this.drawn = 0; this.tick(dt); this.render(dt); this.pace(raw);
   },
