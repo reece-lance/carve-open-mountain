@@ -17,6 +17,7 @@ A skiing and snowboarding game for the browser, set on the real slopes of Les Ar
 - Points are money: skis, boards, outfits, paragliders, a snowmobile, a dog or a chalet
 - Jobs, snow bars, helicopter rides, torchlit descents, powder days, snow machines, piste bashers and avalanches
 - The real sun for the end of December, and the real weather if you want it
+- Three things to do each day
 - Yeti tag, trick battles and dashes with friends
 - Ski with up to three friends: swap a five-letter code and you are on the same mountain, phone to phone, or through a public relay (encrypted) where a network won't allow that
 - Works with no signal once it has loaded, and can go on your Home Screen

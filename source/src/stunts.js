@@ -108,6 +108,7 @@ export class Stunts {
   }
   fail(q, why) { this.res = { q, text: why, bad: true, left: 2.6, stars: 0 }; }
   result(q, v) {
+    if (this.g.today) { const t = this.g.today, k = q.key.split('/')[0]; if (k !== 'bag') t.hit(k === 'flee' || k === 'hill' || k === 'kl' ? k : q.kind === 'jump' ? 'jump' : 'stunt', q.kind === 'jump' || k === 'flee' || k === 'kl' ? v : 1); if (q.kind === 'jump' && k !== 'hill') t.hit('stunt'); }
     v = q.kind === 'jump' ? Math.round(v * 10) / 10 : Math.round(v); const D = (Save.d.stunt = Save.d.stunt || {}), old = D[q.key] || 0, was = this.stars(q, old), now = this.stars(q, v); let pay = 0; for (let i = was; i < now; i++) pay += PAY[i]; const best = v > old; if (best && old && !pay && v > old * 1.03) pay = 15;
     if (best) D[q.key] = v; if (pay) Purse.earn(pay); if (best) Save.save(); this.res = { q, text: this.say(q, v), stars: now, pay, best: best && old > 0, left: 3.6 }; if (now > was) { this.paint(q); A.fx('win'); } else A.fx(now ? 'star' : 'gate', now); if (pay) A.fx('coin'); if (now && best) { const f = this.g.friends; if (f && f.on) Net.tell('stunt', { k: q.key, v }, f.ids); }
   }

@@ -121,6 +121,13 @@
       a.type = 'bandpass'; a.Q.value = 2.2; a.frequency.setValueAtTime(240, t); a.frequency.linearRampToValueAtTime(760, t + 0.4); a.frequency.exponentialRampToValueAtTime(210, t + L); b.type = 'lowpass'; b.frequency.value = 420; lf.frequency.value = 27; lg.gain.value = 0.45; am.gain.value = 0.6; lf.connect(lg); lg.connect(am.gain); lf.start(t); lf.stop(t + L);
       for (const [f, v] of [[62, 0.9], [67, 0.7], [94, 0.4]]) { const o = c.createOscillator(); o.type = 'sawtooth'; o.frequency.setValueAtTime(f * 0.8, t); o.frequency.linearRampToValueAtTime(f * 1.5, t + 0.35); o.frequency.exponentialRampToValueAtTime(f * 0.6, t + L); const q = c.createGain(); q.gain.value = v; o.connect(q); q.connect(am); o.start(t); o.stop(t + L); } am.connect(a); am.connect(b); a.connect(g); b.connect(g); g.connect(this.sfx); this.hit(t + 0.05, 'bandpass', 500, 1.5, 0.35 * k, this.sfx, 180);
     },
+    // a firework, heard from a way off: up it goes, bang, and the fizzing bits
+    rocket(k, v = 1, pan = 0) {
+      const c = this.ctx; if (!c) return; const t = c.currentTime, p = c.createStereoPanner ? c.createStereoPanner() : c.createGain(); if (p.pan) p.pan.value = pan; p.connect(this.sfx);
+      if (k === 'whistle') { const o = c.createOscillator(), g = c.createGain(); o.type = 'sine'; o.frequency.setValueAtTime(900 + Math.random() * 300, t); o.frequency.exponentialRampToValueAtTime(2300 + Math.random() * 500, t + 1); g.gain.setValueAtTime(0.0001, t); g.gain.linearRampToValueAtTime(0.12 * v * 3, t + 0.15); g.gain.exponentialRampToValueAtTime(0.0008, t + 1.1); o.connect(g); g.connect(p); o.start(t); o.stop(t + 1.15); }
+      else if (k === 'bang') { this.hit(t, 'lowpass', 210, 0.7, 0.95 * v, p, 45); this.hit(t, 'bandpass', 1300, 0.12, 0.5 * v, p, 400); this.hit(t + 0.16, 'lowpass', 380, 0.9, 0.2 * v, p, 90); }
+      else for (let i = 0; i < 16; i++) this.hit(t + Math.random() * 1.1, 'highpass', 3500 + Math.random() * 3000, 0.03, 0.22 * v * Math.random(), p);
+    },
     whoomph() { const c = this.ctx; if (!c) return; const t = c.currentTime; this.hit(t, 'lowpass', 320, 0.5, 0.9, this.sfx, 50); this.hit(t + 0.05, 'bandpass', 900, 1.1, 0.22, this.sfx, 260); this.hit(t + 0.3, 'bandpass', 500, 0.9, 0.12, this.sfx, 200); },
     thud(k = 1) { const c = this.ctx; if (!c) return; const t = c.currentTime; this.hit(t, 'lowpass', 150, 0.24, 0.8 * k, this.sfx, 45); this.hit(t + 0.02, 'highpass', 2200, 0.12, 0.08 * k, this.sfx); },
     fx(name, k = 1) {
@@ -154,6 +161,6 @@
     },
   };
   // if any sound call fails, carry on in silence
-  for (const k of ['ride', 'engine', 'heli', 'bells', 'guns', 'scene', 'rumble', 'quiet', 'roar', 'thud', 'whoomph', 'fx', 'play', 'setOn', 'tick', 'sleep']) { const f = A[k]; A[k] = function (...a) { if (this.broken) return; try { return f.apply(this, a); } catch (e) { this.fail(e); } }; }
+  for (const k of ['ride', 'engine', 'heli', 'bells', 'guns', 'scene', 'rumble', 'quiet', 'roar', 'thud', 'whoomph', 'rocket', 'fx', 'play', 'setOn', 'tick', 'sleep']) { const f = A[k]; A[k] = function (...a) { if (this.broken) return; try { return f.apply(this, a); } catch (e) { this.fail(e); } }; }
   G.Audio = A;
 })(window);
