@@ -247,7 +247,7 @@
   const FINE = new Map(), fine = (id, board) => { const K = KITS[id] || KITS.pepper, k = [board, !!K.wool, !!K.pony, !!K.bag, K.hatx || '', K.design || 0].join(); let g = FINE.get(k); if (!g) FINE.set(k, (g = G.stitch(K, board, () => (SKI.g = SKI.g || skiGeo()), () => (SKI.b = SKI.b || boardGeo())))); return g; };
   const CLOTH = new Map(), cloth = (id, own) => { const k = id + (own ? '!' : ''); let m = CLOTH.get(k); if (m) return m; const K = KITS[id] || KITS.pepper;
     m = G.dress(new THREE.MeshLambertMaterial({ color: '#ffffff' }), { key: 'suit', vHead: 'varying vec3 vR; varying vec2 vK;', vBegin: 'vR = position; vK = uv;', vEnd: PULL, uniforms: { uVeil: own ? Skier.own : Skier.veil, tKit: { value: G.dye(id, K) }, tFold: { value: G.folds }, uPuff: { value: K.puff ? 1 : 0 }, uPat: { value: K.pat || 0 }, uP1: { value: new THREE.Color(K.p1 || '#fff') }, uP2: { value: new THREE.Color(K.p2 || '#fff') }, uP3: { value: new THREE.Color(K.p3 || '#fff') } },
-      fHead: 'uniform float uVeil, uPuff, uPat; uniform vec3 uMid, uP1, uP2, uP3; uniform sampler2D tKit, tFold; varying vec3 vR; varying vec2 vK;',
+      fHead: 'uniform float uVeil, uPuff, uPat, uNight; uniform vec3 uMid, uP1, uP2, uP3; uniform sampler2D tKit, tFold; varying vec3 vR; varying vec2 vK;',
       fColor: `vec3 hemi_ = hemisphereLights[0].skyColor * .3; float cam_ = distance(vW, cameraPosition); if (cam_ < 2.6 && fract(sin(dot(floor(gl_FragCoord.xy * .5), vec2(12.9898, 78.233))) * 43758.5453) > mix(1., smoothstep(1.2, 2.6, cam_), uVeil)) discard;
         vec4 kit_ = texture2D(tKit, vK), fold_ = texture2D(tFold, vK); diffuseColor.rgb = kit_.rgb * kit_.rgb * (.92 + .16 * texture2D(uNoise, vec2(vR.x + vR.z, vR.y) * 6.1).r); if (uPat > .5) { float m_ = smoothstep(.082, .1, kit_.a) * (1. - smoothstep(.14, .17, kit_.a)); if (m_ > .01) { // what is printed or knitted into the jacket, laid out on the body as it stands
             vec3 q_ = diffuseColor.rgb; float y_ = vR.y, c_ = abs(vR.x) > .165 ? vR.z : vR.x * sign(vR.z + .001); float dim_ = mix(.62, 1.03, fold_.b);
@@ -260,7 +260,7 @@
             diffuseColor.rgb = mix(diffuseColor.rgb, q_, m_); } } float quilt_ = uPuff * step(1.212, vR.y) * step(vR.y, 1.5) * step(vR.z, .13) + uPuff * step(.17, abs(vR.x)) * step(.95, vR.y) * step(vR.y, 1.212); quilt_ = min(quilt_, 1.); diffuseColor.rgb *= 1. - .25 * quilt_ * smoothstep(.6, 1., -sin(vR.y * 78.));`,
       fNormal: `{ vec3 t_ = vec3(fold_.xy * 2. - 1., 0.); t_.z = sqrt(max(.04, 1. - dot(t_.xy, t_.xy))); vec3 a_ = dFdx(-vViewPosition), b_ = dFdy(-vViewPosition); vec2 s_ = dFdx(vK), u_ = dFdy(vK); vec3 p1_ = cross(b_, normal), p0_ = cross(normal, a_), T_ = p1_ * s_.x + p0_ * u_.x, B_ = p1_ * s_.y + p0_ * u_.y; float m_ = max(dot(T_, T_), dot(B_, B_)), k_ = m_ > 0. ? inversesqrt(m_) : 0.; normal = normalize(T_ * (t_.x * k_) + B_ * (t_.y * k_) + normal * t_.z + (viewMatrix * vec4(0., cos(vR.y * 78.) * .55 * quilt_, 0., 0.)).xyz); }`,
       fLight: `vec3 view_ = normalize(cameraPosition - vW), wn_ = normalize((vec4(normal, 0.) * viewMatrix).xyz), hv_ = normalize(view_ + uSunDir); outgoingLight -= reflectedLight.indirectDiffuse * (1. - fold_.b) * .5; float sun_ = clamp(dot(reflectedLight.directDiffuse, vec3(1.)) * 4., 0., 1.), gls_ = kit_.a; outgoingLight += uSunCol * sun_ * gls_ * gls_ * 1.5 * pow(max(dot(wn_, hv_), 0.), mix(12., 90., gls_)); float fr_ = pow(1. - max(dot(wn_, view_), 0.), 4.); outgoingLight += mix(uMid, uFog, .5) * gls_ * (.07 + .5 * fr_) * step(.3, gls_);
-        float rim_ = pow(1. - abs(dot(wn_, view_)), 3.2) * .4; outgoingLight += (hemi_ * .5 + uSunCol * .35 * max(dot(-view_, uSunDir), 0.)) * rim_;` }); CLOTH.set(k, m); return m; }; G.forget = (id) => { for (const k of [id, id + '!']) { const m = CLOTH.get(k); if (m) { m.dispose(); CLOTH.delete(k); } } CUT.delete(id + '||0'); CUT.delete(id + '||1'); };
+        float rim_ = pow(1. - abs(dot(wn_, view_)), 3.2) * .4; outgoingLight += (hemi_ * .5 + uSunCol * .35 * max(dot(-view_, uSunDir), 0.)) * rim_; outgoingLight += diffuseColor.rgb * uNight * vec3(.085, .1, .14) + uNight * vec3(.05, .07, .11) * rim_;` }); CLOTH.set(k, m); return m; }; G.forget = (id) => { for (const k of [id, id + '!']) { const m = CLOTH.get(k); if (m) { m.dispose(); CLOTH.delete(k); } } CUT.delete(id + '||0'); CUT.delete(id + '||1'); };
 
   class Skier {
     static own = { value: 1 }; // your own body: 1 dissolves when the camera is on top of it, 0 never does
@@ -274,16 +274,16 @@
           normal = normalize(normal + (viewMatrix * vec4(f1_ * .75 + f2_ * .9, 0.)).xyz * cloth_ + (viewMatrix * vec4(0., cos(ph_) * .5 * quilt_, 0., 0.)).xyz);`,
         // a rim of sky light so the figure stands out from the snow
         fLight: `vec3 view_ = normalize(cameraPosition - vW); { float gls_ = step(1.655, vR.y) * step(length(vR.xz), .3), lens_ = gls_ * step(vR.z, -.09) * step(vR.y, 1.79); vec3 hv_ = normalize(view_ + uSunDir), wn_ = normalize(vWN); outgoingLight += uSunCol * (gls_ * .35 * pow(max(dot(wn_, hv_), 0.), 26.) + lens_ * 1.3 * pow(max(dot(wn_, hv_), 0.), 60.)); outgoingLight += lens_ * uMid * .3 * (1. - abs(dot(wn_, view_))); } float rim_ = pow(1. - abs(dot(normalize(vWN), view_)), 3.2) * .6;
-          outgoingLight += (hemi_ * .55 + uSunCol * .35 * max(dot(-view_, uSunDir), 0.)) * rim_;
+          outgoingLight += (hemi_ * .55 + uSunCol * .35 * max(dot(-view_, uSunDir), 0.)) * rim_ + diffuseColor.rgb * uNight * vec3(.085, .1, .14);
           outgoingLight += diffuseColor.rgb * uFlood * (vec3(1., .78, .5) * .75 * pool(-vW.z, 0.) + vec3(.34, .38, .5));`,
         fColor: `vec3 hemi_ = hemisphereLights[0].skyColor * .3;
           { float q_ = step(1.212, vR.y) * step(vR.y, 1.5) * step(vR.z, .16) + step(.185, abs(vR.x)) * step(.95, vR.y) * step(vR.y, 1.212); diffuseColor.rgb *= 1. - .22 * min(q_, 1.) * smoothstep(.55, 1., -sin(vR.y * 74.)); diffuseColor.rgb *= .88 + .24 * texture2D(uNoise, vec2(vR.x + vR.z, vR.y) * 3.7).r; float zip_ = (1. - smoothstep(.004, .008, abs(vR.x))) * step(vR.z, -.1) * step(.86, vR.y) * step(vR.y, 1.52); diffuseColor.rgb *= 1. - .7 * zip_; }
           // a rival right in front of the camera dissolves instead of blocking the view
           float cam_ = distance(vW, cameraPosition); if (cam_ < 2.6 && fract(sin(dot(floor(gl_FragCoord.xy * .5), vec2(12.9898, 78.233))) * 43758.5453) > mix(1., smoothstep(1.2, 2.6, cam_), uVeil)) discard;`,
-        fHead: 'uniform float uVeil; varying vec3 vR; uniform vec3 uMid;', uniforms: { uVeil: veil },
+        fHead: 'uniform float uVeil, uNight; varying vec3 vR; uniform vec3 uMid;', uniforms: { uVeil: veil },
       });
       if (!MAT) { MAT = clothes(Skier.veil); MINE = clothes(Skier.own); }
-      if (ghost && !GHOST) { GHOST = new THREE.MeshBasicMaterial({ color: '#ffffff', transparent: true, opacity: 0.34, depthWrite: false }); G.dress(GHOST, { key: 'ghost', fLight: '' }); }
+      if (ghost && !GHOST) { GHOST = new THREE.MeshLambertMaterial({ color: '#2a62ff', transparent: true, opacity: 0.62, depthWrite: true }); G.dress(GHOST, { key: 'ghost', fLight: 'float gr = pow(1. - abs(dot(normalize(normal), normalize(vViewPosition))), 2.); outgoingLight = mix(diffuseColor.rgb, vec3(.62, .8, 1.), gr * .9); diffuseColor.a *= .5 + .5 * gr;' }); }
       this.scene = scene;
       this.bones = [];
       this.root = new THREE.Group(); this.tilt = new THREE.Group(); this.root.add(this.tilt); // root: where and which way. tilt: flips and spins about the middle
