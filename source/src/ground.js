@@ -111,7 +111,7 @@ export class Ground {
   build(key, L, i, j) {
     const M = this.M, size = BASE << L, st = size / N, x0 = i * size, n0 = j * size, H = this.H, W = N + 1, cnt = W * W + this.ring.length; let t = this.pool.pop();
     if (!t) { const g = new THREE.BufferGeometry(); g.setIndex(this.idx); g.setAttribute('position', new THREE.BufferAttribute(new Float32Array(cnt * 3), 3)); g.setAttribute('normal', new THREE.BufferAttribute(new Float32Array(cnt * 3), 3)); g.boundingSphere = new THREE.Sphere(); t = new THREE.Mesh(g, this.mat); t.receiveShadow = true; t.renderOrder = 0.3; t.matrixAutoUpdate = false; this.g.add(t); }
-    const hx = M.W / 2, hn = M.H / 2, park = M.park; M.park = null; for (let b = 0, q = 0; b < V; b++) for (let a = 0; a < V; a++, q++) H[q] = M.h(clamp(x0 + (a - 1) * st, -hx, hx), clamp(n0 - (b - 1) * st, -hn, hn)); M.park = park; // the park brings its own, finer snow
+    const hx = M.W / 2, hn = M.H / 2, park = M.park, kicks = M.kicks; M.park = M.kicks = null; for (let b = 0, q = 0; b < V; b++) for (let a = 0; a < V; a++, q++) H[q] = M.h(clamp(x0 + (a - 1) * st, -hx, hx), clamp(n0 - (b - 1) * st, -hn, hn)); M.park = park; M.kicks = kicks; // the park brings its own, finer snow
     const P = t.geometry.attributes.position, Q = t.geometry.attributes.normal, p = P.array, r = Q.array; let lo = 1e9, hi = -1e9;
     for (let b = 0, k = 0; b < W; b++) for (let a = 0; a < W; a++, k += 3) { const q = (b + 1) * V + a + 1, y = H[q], dx = (H[q + 1] - H[q - 1]) / (2 * st), dz = (H[q + V] - H[q - V]) / (2 * st), l = 1 / Math.hypot(dx, 1, dz); p[k] = clamp(x0 + a * st, -hx, hx); p[k + 1] = y; p[k + 2] = -clamp(n0 - b * st, -hn, hn); r[k] = -dx * l; r[k + 1] = l; r[k + 2] = -dz * l; if (y < lo) lo = y; if (y > hi) hi = y; }
     this.ring.forEach((v, k) => { const o = (W * W + k) * 3; for (let c = 0; c < 3; c++) { p[o + c] = p[v * 3 + c]; r[o + c] = r[v * 3 + c]; } p[o + 1] -= st * 3 + 2; }); P.needsUpdate = Q.needsUpdate = true;
@@ -119,7 +119,7 @@ export class Ground {
   }
   // the snow exactly as it is drawn, flat facets and all, for anything that has to look as if it is lying on it
   surface(x, n, y) {
-    const M = this.M; if (M.homesAt.get(((x + 8192) >> 6) * 4096 + ((n + 8192) >> 6))) return M.floor(x, n, y + 0.4); if (M.park && M.park.add(x, n) > 0.001) return M.h(x, n);
+    const M = this.M; if (M.homesAt.get(((x + 8192) >> 6) * 4096 + ((n + 8192) >> 6))) return M.floor(x, n, y + 0.4); if ((M.park && M.park.add(x, n) > 0.001) || (M.kicks && M.kicks.add(x, n) > 0.001)) return M.h(x, n);
     const i = Math.floor(x / BASE), j = Math.ceil(n / BASE), t = this.live.get((i + 2000) * 1e4 + j + 2000); if (!t || !t.visible) return M.h(x, n);
     const st = BASE / N, a = (x - i * BASE) / st, b = (j * BASE - n) / st, I = Math.min(N - 1, a | 0), J = Math.min(N - 1, b | 0), u = a - I, v = b - J, p = t.geometry.attributes.position.array, k = (J * (N + 1) + I) * 3 + 1, A = p[k], B = p[k + 3], C = p[k + (N + 1) * 3], E = p[k + (N + 1) * 3 + 3];
     return (I + J) % 2 ? (u + v < 1 ? A + (B - A) * u + (C - A) * v : E + (C - E) * (1 - u) + (B - E) * (1 - v)) : v > u ? A + (E - C) * u + (C - A) * v : A + (B - A) * u + (E - B) * v;

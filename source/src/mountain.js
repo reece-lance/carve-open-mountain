@@ -69,7 +69,7 @@ export class Mountain {
       const crag = smooth(0.72, 1.25, st) * wild; if (crag > 0.01) { const e = noise2(x / 23, n / 23, 11), f = noise2(x / 8.3, n / 8.3, 12), r = 1.06 - Math.sqrt(e * e + 0.02), q = 1.1 - Math.sqrt(f * f + 0.06); /* ridges, but not so sharp that the drawn snow cuts their corners */ y += crag * (3.4 * r * r + 1.3 * q * q - 2.4); }
     }
     const Q = this.bank && this.bank.get(((x + 8192) >> 5) * 4096 + ((n + 8192) >> 5)); if (Q) for (const q of Q) { const a = this.heap(q, x, n, b); if (a > 0) y = Math.max(y, b + a); }
-    return this.park ? y + this.park.add(x, n) : y;
+    if (this.kicks) y += this.kicks.add(x, n); return this.park ? y + this.park.add(x, n) : y;
   }
 
   /* ---------- roofs: snow you can stand on ---------- */

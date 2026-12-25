@@ -1,6 +1,6 @@
 /* compass.js: the strip along the top. It shows the way the camera is looking, so it turns when you do and when you look round.
    Letters and ticks above; below them the nearest pistes in their colours, and a marker for every friend. */
-import * as THREE from 'three';
+import * as THREE from 'three'; import { glyph } from './stunts.js';
 const { clamp, wrap } = window.G, COL = { green: '#1f9447', blue: '#1c62d1', red: '#d3202f', black: '#17181c' }, FACE = '"Barlow Condensed",sans-serif', DEG = Math.PI / 180, D = new THREE.Vector3();
 const NAMES = [['N', 0], ['NE', 45], ['E', 90], ['SE', 135], ['S', 180], ['SW', 225], ['W', 270], ['NW', 315]], far = (d) => (d > 950 ? (d / 1000).toFixed(1) + ' km' : Math.max(10, Math.round(d / 10) * 10) + ' m');
 export class Compass {
@@ -21,9 +21,10 @@ export class Compass {
   }
   size(t, px) { const key = px + t; let w = this.wide.get(key); if (w === undefined) { this.k.font = `700 ${px}px ${FACE}`; w = this.k.measureText(t).width; if (this.wide.size > 400) this.wide.clear(); this.wide.set(key, w); } return w; }
   update(dt) {
-    const g = this.g; if (!this.w) { this.fit(); if (!this.w) return; } g.camera.getWorldDirection(D); if (Math.hypot(D.x, D.z) > 0.08) this.yaw = Math.atan2(D.x, -D.z); const yaw = this.yaw, P = g.me.view, me = g.me.s; if ((this.t -= dt) < 0) { this.t = 0.4; this.look(me.x, me.n, me.y); }
+    const g = this.g; if (!this.w) { this.fit(); if (!this.w) return; } g.camera.getWorldDirection(D); if (Math.hypot(D.x, D.z) > 0.08) this.yaw = Math.atan2(D.x, -D.z); const yaw = this.yaw, P = g.me.view, me = g.me.s; if ((this.t -= dt) < 0) { this.t = 0.4; this.look(me.x, me.n, me.y); this.go = g.stunts && !g.races.now ? g.stunts.nearest(me) : null; }
     let sig = Math.round(yaw * 900); const ease = Math.min(1, dt * 6); for (const m of this.marks) { const b = Math.atan2(m.x - P.x, m.n - P.n); m.a = m.a === undefined ? b : wrap(m.a + wrap(b - m.a) * ease); m.d = Math.hypot(m.x - P.x, m.n - P.n); sig = (sig * 31 + Math.round(m.a * 500) + Math.round(m.d / 10) + m.name.length) | 0; }
     const F = []; for (const f of g.friends.mates) if (f.v && f.v.x !== undefined) { const p = f.at || f.v, dx = p.x - P.x, dn = p.n - P.n; if (Math.hypot(dx, dn) < 1.5) continue; F.push({ a: Math.atan2(dx, dn), c: f.hue, t: (f.name[0] || '?').toUpperCase() }); sig = (sig * 31 + Math.round(F[F.length - 1].a * 500) + 7) | 0; }
+    this.do = null; if (this.go) { const q = this.go, a = Math.atan2(q.x - P.x, q.n - P.n); this.do = { a, kind: q.kind }; sig = (sig * 31 + Math.round(a * 500) + q.kind.length) | 0; }
     if (sig !== this.old) { this.old = sig; this.draw(yaw, F); }
   }
   draw(yaw, F) {
@@ -34,9 +35,11 @@ export class Compass {
     // pistes: a name where there is room for one, otherwise a disc like the ones on the marker posts
     const used = [], clash = (a, b, slack = 0) => used.some(([c, d]) => a < d - slack && b > c + slack), pins = F.map((f) => { const o = wrap(f.a - yaw), out = Math.abs(o) > half - 16 / px; return { ...f, o, out }; }); let L = 0, R = 0;
     for (const f of pins) { f.x = f.out ? (f.o < 0 ? 16 + 22 * L++ : w - 16 - 22 * R++) : mid + f.o * px; used.push([f.x - 13, f.x + 13]); }
+    const T = this.do && { x: at(this.do.a), kind: this.do.kind }; if (T && T.x > 10 && T.x < w - 10 && !clash(T.x - 9, T.x + 9)) used.push([T.x - 10, T.x + 10]); else if (T) T.x = -99;
     const seen = this.marks.map((m) => ({ m, x: at(m.a) })).filter((q) => q.x > 4 && q.x < w - 4), ahead = seen.reduce((b, q) => (Math.abs(q.x - mid) < Math.min(b ? Math.abs(b.x - mid) : 1e9, 15 * DEG * px) ? q : b), null); if (ahead) { seen.splice(seen.indexOf(ahead), 1); seen.unshift(ahead); }
     const discs = []; for (const q of seen) { const m = q.m, t = q === ahead && !m.on ? m.name + '  ' + far(m.d) : m.name, tw = this.size(t, 14) + (m.on ? 11 : 0), W = tw + 14, x0 = q.x - W / 2, x1 = q.x + W / 2; if (x0 < 2 || x1 > w - 2 || clash(x0 - 3, x1 + 3, m.pill ? 3 : 0)) { m.pill = false; discs.push(q); continue; } m.pill = true; used.push([x0, x1]); k.beginPath(); k.arc(x0 + 9, low, 9, Math.PI / 2, Math.PI * 1.5); k.arc(x1 - 9, low, 9, -Math.PI / 2, Math.PI / 2); k.closePath(); k.fillStyle = m.c; k.fill(); k.lineWidth = 1.25; k.strokeStyle = '#ffffffd9'; k.stroke(); k.fillStyle = '#fff'; k.font = `700 14px ${FACE}`; k.fillText(t, q.x - (m.on ? 5.5 : 0), low + 0.5); if (m.on) { const e = x1 - 12; k.beginPath(); k.moveTo(e - 4, low - 2.5); k.lineTo(e + 4, low - 2.5); k.lineTo(e, low + 3.5); k.closePath(); k.fill(); } }
     for (const { m, x } of discs) { if (clash(x - 5, x + 5)) continue; used.push([x - 5, x + 5]); k.beginPath(); k.arc(x, low, 5, 0, 7); k.fillStyle = m.c; k.fill(); k.lineWidth = 1.25; k.strokeStyle = '#ffffffd9'; k.stroke(); }
+    if (T && T.x > 0) { k.beginPath(); k.arc(T.x, low, 9, 0, 7); k.fillStyle = '#ffc21a'; k.fill(); k.lineWidth = 1.25; k.strokeStyle = '#17181c'; k.stroke(); glyph(k, T.kind, T.x, low, 8.4); }
     // soft ends
     k.globalCompositeOperation = 'destination-in'; const s = k.createLinearGradient(0, 0, w, 0); s.addColorStop(0, '#0000'); s.addColorStop(0.07, '#000'); s.addColorStop(0.93, '#000'); s.addColorStop(1, '#0000'); k.fillStyle = s; k.fillRect(0, 0, w, h); k.globalCompositeOperation = 'source-over';
     // friends: a pointer in their own colour with their initial, held at the end of the strip when they are behind you
