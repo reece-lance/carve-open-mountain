@@ -18,10 +18,11 @@ export const GOALS = [
   { id: 'grab', t: 'Hold on', d: 'Hold a grab for a full second and land it', of: 1, now: (g, D) => (D.seen.grab ? 1 : 0) },
   { id: 'rails', t: 'Steel nerves', d: 'Ride 5 rails or boxes in one park run', of: 5, now: (g, D) => D.seen.rails || 0 },
   { id: 'pipe', t: 'Above the lip', d: 'Get 4 m out of the halfpipe', of: 4, unit: 'm', now: (g, D) => Math.floor((D.seen.pipe || 0) * 10) / 10 },
-  { id: 'line', t: 'Park rat', d: 'Bank a chain of 20,000 in the snow park', of: 20000, now: (g, D) => D.park || 0 },
-  { id: 'chain', t: 'Unbroken', d: 'Bank a chain of 30,000 anywhere. Crash and you lose it', of: 30000, now: (g, D) => D.tot.chain || 0 },
-  { id: 'skill', t: 'Style counts', d: 'Bank 250,000 skill points', of: 250000, now: (g, D) => D.tot.skill || 0 },
+  { id: 'line', t: 'Park rat', d: 'Bank a chain of 1,500 in the snow park', of: 1500, now: (g, D) => D.park || 0 },
+  { id: 'chain', t: 'Unbroken', d: 'Bank a chain of 2,500 anywhere. Crash and you lose it', of: 2500, now: (g, D) => D.tot.chain || 0 },
+  { id: 'skill', t: 'Style counts', d: 'Earn 50,000 skill points in all', of: 50000, now: (g, D) => D.tot.skill || 0 },
   { id: 'tiles', t: 'On the tiles', d: 'Ski over 3 different roofs. Look for snow banked up behind a chalet', of: 3, now: (g, D) => D.seen.roofs || 0 },
   { id: 'slide', t: 'White thunder', d: 'Outrun an avalanche', of: 1, now: (g, D) => (D.tot.slides ? 1 : 0) },
 ];
-export const PRIZES = { patrol: 5, neon: 10, summit: 15 };
+// what each is worth when it is done; the hard ones pay properly
+export const REWARD = { expert: 1500, chain: 1500, skill: 3000, line: 1000, long: 800, fast: 800, pistes: 600, rails: 600, spin: 600, pipe: 600, win: 500, slide: 500 }, ELSE = 300;

@@ -114,6 +114,8 @@
       else if (name === 'beep') this.voice('triangle', k ? 81 : 69, t, k ? 0.6 : 0.22, 0.26, 6000, [this.sfx]);
       else if (name === 'tap') this.voice('triangle', 78, t, 0.08, 0.1, 5000, [this.sfx]);
       else if (name === 'star') this.bell([79 + k * 4, 86 + k * 4], 0.08, 0.17);
+      else if (name === 'coin') this.bell([88, 95], 0.06, 0.09);
+      else if (name === 'buy') { this.bell([76, 83, 88, 95], 0.06, 0.15); this.hit(t, 'highpass', 5200, 0.12, 0.12, this.sfx); }
       else if (name === 'win') this.bell([67, 72, 76, 79, 84], 0.11, 0.2);
       else if (name === 'lose') this.bell([67, 64, 60], 0.16, 0.14);
     },

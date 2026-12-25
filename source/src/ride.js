@@ -38,7 +38,7 @@ export function stand(M, s, rise = 0) {
 }
 // one sixtieth of a second. input: steer, pitch (tuck or skate / brake), jump, spin, flip; hop: a person's jump; way: a line to ease towards
 export function step(M, s, input) {
-  const dt = DT, R = RIDE[s.board]; if (s.safe > 0) s.safe -= dt; if (s.land > 0) s.land -= dt;
+  const dt = DT, R = s.gear || RIDE[s.board]; if (s.safe > 0) s.safe -= dt; if (s.land > 0) s.land -= dt;
   if (s.down > 0) {
     s.jumpHeld = !!input.jump; if (s.doll) { s.doll.step(dt); s.doll.put(s); if (s.doll.over && !s.hold) { s.down = 0; stand(M, s, 0.8); } return; } // hold: somebody else decides when this one gets up
     s.down -= dt; const k = Math.exp(-1.5 * dt); s.vx *= k; s.vn *= k; s.x += s.vx * dt; s.n += s.vn * dt; s.vy -= g * 1.12 * dt; s.y += s.vy * dt; const h = M.floor(s.x, s.n, s.y); if (s.y < h) { s.y = h; s.vy = 0; } solid(M, s); if (s.down <= 0) { s.down = 0; stand(M, s); } s.lean *= 0.95; s.slip = 0; return;
