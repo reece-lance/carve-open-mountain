@@ -17,6 +17,7 @@ export const GOALS = [
   { id: 'pals', t: 'Bragging rights', d: 'Beat a friend in a race. Ride to a race start while you’re skiing together', of: 1, now: (g, D) => (D.seen.pals ? 1 : 0) },
   { id: 'fly1', t: 'Off you go', d: 'Fly 1 km on a paraglider. The shop has three', of: 1000, unit: 'm', now: (g, D) => D.seen.flew || 0 },
   { id: 'fly2', t: 'Rising air', d: 'Gain 150 m in one flight. Air goes up slopes that face the wind, in the west, and over warm ground', of: 150, unit: 'm', now: (g, D) => D.seen.soar || 0 },
+  { id: 'fly3', t: 'Bullseye', d: 'Fly to a landing target and score 95', of: 95, unit: 'points', now: (g, D) => Math.max(0, ...g.stunts.all.filter((q) => q.kind === 'land').map((q) => g.stunts.best(q) || 0)) },
   { id: 'spin', t: 'Dizzy', d: 'Land a 720', of: 720, unit: '°', now: (g, D) => D.seen.spin || 0 },
   { id: 'grab', t: 'Hold on', d: 'Hold a grab for a full second and land it', of: 1, now: (g, D) => (D.seen.grab ? 1 : 0) },
   { id: 'rails', t: 'Steel nerves', d: 'Ride 5 rails or boxes in one park run', of: 5, now: (g, D) => D.seen.rails || 0 },
@@ -36,4 +37,4 @@ export const GOALS = [
   { id: 'slide', t: 'White thunder', d: 'Outrun an avalanche', of: 1, now: (g, D) => (D.tot.slides ? 1 : 0) },
 ];
 // what each is worth when it is done; the hard ones pay properly
-export const REWARD = { expert: 1500, chain: 1500, skill: 3000, line: 1000, long: 800, fast: 800, pistes: 600, rails: 600, spin: 600, pipe: 600, win: 500, slide: 500, job2: 2000, fly1: 600, fly2: 1500, marm2: 6000, star2: 1500, star3: 5000, far: 800 }, ELSE = 300;
+export const REWARD = { expert: 1500, chain: 1500, skill: 3000, line: 1000, long: 800, fast: 800, pistes: 600, rails: 600, spin: 600, pipe: 600, win: 500, slide: 500, job2: 2000, fly1: 600, fly2: 1500, fly3: 1500, marm2: 6000, star2: 1500, star3: 5000, far: 800 }, ELSE = 300;

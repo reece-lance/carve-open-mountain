@@ -1,5 +1,6 @@
 /* spots.js: where the stunts are, found by searching the whole mountain and riding every one. Each: kind, piste, place, and what one, two and three
    stars take (metres, km/h or points). jump: x, n and which way it points. speed: x, n, heading, half width, piste number and metres down it.
+   land: a target for a paraglider, and the lift to fly from.
    carve: its first and last gate, piste number and metres down it. */
 export const SPOTS = [
   ['jump', "Kilometre Lance", [2235, -1731, -0.3444, 0.9388], [32, 51, 65]],
@@ -42,4 +43,12 @@ export const SPOTS = [
   ['carve', "Refuge", [[2308.1, -3380, -1.19, 12], [2017.3, -3340.2, -1.292, 12], 258, 500], [420, 710, 990]],
   ['carve', "Robert Blanc", [[2444.6, -1507.1, -0.519, 11.4], [2285.9, -1252.7, -0.571, 12], 72, 830], [450, 760, 1060]],
   ['carve', "Arpette", [[28.2, -33.1, -0.838, 12], [-258, 50.5, -1.571, 12], 79, 620], [270, 450, 640]],
+  ['land', "Charmettoger", [-1776, -650, "Charmettoger"], [50, 75, 92]],
+  ['land', "Arc 2000", [2008, -1354, "Lanchettes"], [50, 75, 92]],
+  ['land', "Col de la Chal", [1436, -3070, "Grand Col"], [50, 75, 92]],
+  ['land', "Edelweiss", [732, -1090, "Bois de l'Ours"], [50, 75, 92]],
+  ['land', "Plan des Eaux", [1018, -2234, "Varet"], [50, 75, 92]],
+  ['land', "Arc 1600", [-434, 2298, "Mont-Blanc"], [50, 75, 92]],
+  ['land', "Belvédère", [-258, 648, "Clocheret"], [50, 75, 92]],
+  ['land', "Vallée de l'Arc", [2030, 736, "Droset"], [50, 75, 92]],
 ];
