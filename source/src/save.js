@@ -13,11 +13,14 @@ export function merge(a, b) {
 }
 export const Save = {
   d: fresh(), db: null,
-  load() { try { const t = localStorage.getItem(KEY); if (t) this.d = merge(fresh(), JSON.parse(t)); } catch (e) {} this.join(); },
+  load() { try { const t = localStorage.getItem(KEY); this.had = !!t; if (t) this.d = merge(fresh(), JSON.parse(t)); } catch (e) {} this.join(); },
+  // put on the Home Screen, the game has a cupboard of its own and starts empty. but both can see this shelf, on most phones, so a spare copy is left there
+  async find() { if (this.had || !window.caches) return; try { const c = await caches.open('carve-save'), r = await c.match('save'); if (r) { const o = JSON.parse(await r.text()); if (o && o.d && o.d.v === 1) { this.d = merge(fresh(), o.d); if (o.g) localStorage.setItem('carve.open.ghosts', o.g); this.local(); } } } catch (e) {} },
+  spare() { if (!window.caches || this.st) return; this.st = setTimeout(async () => { this.st = 0; try { const c = await caches.open('carve-save'); await c.put('save', new Response(JSON.stringify({ d: this.d, g: localStorage.getItem('carve.open.ghosts') }))); } catch (e) {} }, 4000); },
   async join() { try { const c = window.claude; if (!c || !c.use) return; const [db, user] = await Promise.all([c.use('db'), c.use('user')]); if (!db || !user) return; const id = await user.id(); if (!id) return; this.db = db; this.id = id; const s = await this.doc().get(); if (s.metadata && s.metadata.fromCache && !s.exists) return; if (s.exists) { const pos = this.used ? this.d.pos : null; this.d = merge(this.d, s.data()); if (pos) this.d.pos = pos; this.local(); if (this.onchange) this.onchange(); } } catch (e) { this.db = null; } },
   doc() { return this.db.doc('data/users/' + this.id + '/open'); },
   local() { try { localStorage.setItem(KEY, JSON.stringify(this.d)); } catch (e) {} },
-  save() { this.used = true; this.d.at = Date.now(); this.local(); clearTimeout(this.t); this.t = setTimeout(() => this.push(), 1500); },
+  save() { this.used = true; this.d.at = Date.now(); this.local(); this.spare(); clearTimeout(this.t); this.t = setTimeout(() => this.push(), 1500); },
   // everything, squeezed into a line of text that can be sent to yourself and put back anywhere
   async code() { const D = this.d, o = { ...D, pos: null }; delete o.net; /* who you are to your friends stays with this phone */ const z = new Response(new Blob([JSON.stringify(o)]).stream().pipeThrough(new CompressionStream('deflate-raw'))), b = new Uint8Array(await z.arrayBuffer()); let t = ''; for (const c of b) t += String.fromCharCode(c); return 'C1' + btoa(t).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, ''); },
   // put one back. nothing is lost by it: the two are joined, and the better of each thing is kept
