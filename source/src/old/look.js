@@ -46,18 +46,19 @@
   const SUN = 'uniform sampler2D tSun; uniform vec4 uSunAt; uniform vec2 uSunSize; uniform float uSunK; float sunny(vec3 p) { vec2 s = texture2D(tSun, (vec2(p.x + uSunAt.y, p.z + uSunAt.z) / uSunAt.x + .5) / uSunSize).rg; return smoothstep(.15, .85, mix(s.x, s.y, uSunK)); }'; // is this spot in the shadow of a mountain?
   G.SUN = SUN;
   const CELL = 16, BIG = { h: 13, reach: 50, kind: 1 }, STREET = { h: 5.4, reach: 25, kind: 2 };
-  G.LAMPS = { BIG, STREET, CELL }; Object.assign(U, { tLamp: { value: null }, uLampK: { value: 0 }, uLampAt: { value: new THREE.Vector4(CELL, 1, 1, 0) } }); { const t = new THREE.DataTexture(new Uint8Array(4), 1, 1); t.needsUpdate = true; U.tLamp.value = t; }
+  G.LAMPS = { BIG, STREET, CELL }; Object.assign(U, { tLamp: { value: null }, uLampK: { value: 0 }, uLampAt: { value: new THREE.Vector4(CELL, 1, 1, 0) }, uTorch: { value: new THREE.Vector4(0, 0, 0, 0) }, uTorchD: { value: new THREE.Vector3(0, 0, -1) } }); { const t = new THREE.DataTexture(new Uint8Array(4), 1, 1); t.needsUpdate = true; U.tLamp.value = t; }
   // what a lamp gives to a spot p that faces n: nothing above the lamp or beyond its reach
-  G.LAMP = `uniform highp sampler2D tLamp; uniform float uLampK; uniform vec4 uLampAt;
+  G.LAMP = `uniform highp sampler2D tLamp; uniform float uLampK; uniform vec4 uLampAt, uTorch; uniform vec3 uTorchD;
+    vec3 torch(vec3 p, vec3 n) { if (uTorch.w < .01) return vec3(0.); vec3 v = uTorch.xyz - p; float l = length(v); v /= l; float c = dot(-v, uTorchD); return vec3(1., .96, .87) * uTorch.w * (.5 * smoothstep(.70, .95, c) + .6 * smoothstep(.90, .99, c)) * (.3 + .7 * max(dot(n, v), 0.)) / (1. + l * l * .006) * smoothstep(.2, 1.2, l); } // the lamp on your helmet
     vec3 lampOf(ivec2 i, vec3 p, vec3 n) {
       ivec2 s = textureSize(tLamp, 0); if (i.x < 0 || i.y < 0 || i.x >= s.x || i.y >= s.y) return vec3(0.); vec4 t = floor(texelFetch(tLamp, i, 0) * 255. + .5); if (t.a < .5) return vec3(0.);
       vec2 c = (vec2(i) + .5) * uLampAt.x - uLampAt.yz + (t.rg - 128.) * .5; vec3 l = vec3(c.x - p.x, mod(t.b * .5 - p.y + 64., 128.) - 64., c.y - p.z);
       float big = t.a < 1.5 ? 1. : 0., R = mix(${STREET.reach}., ${BIG.reach}., big), d2 = dot(l, l), a = max(0., 1. - d2 / (R * R)); l /= sqrt(d2) + .001;
       return mix(vec3(.80, .54, .29), vec3(.86, .83, .76), big) * a * a * (.22 + .78 * max(dot(n, l), 0.)) * smoothstep(-.03, .1, l.y); }
     ivec2 lampCell(vec3 p) { return ivec2(floor((p.xz + uLampAt.yz) / uLampAt.x)); }
-    vec3 lampAt(vec3 p, vec3 n) { return uLampK < .01 ? vec3(0.) : lampOf(lampCell(p), p, n) * uLampK * .74; }
+    vec3 lampAt(vec3 p, vec3 n) { return uLampK < .01 ? vec3(0.) : lampOf(lampCell(p), p, n) * uLampK * .74 + torch(p, n); }
     vec3 lampSoft(vec3 p, vec3 n) { // for the ground, where the join between two pools would show: ask the four squares around
-      if (uLampK < .01) return vec3(0.); ivec2 i = ivec2(floor((p.xz + uLampAt.yz) / uLampAt.x - .5)); return max(max(lampOf(i, p, n), lampOf(i + ivec2(1, 0), p, n)), max(lampOf(i + ivec2(0, 1), p, n), lampOf(i + ivec2(1, 1), p, n))) * uLampK * .62; }`;
+      if (uLampK < .01) return vec3(0.); ivec2 i = ivec2(floor((p.xz + uLampAt.yz) / uLampAt.x - .5)); return max(max(lampOf(i, p, n), lampOf(i + ivec2(1, 0), p, n)), max(lampOf(i + ivec2(0, 1), p, n), lampOf(i + ivec2(1, 1), p, n))) * uLampK * .62 + torch(p, n); }`;
   // for things that are drawn without three.js's own lighting: how much light really falls here. Nothing gets to be bright on its own
   G.LIT = SUN + G.LAMP + ' uniform vec3 uAir, uSunCol; vec3 litAt(vec3 p, float face) { return uAir + uSunCol * face * sunny(p) + lampAt(p, vec3(0., 1., 0.)); }';
   // send the graphics chip only as much of a list as is being used
