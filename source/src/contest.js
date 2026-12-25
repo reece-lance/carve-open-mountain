@@ -2,7 +2,7 @@
    counts. Five others go for it too. The judges only see what is banked: fall over and the chain you were building is gone. */
 import { Save } from './save.js'; import { Purse, num } from './purse.js';
 const G = window.G, A = G.Audio, $ = (i) => document.getElementById(i), { clamp } = G, R = Math.random, nth = (n) => n + (['th', 'st', 'nd', 'rd'][n] || 'th');
-const FEE = [50, 100, 200], PRIZE = [[300, 150, 60], [800, 400, 150], [2000, 1000, 400]], LEVEL = ['Relaxed', 'Quick', 'Expert'], WHO = ['Margaux', 'Bastien', 'Inès', 'Théo', 'Lou'], RANGE = [[90, 420], [320, 1050], [900, 2300]], FALL = [0.24, 0.17, 0.12];
+const FEE = [30, 60, 120], PRIZE = [[150, 75, 30], [400, 200, 80], [1000, 500, 200]], LEVEL = ['Relaxed', 'Quick', 'Expert'], WHO = ['Margaux', 'Bastien', 'Inès', 'Théo', 'Lou'], RANGE = [[12, 60], [50, 160], [150, 360]], FALL = [0.24, 0.17, 0.12];
 const el = (t, c, x) => { const e = document.createElement(t); if (c) e.className = c; if (x !== undefined) e.textContent = x; return e; };
 export class Contest {
   constructor(game) { this.g = game; this.now = null; this.level = 0; $('conx').addEventListener('click', () => { A.fx('tap'); this.stop(); this.g.resume(); }); }

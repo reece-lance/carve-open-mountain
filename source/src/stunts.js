@@ -2,7 +2,7 @@
    to three stars, pays the first time you earn each star, and remembers your best. */
 import * as THREE from 'three'; import { Save } from './save.js'; import { Purse } from './purse.js'; import { Net } from './net.js'; import { SPOTS } from './spots.js'; import { Kicks } from './kicks.js';
 const G = window.G, { clamp } = G, { Shape, M4 } = G, A = G.Audio, $ = (i) => document.getElementById(i), YEL = '#ffc21a', INK = '#17181c', FACE = '"Barlow Condensed","Arial Narrow",sans-serif';
-const PAY = [100, 200, 400], KIND = { speed: { name: 'Speed trap', unit: 'km/h' }, jump: { name: 'Big jump', unit: 'm' }, carve: { name: 'Carve zone', unit: 'points' }, land: { name: 'Landing target', unit: 'points' } }, SEE = 950;
+const PAY = [40, 80, 200], KIND = { speed: { name: 'Speed trap', unit: 'km/h' }, jump: { name: 'Big jump', unit: 'm' }, carve: { name: 'Carve zone', unit: 'points' }, land: { name: 'Landing target', unit: 'points' } }, SEE = 950;
 export const SHAPES = SPOTS.filter((q) => q[0] === 'jump').map(([, , [x, n, ux, un]]) => ({ x, n, ux, un, H: 2.8, R: 14, T: 1.4, E: 4.5, w: 3.4 }));
 export const kickers = () => new Kicks(SHAPES);
 
@@ -89,7 +89,7 @@ export class Stunts {
   }
   fail(q, why) { this.res = { q, text: why, bad: true, left: 2.6, stars: 0 }; }
   result(q, v) {
-    v = q.kind === 'jump' ? Math.round(v * 10) / 10 : Math.round(v); const D = (Save.d.stunt = Save.d.stunt || {}), old = D[q.key] || 0, was = this.stars(q, old), now = this.stars(q, v); let pay = 0; for (let i = was; i < now; i++) pay += PAY[i]; const best = v > old; if (best && old && !pay && v > old * 1.03) pay = 40;
+    v = q.kind === 'jump' ? Math.round(v * 10) / 10 : Math.round(v); const D = (Save.d.stunt = Save.d.stunt || {}), old = D[q.key] || 0, was = this.stars(q, old), now = this.stars(q, v); let pay = 0; for (let i = was; i < now; i++) pay += PAY[i]; const best = v > old; if (best && old && !pay && v > old * 1.03) pay = 15;
     if (best) D[q.key] = v; if (pay) Purse.earn(pay); if (best) Save.save(); this.res = { q, text: this.say(q, v), stars: now, pay, best: best && old > 0, left: 3.6 }; if (now > was) { this.paint(q); A.fx('win'); } else A.fx(now ? 'star' : 'gate', now); if (pay) A.fx('coin'); if (now && best) { const f = this.g.friends; if (f && f.on) Net.tell('stunt', { k: q.key, v }, f.ids); }
   }
   // a friend has just done something worth hearing about

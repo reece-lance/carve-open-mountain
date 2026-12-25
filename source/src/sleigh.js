@@ -42,6 +42,6 @@ export class Sleigh {
     }
     const B = this.box; if (!B) return; B.t += dt; if (!B.down) { const f = clamp(B.t / 4.2, 0, 1), e = 1 - (1 - f) ** 1.6; this.gift.position.set(lerp(B.x0, B.x, smooth(0, 1, f)), lerp(B.y0, B.y, f * f * 0.35 + e * 0.65), -lerp(B.n0, B.n, smooth(0, 1, f))); this.gift.rotation.set(Math.sin(B.t * 2.2) * 0.35 * (1 - f), B.yaw + B.t * 1.2 * (1 - f), Math.cos(B.t * 1.9) * 0.3 * (1 - f)); this.gift.visible = true; this.dust(this.gift.position.x, this.gift.position.y + 0.6, this.gift.position.z, 2, 1.2, 0.6); if (f >= 1) { B.down = true; B.t = 0; g.spray.burst(B.x, B.y, -B.n, 34, 3, 0.4); A.fx('land', 5); } return; }
     if (B.t > 420) { this.box = null; this.gift.visible = false; return; } if ((B.g = (B.g || 0) - dt) < 0) { B.g = 0.15; const h = R(); this.dust(B.x, B.y + 0.6 + h * h * 9, -B.n, 1, 1.3 - h, 0.6); }
-    if (play && !g.me.ride && Math.hypot(B.x - s.x, B.n - s.n) < 2.8 && s.y - B.y < 3) { const pay = 10 * Math.round((15 + R() * 25)); this.box = null; this.gift.visible = false; Purse.earn(pay); A.fx('win'); A.fx('coin'); g.spray.confetti(B.x, B.y + 1.5, -B.n, 70); g.say('Merry Christmas', `${num(pay)} to spend. No idea who that was`); }
+    if (play && !g.me.ride && Math.hypot(B.x - s.x, B.n - s.n) < 2.8 && s.y - B.y < 3) { const pay = 10 * Math.round(6 + R() * 9); this.box = null; this.gift.visible = false; Purse.earn(pay); A.fx('win'); A.fx('coin'); g.spray.confetti(B.x, B.y + 1.5, -B.n, 70); g.say('Merry Christmas', `${num(pay)} to spend. No idea who that was`); }
   }
 }

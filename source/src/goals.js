@@ -22,9 +22,9 @@ export const GOALS = [
   { id: 'grab', t: 'Hold on', d: 'Hold a grab for a full second and land it', of: 1, now: (g, D) => (D.seen.grab ? 1 : 0) },
   { id: 'rails', t: 'Steel nerves', d: 'Ride 5 rails or boxes in one park run', of: 5, now: (g, D) => D.seen.rails || 0 },
   { id: 'pipe', t: 'Above the lip', d: 'Get 4 m out of the halfpipe', of: 4, unit: 'm', now: (g, D) => Math.floor((D.seen.pipe || 0) * 10) / 10 },
-  { id: 'line', t: 'Park rat', d: 'Bank a chain of 1,500 in the snow park', of: 1500, now: (g, D) => D.park || 0 },
-  { id: 'chain', t: 'Unbroken', d: 'Bank a chain of 2,500 anywhere. Crash and you lose it', of: 2500, now: (g, D) => D.tot.chain || 0 },
-  { id: 'skill', t: 'Style counts', d: 'Earn 50,000 skill points in all', of: 50000, now: (g, D) => D.tot.skill || 0 },
+  { id: 'line', t: 'Park rat', d: 'Bank a chain of 250 in the snow park', of: 250, now: (g, D) => D.park || 0 },
+  { id: 'chain', t: 'Unbroken', d: 'Bank a chain of 400 anywhere. Crash and you lose it', of: 400, now: (g, D) => D.tot.chain || 0 },
+  { id: 'skill', t: 'Style counts', d: 'Earn 10,000 points from skills in all', of: 10000, now: (g, D) => D.tot.skill || 0 },
   { id: 'tiles', t: 'On the tiles', d: 'Ski over 3 different roofs. Look for snow banked up behind a chalet', of: 3, now: (g, D) => D.seen.roofs || 0 },
   { id: 'marm1', t: 'What was that?', d: (g) => 'Find 3 of the golden marmots hidden off the pistes. They whistle when you’re near. ' + g.finds.clue(), of: 3, now: (g) => g.finds.count },
   { id: 'marm2', t: 'Marmot whisperer', d: 'Find 25 golden marmots. Ten of them win you a hat', of: 25, now: (g) => g.finds.count },
@@ -53,4 +53,4 @@ export const GOALS = [
   { id: 'slide', t: 'White thunder', d: 'Outrun an avalanche', of: 1, now: (g, D) => (D.tot.slides ? 1 : 0) },
 ];
 // what each is worth when it is done; the hard ones pay properly
-export const REWARD = { expert: 1500, chain: 1500, skill: 3000, line: 1000, long: 800, fast: 800, pistes: 600, rails: 600, spin: 600, pipe: 600, win: 500, slide: 500, job2: 2000, fly1: 600, fly2: 1500, fly3: 1500, torch: 600, cup1: 1500, cup2: 4000, sled2: 1500, sled3: 800, marm2: 6000, star2: 1500, star3: 5000, far: 800 }, ELSE = 300;
+export const REWARD = { expert: 700, chain: 700, skill: 1350, line: 450, long: 350, fast: 350, pistes: 250, rails: 250, spin: 250, pipe: 250, win: 200, slide: 200, job2: 900, fly1: 250, fly2: 700, fly3: 700, torch: 250, cup1: 700, cup2: 1800, sled2: 700, sled3: 350, marm2: 2700, star2: 700, star3: 2250, far: 350 }, ELSE = 100;

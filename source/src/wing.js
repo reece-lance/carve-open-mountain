@@ -20,6 +20,8 @@ export class Wing {
   open() {
     if (!this.can()) return; const g = this.g, s = g.me.s, v = Math.hypot(s.vx, s.vn); this.now = { m: this.mine.m, v: clamp(v, 8, 20), yaw: v > 1 ? Math.atan2(s.vx, s.vn) : s.yaw, bank: 0, vs: Math.max(s.vy, 4.4), t: 0, x0: s.x, n0: s.n, y0: s.y, far: 0, up: 0, lift: 0 }; this.mesh.geometry = cut(Save.d.wing); Object.assign(s, { air: true, airT: 0.3, spin: 0, spinV: 0, flip: 0, flipV: 0, grab: false, sw: 0, pitch: 0, roof: null, foot: 0, po: 0, poling: false, stride: 0, flap: 0, flapping: false }); g.stunts.drop(); A.fx('jump'); A.fx('duck'); g.cam.pos = g.cam.pos || null; if (!Save.d.seen.wing) { Save.d.seen.wing = 1; g.say('You’re flying', 'Steer to turn, pull back to slow down and land'); } if (g.friends.on) g.friends.t = 0;
   }
+  // open above you in the shop
+  show(P) { const id = this.preview; if (!id || this.now) { if (this.shown) { this.shown = false; if (!this.now) this.mesh.visible = false; } return 0; } this.shown = true; this.sway = (this.sway || 0) + 0.016; this.mesh.geometry = cut(id); const y = P.y + 2.4; this.place(this.mesh, { x: P.x, y, n: P.n }, P.yaw, Math.sin(this.sway * 0.8) * 0.05, 0); return 2.4; }
   drop() { this.now = null; this.mesh.visible = false; }
   // how fast the air itself is going up here
   air(x, n, y) {

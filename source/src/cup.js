@@ -1,6 +1,6 @@
 /* cup.js: the Les Arcs Cup. Six races against the same four people, with points for every place, and something to wear if you win. */
 import { Save } from './save.js'; import { Purse, num } from './purse.js';
-const G = window.G, A = G.Audio, $ = (i) => document.getElementById(i), nth = (n) => n + (['th', 'st', 'nd', 'rd'][n] || 'th'), POINTS = [100, 80, 60, 50, 45], NAMES = ['You', 'Margaux', 'Bastien', 'Inès', 'Théo'], ROUNDS = 6, FEE = [100, 200, 400], PRIZE = [[900, 450, 200], [2200, 1100, 500], [5000, 2400, 1100]], LEVEL = ['Relaxed', 'Quick', 'Expert'];
+const G = window.G, A = G.Audio, $ = (i) => document.getElementById(i), nth = (n) => n + (['th', 'st', 'nd', 'rd'][n] || 'th'), POINTS = [100, 80, 60, 50, 45], NAMES = ['You', 'Margaux', 'Bastien', 'Inès', 'Théo'], ROUNDS = 6, FEE = [50, 100, 200], PRIZE = [[450, 220, 100], [1100, 550, 250], [2600, 1200, 550]], LEVEL = ['Relaxed', 'Quick', 'Expert'];
 const el = (t, c, x) => { const e = document.createElement(t); if (c) e.className = c; if (x !== undefined) e.textContent = x; return e; };
 export class Cup {
   constructor(game) { this.g = game; this.live = false; }

@@ -1,7 +1,7 @@
 /* daily.js: the race of the day. A new course every morning, worked out from the date alone, so that everybody in the world who opens the
    game that day gets exactly the same one. It pays once a day, and more for every day in a row. */
 import { Save } from './save.js'; import { Purse, num } from './purse.js';
-const G = window.G, { lerp, clamp } = G, A = G.Audio, $ = (i) => document.getElementById(i), DAY = 864e5, MON = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'], TITLE = 'Race of the day', PLACE = [300, 150, 75], TIMES = [0.6, 1, 1.6], time = (t) => (t >= 60 ? Math.floor(t / 60) + ':' + (t % 60).toFixed(2).padStart(5, '0') : t.toFixed(2)), el = (t, c, x) => { const e = document.createElement(t); if (c) e.className = c; if (x !== undefined) e.textContent = x; return e; };
+const G = window.G, { lerp, clamp } = G, A = G.Audio, $ = (i) => document.getElementById(i), DAY = 864e5, MON = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'], TITLE = 'Race of the day', PLACE = [160, 80, 40], TIMES = [0.6, 1, 1.6], time = (t) => (t >= 60 ? Math.floor(t / 60) + ':' + (t % 60).toFixed(2).padStart(5, '0') : t.toFixed(2)), el = (t, c, x) => { const e = document.createElement(t); if (c) e.className = c; if (x !== undefined) e.textContent = x; return e; };
 export const today = () => { const d = new Date(); return Math.round(Date.UTC(d.getFullYear(), d.getMonth(), d.getDate()) / DAY); };
 export class Daily {
   constructor(game) { this.g = game; this.c = null; this.at = 0; const m = /[?&]day=(\d+)/.exec(location.search); this.fake = m ? +m[1] : 0; }
@@ -32,7 +32,7 @@ export class Daily {
     } return null;
   }
   /* ---------- the top of the races card ---------- */
-  pay(row) { return 200 + 50 * Math.min(row, 7); }
+  pay(row) { return 100 + 25 * Math.min(row, 7); }
   card() {
     const c = this.set(), box = $('daybox'); box.textContent = ''; box.hidden = !c; if (!c) return; const r = this.row, b = this.g.maker.best(c), M = this.g.M, K = ['a green', 'a blue', 'a red', 'a black'][this.on ? this.on.d : 1]; box.append(el('h3', '', c.name), el('p', '', `${Math.round(c.end / 10) * 10} m down ${this.on ? this.on.title : 'the mountain'}, ${K}. ${c.gates.length} gates, and a new one tomorrow.`)); box.append(el('p', '', this.done ? `Done for today${b ? ' in ' + time(b) : ''}. ${r > 1 ? `That’s ${r} days in a row.` : 'Come back tomorrow for two in a row.'}` : `${num(this.pay(r + 1))} for finishing, and up to ${num(PLACE[0] * TIMES[2])} more for a place.${r ? ` ${r} ${r === 1 ? 'day' : 'days in a row'} so far.` : ''}`)); const row = el('div', 'row'), s = this.g.me.s, cost = Purse.trip(s, c.start.x, c.start.n, M.h(c.start.x, c.start.n) - s.y), go = el('button', 'btn' + (this.done ? '' : ' pale'), cost > Purse.has ? `${num(cost)} to go` : cost ? `Go for ${num(cost)}` : 'Go'), send = el('button', 'btn', b ? 'Send your time' : 'Send');
     go.addEventListener('click', () => { A.wake(); if (!Purse.pay(cost)) return A.fx('miss'); A.fx(cost ? 'coin' : 'tap'); this.g.maker.go(c); }); send.addEventListener('click', () => { A.fx('tap'); this.g.maker.send(c); }); row.append(go, send); box.append(row);

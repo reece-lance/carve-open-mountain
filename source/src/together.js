@@ -1,7 +1,7 @@
 /* together.js: racing your friends. One asks, the others say yes, and everybody starts on the same count on the same course. Each phone
    times its own rider, and tells the rest when they are over the line. */
 import { Net } from './net.js'; import { Save } from './save.js'; import { Purse, num } from './purse.js';
-const G = window.G, A = G.Audio, { clamp } = G, $ = (i) => document.getElementById(i), PRIZE = [170, 90, 50, 30], WAIT = 20;
+const G = window.G, A = G.Audio, { clamp } = G, $ = (i) => document.getElementById(i), PRIZE = [100, 55, 30, 15], WAIT = 20;
 const time = (t) => (t >= 60 ? Math.floor(t / 60) + ':' + (t % 60).toFixed(2).padStart(5, '0') : t.toFixed(2)), nth = (n) => n + (['th', 'st', 'nd', 'rd'][n] || 'th');
 export class Together {
   constructor(game) { this.g = game; this.st = null; $('dareyes').addEventListener('click', () => { A.wake(); A.fx('tap'); this.yes(); }); $('dareno').addEventListener('click', () => { A.fx('tap'); this.no(); }); }

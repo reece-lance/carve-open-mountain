@@ -14,6 +14,6 @@ export const Purse = {
   fare(l) { return l.kind === 'magic_carpet' ? 5 : Math.round((12 + Math.max(0, l.yb - l.ya) / 16 + (l.air === 3 ? 15 : l.air === 2 ? 5 : 0)) / 5) * 5; },
   trip(s, x, n, up) { return clamp(Math.round((45 + Math.hypot(x - s.x, n - s.n) / 70 + Math.max(0, up) / 14) / 10) * 10, 50, 200); },
   // a race pays by level and place, more on a longer course and much more the first time you win it at that level
-  prize(place, level, len, first, again) { return Math.round((([90, 180, 380][level] || 90) * ([1, 0.5, 0.28, 0.1][place - 1] || 0) * clamp(len / 1400, 0.6, 1.35) * (first ? 2.5 : 1) * Math.max(0.3, 0.75 ** again)) / 5) * 5; },
-  piste: { green: 20, blue: 30, red: 50, black: 80 },
+  prize(place, level, len, first, again) { return Math.round((([50, 110, 240][level] || 50) * ([1, 0.5, 0.28, 0.1][place - 1] || 0) * clamp(len / 1400, 0.6, 1.35) * (first ? 2 : 1) * Math.max(0.3, 0.75 ** again)) / 5) * 5; },
+  piste: { green: 10, blue: 15, red: 25, black: 40 },
 };

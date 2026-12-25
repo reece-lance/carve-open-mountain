@@ -41,13 +41,13 @@ export const BOARDS = [
 ].map(gear('board'));
 // paragliders. v: cruising speed, fast: with the stick pushed forward, sink: metres a second it loses in still air
 export const WINGS = [
-  { id: 'w-breeze', name: 'Breeze', price: 2500, kind: 'wing', c: ['#ff7a1f', '#fff4e2'], m: { v: 10.5, fast: 15.5, sink: 1.6, turn: 1 }, what: 'Slow, steady and forgiving. Goes about six metres forward for every one down.' },
-  { id: 'w-swift', name: 'Swift', price: 7000, kind: 'wing', c: ['#1f8fe0', '#eafcff'], m: { v: 12.5, fast: 21, sink: 1.6, turn: 1.35 }, what: 'Quick, and turns on a sixpence. The one for following a slope a few metres up.' },
-  { id: 'w-condor', name: 'Condor', price: 14000, kind: 'wing', c: ['#17181c', '#ffc21a'], m: { v: 12, fast: 18.5, sink: 1.15, turn: 1.05 }, what: 'Long and thin. Goes ten metres for every one down, and climbs on almost nothing.' },
+  { id: 'w-breeze', name: 'Breeze', price: 2500, kind: 'wing', c: ['#ff7a1f', '#fff4e2'], m: { v: 10.5, fast: 15.5, sink: 1.6, turn: 1 }, sort: 'The easy one', what: 'A paraglider that packs into your rucksack. Slow, steady and forgiving. Get some speed up, tap the wing button and you’re flying.' },
+  { id: 'w-swift', name: 'Swift', price: 7000, kind: 'wing', c: ['#1f8fe0', '#eafcff'], m: { v: 12.5, fast: 21, sink: 1.6, turn: 1.35 }, sort: 'The fast one', what: 'A paraglider for speed. Quick, and turns on a sixpence. The one for following a slope a few metres up.' },
+  { id: 'w-condor', name: 'Condor', price: 14000, kind: 'wing', c: ['#17181c', '#ffc21a'], m: { v: 12, fast: 18.5, sink: 1.15, turn: 1.05 }, sort: 'The far one', what: 'A paraglider for distance. Goes ten metres for every one down, and climbs on almost nothing.' },
 ];
 export const SLEDS = [{ id: 'm-trail', name: 'Snowmobile', price: 18000, kind: 'sled', c: ['#16181d', '#8bd12e'], what: 'Your own, wherever you are. Stand still and tap its button, and never pay to hire one again. You can hire one for 150 outside any village.' }];
 const DOG = 'She runs down beside you, rides the chairlift next to you, sniffs out golden marmots and digs you out of avalanches twice as fast. Tap her again to leave her at home.';
-export const DOGS = [{ id: 'd-collie', name: 'Réglisse', price: 8000, kind: 'dog', c: ['#17171c', '#f0ede6'], what: 'A border collie. ' + DOG }, { id: 'd-golden', name: 'Miel', price: 8000, kind: 'dog', c: ['#b9752c', '#e9bf80'], what: 'A golden retriever. ' + DOG }, { id: 'd-husky', name: 'Brume', price: 8000, kind: 'dog', c: ['#4a4f59', '#f3f3f1'], what: 'A husky. ' + DOG }];
+export const DOGS = [{ id: 'd-collie', name: 'Réglisse', price: 8000, kind: 'dog', sort: 'Border collie', c: ['#17171c', '#f0ede6'], what: 'A border collie. ' + DOG }, { id: 'd-golden', name: 'Miel', price: 8000, kind: 'dog', sort: 'Golden retriever', c: ['#b9752c', '#e9bf80'], what: 'A golden retriever. ' + DOG }, { id: 'd-husky', name: 'Brume', price: 8000, kind: 'dog', sort: 'Husky', c: ['#4a4f59', '#f3f3f1'], what: 'A husky. ' + DOG }];
 export const ALL = new Map([...OUTFITS, ...HATS, ...GOGGLES, ...SKIS, ...BOARDS, ...WINGS, ...SLEDS, ...DOGS].map((g) => [g.kind === 'kit' ? 'k-' + g.id : g.id, g]));
 export const keyOf = (g) => (g.kind === 'kit' ? 'k-' + g.id : g.id);
 // the numbers ride.js works with, for one pair of skis or board

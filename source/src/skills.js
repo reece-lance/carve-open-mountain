@@ -2,7 +2,7 @@
    chain is yours once a few seconds pass without another, and a crash loses all of it. In the snow park everything counts double. */
 import { Save } from './save.js';
 import { Purse } from './purse.js';
-const A = window.G.Audio, { clamp } = window.G, $ = (i) => document.getElementById(i), HOLD = 4.5, MOST = 6, WORTH = 0.12, STALE = 75, num = (v) => Math.round(v).toLocaleString('en-GB');
+const A = window.G.Audio, { clamp } = window.G, $ = (i) => document.getElementById(i), HOLD = 4.5, STEPS = [1.6, 4, 8, 14] /* how much variety x2, x3, x4 and x5 take */, WORTH = 0.035, STALE = 75, mult = (up) => 1 + STEPS.filter((q) => up >= q).length, num = (v) => Math.round(v).toLocaleString('en-GB');
 
 // skills you hold: when it counts, how long before it does, points a second, and how much it pushes the multiplier
 const HELD = [
@@ -27,19 +27,19 @@ export class Skills {
     if (this.g.mode !== 'play' || this.g.me.s.down > 0) return; const C = this.c || (this.c = { pts: 0, up: 0, left: HOLD, n: 0, park: 0, seen: {} }), n = (C.seen[key] = (C.seen[key] || 0) + 1), park = this.park; pts *= WORTH * this.use(key, Math.min(1, 0.4 + push * 0.6)) * (park ? 2 : 1);
     pts = Math.max(1, Math.round(pts)); const x = this.x; C.pts += pts; C.n++; if (park) C.park += pts; C.up += push * [0, 0.8, 0.45, 0.2, 0.1, 0.04][Math.min(5, n)]; /* it takes variety to push the multiplier up */ C.left = HOLD; if (this.x > x) A.fx('star', this.x - 2); else if (!quiet) A.fx('tap'); this.tell(name, pts, park);
   }
-  get x() { return this.c ? Math.min(MOST, 1 + Math.floor(this.c.up)) : 1; }
+  get x() { return this.c ? mult(this.c.up) : 1; }
   tell(name, pts, park) { this.say = { name, pts, park, live: false }; this.sayT = this.t + 2.4; this.popped = true; }
   // the chain is safe: it goes on your total
   bank() {
-    const C = this.c; this.drop(); if (!C) return; if (this.g.contest) this.g.contest.got(Math.round(C.pts * this.xOf(C))); const n = Math.round(C.pts * this.xOf(C) * (this.g.apres && this.g.apres.warm > 0 ? 1.25 : 1)), T = Save.d.tot; if (n < 5) return; T.skill = (T.skill || 0) + n; Purse.earn(n); const best = n > (T.chain || 0); if (best) T.chain = n; if (n < 15) { Save.save(); return; } /* small change: straight in the pocket */ if (C.park > C.pts / 2 && n > (Save.d.park || 0)) Save.d.park = n; if (this.g.line) this.g.line.pts += n; Save.save(); A.fx(n >= 150 ? (best && n > 400 ? 'win' : 'trick') : 'coin', 2); this.end = { k: 'bank', n, note: best && n >= 150 ? 'Best chain yet' : 'Banked' }; this.endT = this.t + 1.9; this.popped = true;
+    const C = this.c; this.drop(); if (!C) return; if (this.g.contest) this.g.contest.got(Math.round(C.pts * this.xOf(C))); const n = Math.round(C.pts * this.xOf(C) * (this.g.apres && this.g.apres.warm > 0 ? 1.25 : 1)), T = Save.d.tot; if (n < 2) return; T.skill = (T.skill || 0) + n; Purse.earn(n); const best = n > (T.chain || 0); if (best) T.chain = n; if (n < 6) { Save.save(); return; } /* small change: straight in the pocket */ if (C.park > C.pts / 2 && n > (Save.d.park || 0)) Save.d.park = n; if (this.g.line) this.g.line.pts += n; Save.save(); A.fx(n >= 60 ? (best && n > 150 ? 'win' : 'trick') : 'coin', 2); this.end = { k: 'bank', n, note: best && n >= 60 ? 'Best chain yet' : 'Banked' }; this.endT = this.t + 1.9; this.popped = true;
   }
-  xOf(C) { return Math.min(MOST, 1 + Math.floor(C.up)); }
-  lose() { let C = this.c, live = 0; for (const h of this.held.values()) if (h.t > h.H.min) live += h.pts; const n = C ? (C.pts + live) * this.xOf(C) : 0; this.drop(); if (n < 5) return; A.fx('lose'); this.end = { k: 'lost', n, note: 'Lost' }; this.endT = this.t + 2.2; this.popped = true; }
+  xOf(C) { return mult(C.up); }
+  lose() { let C = this.c, live = 0; for (const h of this.held.values()) if (h.t > h.H.min) live += h.pts; const n = C ? (C.pts + live) * this.xOf(C) : 0; this.drop(); if (n < 3) return; A.fx('lose'); this.end = { k: 'lost', n, note: 'Lost' }; this.endT = this.t + 2.2; this.popped = true; }
   drop() { this.c = null; this.held.clear(); this.say = null; }
   step(dt) {
     const g = this.g, s = g.me.s, v = Math.hypot(s.vx, s.vn); this.t += dt; if (s.down > 0 || s.rise > 0) return; const two = this.c || this.held.size ? (this.park ? 2 : 1) : 1; let live = null;
     for (const H of HELD) { let h = this.held.get(H.k); const on = H.on(g, s, v), side = H.swap ? H.swap(s) : 0; if (h && (!on || (side && side !== h.side))) { if ((h.out = (h.out || 0) + dt) > (on ? 0 : 0.25)) { this.held.delete(H.k); if (h.t >= H.min) this.add(H.name ? H.name(h) : H.k, h.pts / two / WORTH / h.k, H.push + Math.min(0.5, h.t * 0.06), H.k, true); h = null; } } else if (h) h.out = 0;
-      if (on && !h) { h = { H, t: 0, pts: 0, side, top: 0 }; this.held.set(H.k, h); } if (!h || h.out) continue; h.t += dt; h.top = Math.max(h.top, v); h.pts += H.rate(v) * WORTH * (h.k === undefined ? (h.k = this.fresh(H.k).k) : h.k) * dt * two; if (h.t >= H.min && !live) live = h; }
+      if (on && !h) { h = { H, t: 0, pts: 0, side, top: 0 }; this.held.set(H.k, h); } if (!h || h.out) continue; h.t += dt; h.top = Math.max(h.top, v); h.pts += H.rate(v) * (7 / (7 + h.t)) /* holding on to one thing pays less and less */ * WORTH * (h.k === undefined ? (h.k = this.fresh(H.k).k) : h.k) * dt * two; if (h.t >= H.min && !live) live = h; }
     this.live = live; if (this.c) { if (live || s.air || s.rail || s.pipe) this.c.left = Math.max(this.c.left, live ? HOLD : 1.6); else { this.c.left -= dt; if (this.c.left <= 0) this.bank(); } }
     this.close(s, v);
   }
@@ -56,8 +56,10 @@ export class Skills {
     const g = this.g, s = g.me.s; if (k === 'crash') return this.lose();
     if (k === 'rail') this.add((a.slid ? 'Slide' : a.kind === 'box' ? 'Box' : 'Rail') + (a.on ? `, ${a.on * 180}° on` : ''), 90 + a.len * 16 + (a.slid ? 80 : 0) + a.on * 90, 1, a.slid ? 'slide' : a.kind); else if (k === 'pipe') { if (a > 0.4) this.add(`${a.toFixed(1)} m out of the pipe`, 60 + a * 110, 1, 'pipe'); } else if ((k === 'rope' || k === 'line') && s.duck && Math.hypot(s.vx, s.vn) > 5) this.add('Under the rope', 90, 0.5); else if (k === 'roof') this.add('On the roof', 250, 1);
   }
-  trick(w, a, grab) { const n = a.halves * 110 + a.flips * 260 + a.air * 70 + grab * 130 + (a.clean ? 40 : 0); this.add(w.join(' and '), n, 1 + (a.flips > 1 || a.halves > 3 ? 1 : 0), w.join().toLowerCase()); }
-  air(t) { if (t > 0.95) this.add(t > 2.4 ? 'Huge air' : t > 1.5 ? 'Big air' : 'Air', t * 80, t > 1.5 ? 0.7 : 0.4, 'air'); }
+  // a trick is worth what the jump was worth. a hop on the spot lasts about a second and is worth next to nothing, however much you spin; off a big kicker you get the lot
+  big(t) { return 0.04 + 0.96 * clamp((t - 1.05) / 1.1, 0, 1) ** 1.2; }
+  trick(w, a, grab) { const n = a.halves * 110 + a.flips * 260 + a.air * 70 + grab * 130 + (a.clean ? 40 : 0), b = this.big(a.air), k = b < 0.35 ? this.use('hop', 1) : 1; this.add(w.join(' and '), n * b * k, (1 + (a.flips > 1 || a.halves > 3 ? 1 : 0)) * Math.max(0.05, b), w.join().toLowerCase()); }
+  air(t) { if (t > 1.25) this.add(t > 2.4 ? 'Huge air' : t > 1.6 ? 'Big air' : 'Air', (t - 0.9) * 120, t > 1.6 ? 0.7 : 0.3, 'air'); }
   /* ---------- on the screen ---------- */
   draw() {
     const e = this.el || (this.el = { box: $('skill'), pts: $('skpts'), x: $('skx'), bar: $('skbar'), name: $('skname'), hud: $('hud') }), S = this.shown, g = this.g, set = (k, el, t) => { if (S[k] !== t) { S[k] = t; el.textContent = t; } }; if (this.g.me.caught && (this.c || this.held.size)) this.lose();
