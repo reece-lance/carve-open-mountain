@@ -289,7 +289,7 @@
       this.root = new THREE.Group(); this.tilt = new THREE.Group(); this.root.add(this.tilt); // root: where and which way. tilt: flips and spins about the middle
       this.setKit(kitId, hat);
       this.J = Array.from({ length: NB }, () => V(0, 0, 0)); this.Q = Array.from({ length: NB }, () => new THREE.Quaternion());
-      this.a = { crouch: 0.3, lean: 0, tuck: 0, brake: 0, air: 0, land: 0, turn: 0, grab: 0, cheer: 0, flare: 0, fall: 0, gap: 0, pole: 0, wave: 0, look: 0 };
+      this.hello = 0; this.a = { crouch: 0.3, lean: 0, tuck: 0, brake: 0, air: 0, land: 0, turn: 0, grab: 0, cheer: 0, flare: 0, fall: 0, gap: 0, pole: 0, wave: 0, look: 0 };
       this.t = Math.random() * 10; this.switchA = 0;
       scene.add(this.root);
     }
@@ -331,7 +331,7 @@
       a.duck = damp(a.duck || 0, s.duck && !s.air && !busy ? 1 : 0, s.duck ? 15 : 7, dt); // under a rope
       a.wave = damp(a.wave, s.air && s.flail && !busy ? 1 : 0, 9, dt); // arms going round: this one is not going to be landed
       a.look = s.look || 0; a.sit = damp(a.sit || 0, s.sit ? 1 : 0, 8, dt);
-      a.flare = damp(a.flare, s.flare && !(s.down > 0) ? 1 : 0, 5, dt); /* a torch held up in one hand */
+      if (s.flare) this.hello = s.flare > 1 ? 1 : 0; a.flare = damp(a.flare, s.flare && !(s.down > 0) ? 1 : 0, 5, dt); /* a torch held up in one hand */
       a.cheer = damp(a.cheer, s.done && s.speed < 9 && s.happy ? 1 : 0, 4, dt);
       const skate = 0;
       a.pole = damp(a.pole, skate, 5, dt);
@@ -376,7 +376,7 @@
     wild(hand, d, shoulder) {
       const a = this.a;
       if (a.wave > 0.01) hand.lerp(tv.set(d * 0.52, shoulder.y + 0.42 * Math.sin(this.t * 15 + d), shoulder.z + 0.42 * Math.cos(this.t * 15 + d) * d), a.wave * 0.9);
-      if (a.flare > 0.01 && d > 0) hand.lerp(tv.set(0.4, shoulder.y + 0.3, shoulder.z - 0.22), a.flare);
+      if (a.flare > 0.01 && d > 0) hand.lerp(tv.set(0.4 + this.hello * Math.sin(this.t * 11) * 0.17, shoulder.y + 0.3 + this.hello * 0.1, shoulder.z - 0.22), a.flare);
       if (a.cheer > 0.01) hand.lerp(tv.set(d * (0.42 + 0.06 * Math.sin(this.t * 9 + d)), shoulder.y + 0.46 + 0.05 * Math.sin(this.t * 9), -0.06), a.cheer);
       if (a.fall > 0.01) hand.lerp(tv.set(d * (0.5 + 0.2 * Math.sin(this.t * 14 + d * 2)), shoulder.y + 0.3 * Math.cos(this.t * 12 + d), -0.1 + 0.3 * Math.sin(this.t * 11)), a.fall);
     }
