@@ -44,7 +44,7 @@ export class Torches {
     }
     // in the line with them?
     const going = Math.hypot(s.vx, s.vn) > 1.5, ok = play && !g.me.ride && !g.wing.now && !g.sled.now && !(s.down > 0); if (!N.out && !this.mine && ok && near < 22 && going) { this.with += dt; if (this.with > 3) { this.mine = true; A.fx('gate', 2); g.say('Torchlit descent', 'You’ve got a torch. Stay with them to the bottom'); } } else if (!this.mine) this.with = Math.max(0, this.with - dt); if (this.mine && near > 90) this.mine = false;
-    if (!N.told && play && ok && !g.jobs.now) { const q = P.at(run, Math.min(L, N.lead)), d = Math.hypot(q.x - s.x, q.n - s.n); if (N.k > 2 && (d < 700 || !Save.d.seen.torches)) { N.told = true; Save.d.seen.torches = 1; g.say('Torchlit descent', `The ski school is coming down ${run.title || run.name} to ${N.home}. Look for the red lights`); } }
+    if (!N.told && play && ok && !g.jobs.now) { const q = P.at(run, Math.min(L, N.lead)), d = Math.hypot(q.x - s.x, q.n - s.n); if (N.k > 2 && (d < 700 || !Save.d.seen.torches)) { N.told = true; Save.d.seen.torches = 1; g.say('Torchlit descent', `The ski school is coming down ${run.title || run.name === N.home ? '' : run.title || run.name + ' '}to ${N.home}. Look for the red lights`); } }
     if (this.mine && !N.paid && N.lead - 10 * GAP > L && near < 45) { N.paid = true; Save.d.seen.torch = (Save.d.seen.torch || 0) + 1; Purse.earn(PAY); Save.save(); A.fx('win'); A.fx('coin'); g.say('Home by torchlight', `${PAY} to spend`); const F = g.festive; if (F && F.on) for (let i = 0; i < 4; i++) F.launch(N.x + (R() - 0.5) * 90, N.n + (R() - 0.5) * 90, i * 0.7); }
     this.paint(lit, dt);
   }
