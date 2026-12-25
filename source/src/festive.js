@@ -1,11 +1,11 @@
 /* festive.js: December and the first week of January. A lit tree in every village with something under it for you, and fireworks over
    the rooftops once it is dark. */
-import * as THREE from 'three'; import { Save } from './save.js'; import { Purse } from './purse.js';
+import * as THREE from 'three'; import { Save } from './save.js'; import { Purse } from './purse.js'; import { Sleigh } from './sleigh.js';
 const G = window.G, { clamp, smooth } = G, { Shape, M4 } = G, A = G.Audio, U = G.U, V = (x, y, z) => new THREE.Vector3(x, y, z), R = Math.random;
 const WHERE = ['Arc 1600', 'Arc 1800', 'Arc 1950', 'Arc 2000', 'Vallandry', 'Plan Peisey', 'Charmettoger'], GIFT = 300, TALL = 13, SPARKS = 7200, INKS = ['#ff4b3e', '#ffd45c', '#5ad1ff', '#8dff7a', '#ff7ad9', '#fff3d6', '#b48cff', '#ff9a3c'];
 export const season = (d = new Date()) => /[?&]xmas/.test(location.search) || d.getMonth() === 11 || (d.getMonth() === 0 && d.getDate() < 7);
 export class Festive {
-  constructor(game) { this.g = game; this.on = season(); const d = new Date(); this.year = d.getMonth() === 0 ? d.getFullYear() - 1 : d.getFullYear(); this.trees = []; this.t = 0; { const e = document.getElementById('newsxmas'); if (e) e.hidden = !this.on; } if (!this.on) return; this.plant(); this.sparks(); }
+  constructor(game) { this.g = game; this.on = season(); const d = new Date(); this.year = d.getMonth() === 0 ? d.getFullYear() - 1 : d.getFullYear(); this.trees = []; this.t = 0; { const e = document.getElementById('newsxmas'); if (e) e.hidden = !this.on; } if (!this.on) return; this.plant(); this.sparks(); this.sleigh = new Sleigh(this.g, this); }
   got(t) { return !!Save.d.seen['gift' + this.year + t.name]; }
   /* ---------- the trees ---------- */
   plant() {
@@ -25,7 +25,7 @@ export class Festive {
   near(s) { for (const t of this.trees) if (!this.got(t) && Math.hypot(t.x - s.x, t.n - s.n) < 9.5) return t; return null; }
   open(t) { if (this.got(t)) return; Save.d.seen['gift' + this.year + t.name] = 1; const O = (Save.d.own = Save.d.own || {}), n = this.trees.filter((q) => this.got(q)).length, hat = !O['h-santa'], pay = n === this.trees.length ? 1500 : GIFT; if (hat) O['h-santa'] = 1; Purse.earn(pay); Save.save(); A.fx('win'); A.fx('coin'); this.g.spray.confetti(t.x, t.y + 3, -t.n, 90); this.g.say('Merry Christmas', hat ? `A Santa hat, and ${pay} to spend` : n === this.trees.length ? `That’s every tree. ${pay} to spend` : `${pay} to spend. There’s one in ${this.trees.length - n} more village${this.trees.length - n === 1 ? '' : 's'}`); for (let i = 0; i < 3; i++) this.launch(t.x + (R() - 0.5) * 30, t.n + (R() - 0.5) * 30, i * 0.45); }
   // the nearest parcel nobody has opened yet, to point to
-  mark(s) { let b = null, d = 420; for (const t of this.trees) if (!this.got(t)) { const q = Math.hypot(t.x - s.x, t.n - s.n); if (q < d && q > 9) { d = q; b = t; } } return b; }
+  mark(s) { const e = this.sleigh && this.sleigh.mark(); if (e) return e; let b = null, d = 420; for (const t of this.trees) if (!this.got(t)) { const q = Math.hypot(t.x - s.x, t.n - s.n); if (q < d && q > 9) { d = q; b = t; } } return b; }
   /* ---------- fireworks ---------- */
   sparks() {
     const g = new THREE.BufferGeometry(), f = (n, k) => { const a = new THREE.BufferAttribute(new Float32Array(SPARKS * k), k); a.setUsage(THREE.DynamicDrawUsage); g.setAttribute(n, a); return a; }; this.at = f('position', 3); this.v = f('vel', 3); this.c = f('tint', 3); this.k = f('kind', 4); /* born, how long it lasts, how fast it slows, how heavy */ this.i = 0; for (let i = 0; i < SPARKS; i++) this.k.array[i * 4] = -99;
@@ -42,7 +42,7 @@ export class Festive {
     if (!this.on || !this.trees.length) return; const g = this.g, s = g.me.s, S = g.sky, px = g.r.domElement.height / Math.tan((g.camera.fov * Math.PI) / 360) / 2; this.lm.uniforms.uPx.value = this.fm.uniforms.uPx.value = px; this.now += dt; this.fm.uniforms.uNow.value = this.now; if ((this.t -= dt) < 0) { this.t = 0.4; for (const t of this.trees) { const d = Math.hypot(t.x - s.x, t.n - s.n); t.m.visible = d < 700; t.l.visible = d < 2600; } }
     // once it is dark, from the village nearest you, as long as it is not snowing too hard to see
     const h = S.hour, late = S.dark > 0.85 && S.wet < 0.6 && (h > 17.6 && h < 23); if (late && play && !g.races.now) { if ((this.wait = (this.wait === undefined ? 1.5 : this.wait) - dt) < 0) { let b = null, d = 3200; for (const t of this.trees) { const q = Math.hypot(t.x - s.x, t.n - s.n); if (q < d) { d = q; b = t; } } this.run = (this.run || 0) + 1; this.wait = this.run % 7 === 0 ? 5 + R() * 5 : 0.5 + R() * 1.5; if (b) for (let i = 0; i < (this.run % 7 === 6 ? 4 : 1); i++) this.launch(b.x + (R() - 0.5) * 130, b.n + (R() - 0.5) * 130, i * 0.18); } }
-    this.sky.visible = this.todo.length > 0 || this.now < (this.last || 0); for (let i = this.todo.length - 1; i >= 0; i--) { const q = this.todo[i]; if (this.now < q.t) continue; this.todo.splice(i, 1); const d = Math.hypot(q.x - s.x, q.n - s.n); if (q.lit) { this.flash = Math.max(this.flash, clamp(1 - d / 2600, 0, 1)); this.last = this.now + 3.6; } else if (d < 2600) A.fx('boom', { v: (1 - d / 2600) ** 1.6, p: g.life.side(q.x, q.n), far: d }); }
+    this.sleigh.update(dt, play); this.sky.visible = this.todo.length > 0 || this.now < (this.last || 0); for (let i = this.todo.length - 1; i >= 0; i--) { const q = this.todo[i]; if (this.now < q.t) continue; this.todo.splice(i, 1); const d = Math.hypot(q.x - s.x, q.n - s.n); if (q.lit) { this.flash = Math.max(this.flash, clamp(1 - d / 2600, 0, 1)); this.last = this.now + 3.6; } else if (d < 2600) A.fx('boom', { v: (1 - d / 2600) ** 1.6, p: g.life.side(q.x, q.n), far: d }); }
     if (this.flash > 0.01) { this.flash *= Math.exp(-dt * 4.5); if (S.dark > 0.6) g.sky.hemi.intensity *= 1 + this.flash * 0.55; }
   }
 }
