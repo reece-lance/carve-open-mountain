@@ -16,7 +16,7 @@ export class Friends {
   get mates() { return [...this.all.values()].filter((m) => m.ok); }
   get on() { for (const m of this.all.values()) if (m.ok) return true; return false; }
   name() { return word(this.me.name, 14) || 'Skier'; }
-  look() { const D = Save.d; return { at: HERE.id, kit: D.kit, wool: WOOL.has(D.hat) ? 1 : 0, hat: D.hat, gog: D.gog, ski: D.ski, brd: D.brd, hair: D.hair | 0, pony: D.pony | 0, bare: D.bare | 0, skin: D.skin | 0, board: D.board | 0, wing: D.wing || '', dog: D.dog || '' }; }
+  look() { const D = Save.d; return { at: HERE.id, kit: D.kit, wool: WOOL.has(D.hat) ? 1 : 0, hat: D.hat, gog: D.gog, ski: this.g.lent || D.ski, brd: D.brd, hair: D.hair | 0, pony: D.pony | 0, bare: D.bare | 0, skin: D.skin | 0, board: this.g.lent ? 0 : D.board | 0, wing: D.wing || '', dog: D.dog || '' }; }
 
   // the other mountain is another world: you are still together, but out of each other's sight
   apart2(m) { return !!m.look && m.look.at !== HERE.id; }

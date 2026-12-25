@@ -9,7 +9,7 @@ const ARCS = {
   bars: [['Le Vieux Mélèze', 'Arc 1800', 'Arc 1600', 'Charmettoger', 'Plan Peisey'], ['La Marmite', 'Arc 2000'], ['Le Grand Tétras', 'Vallandry'], ['La Louche', 'Arc 1950']],
   races: [['Renard', 1], ['Arpette', 1], ['Grands Mélèzes', 2], ['Myrtilles', 2], ['Grand Renard', 2], ['Vallée de l\'Arc 1', 1], ['Aiguille Rouge', 3], ['Aigle', 2], ['Morey', 2], ['Bois de l\'Ours', 3], ['Lac', 2], ['Droset', 3], ['Écureuils', 3], ['Mont-Blanc', 1]],
   // everybody at once. ids: pistes that follow on from each other, for one that is longer than any of them
-  mass: [{ name: 'Mass start: Arpette', run: 'Arpette', from: 150, len: 3250 }, { name: 'Mass start: Aiguille Rouge', ids: [98, 111, 144, 278, 165, 16, 56, 192, 103], from: 24, len: 6440 }],
+  mass: [{ name: 'Mass start: Arpette', run: 'Arpette', from: 150, len: 3250 }, { name: 'Mass start: Aiguille Rouge', ids: [98, 111, 144, 278, 165, 16, 56, 192, 103], from: 24, len: 6440 }, { name: 'Sledge derby: Plan-Vert', run: 'Plan-Vert', from: 20, len: 1380, luge: true }],
   cross: { name: 'Ski cross: Boardercross', id: 250, shut: [250, 139], from: 26, to: 1010 }, // a real one
   pads: ['Arc 2000', 'Arc 1600'],
   trips: [
@@ -25,7 +25,7 @@ const PLAGNE = {
   tops: ['Roche de Mio 2', 'Funiplagne Grande Rochette', 'Carella', 'Arpette', 'Verdons Sud', 'Glaciers 2', 'Dos Rond', 'Montalbert', 'Bécoin'],
   bars: [['Le Gros Flocon', 'Plagne Bellecôte', 'Belle Plagne'], ['La Cordée', 'Plagne Centre', 'Aime 2000'], ['Le Sanglier', 'Montchavin', 'Les Coches'], ['Chez Léonie', 'Champagny-en-Vanoise'], ['Le Traîneau', 'Plagne Montalbert', 'Plagne 1800']],
   races: [['Mira', 1], ['Mont Blanc', 1], ['Geisha', 1], ['Bellecôte', 1], ['Montchavin', 2], ['Les Coches', 2], ['Hara Kiri', 2], ['Les Inversens', 2], ['Esselet', 2], ['Les Sources', 2], ['Bois Crozelin', 2], ['Kamikaze', 2], ['Le Rochu', 1], ['Émile Allais', 2]],
-  mass: [{ name: 'Mass start: Montalbert', run: 'Montalbert', from: 60, len: 3000 }, { name: 'Mass start: Levasset', run: 'Levasset', from: 60, len: 4920 }],
+  mass: [{ name: 'Mass start: Montalbert', run: 'Montalbert', from: 60, len: 3000 }, { name: 'Mass start: Levasset', run: 'Levasset', from: 60, len: 4920 }, { name: 'Sledge derby: Crépines', run: 'Les Crepines', from: 20, len: 1400, luge: true }],
   cross: { name: 'Ski cross: Fun Slope', id: 186, shut: [186], skip: [752, 800], round: 260, from: 26, to: 1310 },
   pads: ['Belle Plagne', 'Plagne Centre'],
   trips: [
