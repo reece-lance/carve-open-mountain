@@ -30,7 +30,7 @@ export class Mini {
     const N = g.races.now; if (N && !N.over) { const G0 = (N.c || {}).gates; if (G0) for (let i = N.who[0].gate; i < G0.length; i++) { const e = at(G0[i].x, G0[i].n); if (Math.hypot(...e) < half) dot(e, 2.2, i === N.who[0].gate ? '#ffc21a' : '#fff', '#17181c', 1); } for (const o of N.who) if (!o.me && o.s) { const e = at(o.s.x, o.s.n); if (Math.hypot(...e) < half) dot(e, 3.4, '#ff7a14', '#17181c', 1.2); } }
     else for (const a of g.people.all) { const e = at(a.x, a.n); if (Math.hypot(...e) < half) { k.beginPath(); k.arc(e[0], e[1], 1.5, 0, 7); k.fillStyle = '#17181ca0'; k.fill(); } }
     if (g.others) for (const o of g.others) { const e = rim(at(o.x, o.n)); dot(e, o.r || 4, o.c); }
-    for (const o of g.friends.mates) if (o.v) dot(rim(at(o.v.x, o.v.n)), 5, o.hue, '#fff', 2);
+    for (const o of g.friends.mates) if (o.v) { const it = g.games.now && g.games.now.k === 'tag' && g.games.now.it === o.tag; dot(rim(at(o.v.x, o.v.n)), it ? 6.5 : 5, it ? '#e2243b' : o.hue, '#fff', 2); }
     { const e = at(P.x, P.n + 1e6), l = Math.hypot(...e), R = half - 8; k.font = '800 11px "Barlow Condensed","Arial Narrow",sans-serif'; k.textAlign = 'center'; k.textBaseline = 'middle'; dot([(e[0] / l) * R, (e[1] / l) * R], 6.5, '#17181c', '#ffffff90', 1); k.fillStyle = '#fff'; k.fillText('N', (e[0] / l) * R, (e[1] / l) * R + 0.5); }
     k.rotate((g.me.ride ? P.yaw : v > 1.5 ? Math.atan2(s.vx, s.vn) : P.yaw) - yaw); k.beginPath(); k.moveTo(0, -9); k.lineTo(6.5, 7); k.lineTo(0, 3.5); k.lineTo(-6.5, 7); k.closePath(); k.fillStyle = '#ff7a14'; k.strokeStyle = '#fff'; k.lineWidth = 2.4; k.lineJoin = 'round'; k.stroke(); k.fill(); k.restore();
     k.beginPath(); k.arc(0, 0, half - 1.5, 0, 7); k.lineWidth = 3; k.strokeStyle = '#17181cd0'; k.stroke();

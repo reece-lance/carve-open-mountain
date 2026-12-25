@@ -53,6 +53,7 @@ export const GOALS = [
   { id: 'zip', t: 'On the wire', d: 'Hit 140 km/h on the zipline above Arc 2000. Lie flat', of: 140, unit: 'km/h', now: (g, D) => D.seen.zip || 0 },
   { id: 'kl', t: 'Two hundred', d: 'Reach 200 km/h on the speed-skiing track above Arc 2000', of: 200, unit: 'km/h', now: (g, D) => Math.round((D.stunt || {})['kl/Kilometre Lance'] || 0) },
   { id: 'bob', t: 'Ice cold', d: 'Win silver or gold on the bob run in La Plagne', of: 2, now: (g, D) => D.seen.bobm || 0 },
+  { id: 'games', t: 'Good company', d: 'Win 3 games with friends: tag, tricks or a dash. They’re under Friends in the pause menu', of: 3, now: (g, D) => D.seen.games || 0 },
   { id: 'torch', t: 'By torchlight', d: 'After dark, ski down to a village in the torchlit descent', of: 1, now: (g, D) => (D.seen.torch ? 1 : 0) },
   { id: 'job1', t: 'First day at work', d: 'Finish a job. There’s a green noticeboard at the top of every big lift', of: 1, now: (g, D) => (D.tot.jobs ? 1 : 0) },
   { id: 'job2', t: 'On the payroll', d: 'Finish 20 jobs', of: 20, now: (g, D) => D.tot.jobs || 0 },
