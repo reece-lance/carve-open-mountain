@@ -19,7 +19,7 @@
     ctx: null, on: { music: true, sfx: true },
     // call from inside a tap or key press
     wake() { if (this.broken) return; try { this.begin(); } catch (e) { this.fail(e); } },
-    fail(e) { console.warn('sound is off:', e); this.broken = true; clearInterval(this.timer); this.ctx = null; },
+    fail(e) { if ((this.slips = (this.slips || 0) + 1) < 30 && this.ctx) { if (this.slips === 1) console.info('a sound was skipped:', String(e && e.message)); return; } /* one bad number is no reason to go quiet for the rest of the day */ console.warn('sound is off:', e); this.broken = true; clearInterval(this.timer); this.ctx = null; },
     begin() {
       if (this.ctx) { if (this.ctx.state !== 'running') this.ctx.resume(); return; }
       const AC = window.AudioContext || window.webkitAudioContext; if (!AC) return;
@@ -132,6 +132,7 @@
     whoomph() { const c = this.ctx; if (!c) return; const t = c.currentTime; this.hit(t, 'lowpass', 320, 0.5, 0.9, this.sfx, 50); this.hit(t + 0.05, 'bandpass', 900, 1.1, 0.22, this.sfx, 260); this.hit(t + 0.3, 'bandpass', 500, 0.9, 0.12, this.sfx, 200); },
     thud(k = 1) { const c = this.ctx; if (!c) return; const t = c.currentTime; this.hit(t, 'lowpass', 150, 0.24, 0.8 * k, this.sfx, 45); this.hit(t + 0.02, 'highpass', 2200, 0.12, 0.08 * k, this.sfx); },
     fx(name, k = 1) {
+      if (k && typeof k === 'object') for (const q in k) if (typeof k[q] === 'number' && !Number.isFinite(k[q])) k[q] = q === 'k' ? 1 : 0; if (k !== k) k = 1;
       const c = this.ctx; if (!c) return; const t = c.currentTime;
       if (name === 'gate') this.bell([76 + Math.min(12, k) * 1, 83 + Math.min(12, k)], 0.05, 0.13);
       else if (name === 'miss') this.voice('sawtooth', 45, t, 0.28, 0.12, 500, [this.sfx]);
