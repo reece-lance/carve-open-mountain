@@ -7,6 +7,8 @@ export async function unpack(b64) {
   return new Response(new Blob([b]).stream().pipeThrough(new DecompressionStream('gzip'))).arrayBuffer();
 }
 
+// two names in one on the open map data: the one people use is the last, bar one link
+const plain = (s) => { const p = s.split(', '); return p[p[1] && p[1].startsWith('Accès Transarc') ? 0 : p.length - 1]; };
 export class Mountain {
   constructor(buf) {
     const hl = new DataView(buf).getUint32(0, true), H = JSON.parse(new TextDecoder().decode(new Uint8Array(buf, 4, hl))), at = 4 + hl;
@@ -20,7 +22,7 @@ export class Mountain {
     this.far = { n: H.far[0], g: H.far[1], z: Float32Array.from(C.far, (v) => v / 10) };
     const line = (A, o, n) => { const p = []; for (let i = 0; i < n; i++) p.push([A[(o + i) * 2] / 2, A[(o + i) * 2 + 1] / 2]); return p; };
     let o = 0; const GR = ['green', 'blue', 'red', 'black', 'black'];
-    this.runs = H.runs.map(([name, d, n], id) => { const r = { id, name: name || ['Green', 'Blue', 'Red', 'Black', 'Black'][d] + ' piste', known: !!name, d, grade: GR[d], p: line(C.runp, o, n), w: Array.from(C.runw.subarray(o, o + n), (v) => v / 5) }; o += n; r.s = [0]; for (let i = 1; i < n; i++) r.s.push(r.s[i - 1] + Math.hypot(r.p[i][0] - r.p[i - 1][0], r.p[i][1] - r.p[i - 1][1])); r.len = r.s[n - 1]; return r; });
+    this.runs = H.runs.map(([name, d, n], id) => { const r = { id, name: name || ['Green', 'Blue', 'Red', 'Black', 'Black'][d] + ' piste', known: !!name, title: plain(name || '') || ['Green', 'Blue', 'Red', 'Black', 'Black'][d] + ' piste', d, grade: GR[d], p: line(C.runp, o, n), w: Array.from(C.runw.subarray(o, o + n), (v) => v / 5) }; o += n; r.s = [0]; for (let i = 1; i < n; i++) r.s.push(r.s[i - 1] + Math.hypot(r.p[i][0] - r.p[i - 1][0], r.p[i][1] - r.p[i - 1][1])); r.len = r.s[n - 1]; return r; });
     o = 0; this.lifts = H.lifts.map(([name, kind, n, seats, dur], id) => { const l = { id, name, kind, seats, dur, p: line(C.liftp, o, n) }; o += n; l.a = l.p[0]; l.b = l.p[n - 1]; l.len = Math.hypot(l.b[0] - l.a[0], l.b[1] - l.a[1]); return l; });
     this.grade(); o = 0; this.homes = Array.from(C.bn, (n, i) => { const p = line(C.bp, o, n); o += n; let x = 0, y = 0; for (const q of p) { x += q[0]; y += q[1]; } x /= n; y /= n; return { p, h: Math.max(4, C.bh[i] / 4), x, n: y, r: Math.max(...p.map((q) => Math.hypot(q[0] - x, q[1] - y))) }; });
     this.homes = this.homes.filter((b) => this.sd(b.x, b.n) > b.r * 0.5); // the map has a few huts drawn on the piste

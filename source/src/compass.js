@@ -10,12 +10,12 @@ export class Compass {
   }
   // the nearest few pistes. a bit further away but downhill beats close by and up the hill
   look(x, n, y) {
-    const M = this.g.M, got = new Map(); for (const r of M.runs) { if (!r.known || r.park) continue; let bd = 1e12, bi = 0; for (let i = 0; i < r.p.length; i++) { const a = r.p[i][0] - x, b = r.p[i][1] - n, d = a * a + b * b; if (d < bd) { bd = d; bi = i; } } if (bd > 810000) continue; const o = got.get(r.name); if (!o || bd < o.bd) got.set(r.name, { r, bd, i: bi }); }
+    const M = this.g.M, got = new Map(); for (const r of M.runs) { if (!r.known || r.park) continue; let bd = 1e12, bi = 0; for (let i = 0; i < r.p.length; i++) { const a = r.p[i][0] - x, b = r.p[i][1] - n, d = a * a + b * b; if (d < bd) { bd = d; bi = i; } } if (bd > 810000) continue; const o = got.get(r.title); if (!o || bd < o.bd) got.set(r.title, { r, bd, i: bi }); }
     const out = []; for (const o of [...got.values()].sort((a, b) => a.bd - b.bd).slice(0, 9)) {
       const r = o.r, P = r.p; let i = o.i, best = Math.sqrt(o.bd) + Math.max(0, M.h(...P[i]) - y - 4) * 5; const on = Math.sqrt(o.bd) - r.w[o.i] < 3; if (this.down.get(r.id) === undefined) this.down.set(r.id, M.h(...P[0]) >= M.h(...P[P.length - 1]) ? 1 : -1);
-      if (on) { /* you are on it, so show which way it goes down */ const s = this.down.get(r.id); let d = 0, j = i; while (j + s >= 0 && j + s < P.length && d < 60) { d += Math.hypot(P[j + s][0] - P[j][0], P[j + s][1] - P[j][1]); j += s; } if (d < 12) continue; out.push({ name: r.name, c: COL[r.grade], x: P[j][0], n: P[j][1], on: true, best: 0 }); continue; }
+      if (on) { /* you are on it, so show which way it goes down */ const s = this.down.get(r.id); let d = 0, j = i; while (j + s >= 0 && j + s < P.length && d < 60) { d += Math.hypot(P[j + s][0] - P[j][0], P[j + s][1] - P[j][1]); j += s; } if (d < 12) continue; out.push({ name: r.title, c: COL[r.grade], x: P[j][0], n: P[j][1], on: true, best: 0 }); continue; }
       if (best > Math.sqrt(o.bd) + 20) for (let j = 0; j < P.length; j += 2) { const d = Math.hypot(P[j][0] - x, P[j][1] - n); if (d >= best) continue; const e = d + Math.max(0, M.h(...P[j]) - y - 4) * 5; if (e < best) { best = e; i = j; } }
-      out.push({ name: r.name, c: COL[r.grade], x: P[i][0], n: P[i][1], on: false, best });
+      out.push({ name: r.title, c: COL[r.grade], x: P[i][0], n: P[i][1], on: false, best });
     }
     out.sort((a, b) => a.best - b.best); out.length = Math.min(out.length, 5); for (const m of out) { const o = this.marks.find((q) => q.name === m.name); if (o) { m.a = o.a; m.pill = o.pill; } } this.marks = out;
   }

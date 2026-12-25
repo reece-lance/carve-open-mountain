@@ -19,7 +19,7 @@ export class Sky {
     this.flakes(scene); this.f = new THREE.Vector3(); this.place();
   }
   place() { // true solar time, near enough
-    const a = ((this.hour - 12.1) / 12) * Math.PI, el = Math.asin(Math.sin(LAT) * Math.sin(DEC) + Math.cos(LAT) * Math.cos(DEC) * Math.cos(a)), az = Math.atan2(Math.sin(a), Math.cos(a) * Math.sin(LAT) - Math.tan(DEC) * Math.cos(LAT)); // measured from south towards west
+    const a = ((this.hour - 12.55) / 12) * Math.PI, el = Math.asin(Math.sin(LAT) * Math.sin(DEC) + Math.cos(LAT) * Math.cos(DEC) * Math.cos(a)), az = Math.atan2(Math.sin(a), Math.cos(a) * Math.sin(LAT) - Math.tan(DEC) * Math.cos(LAT)); // measured from south towards west
     this.el = (el * 180) / Math.PI; this.az = az; const day = this.el > -5; // after dark the moon takes over, high in the south
     if (day) { const e = Math.max(el, 0.02); this.dir.set(-Math.sin(az) * Math.cos(e), Math.sin(e), Math.cos(az) * Math.cos(e)); } else this.dir.set(-0.35, 0.72, 0.6).normalize(); this.moon = !day;
   }
