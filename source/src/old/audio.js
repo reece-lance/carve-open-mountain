@@ -121,6 +121,7 @@
       a.type = 'bandpass'; a.Q.value = 2.2; a.frequency.setValueAtTime(240, t); a.frequency.linearRampToValueAtTime(760, t + 0.4); a.frequency.exponentialRampToValueAtTime(210, t + L); b.type = 'lowpass'; b.frequency.value = 420; lf.frequency.value = 27; lg.gain.value = 0.45; am.gain.value = 0.6; lf.connect(lg); lg.connect(am.gain); lf.start(t); lf.stop(t + L);
       for (const [f, v] of [[62, 0.9], [67, 0.7], [94, 0.4]]) { const o = c.createOscillator(); o.type = 'sawtooth'; o.frequency.setValueAtTime(f * 0.8, t); o.frequency.linearRampToValueAtTime(f * 1.5, t + 0.35); o.frequency.exponentialRampToValueAtTime(f * 0.6, t + L); const q = c.createGain(); q.gain.value = v; o.connect(q); q.connect(am); o.start(t); o.stop(t + L); } am.connect(a); am.connect(b); a.connect(g); b.connect(g); g.connect(this.sfx); this.hit(t + 0.05, 'bandpass', 500, 1.5, 0.35 * k, this.sfx, 180);
     },
+    whoomph() { const c = this.ctx; if (!c) return; const t = c.currentTime; this.hit(t, 'lowpass', 320, 0.5, 0.9, this.sfx, 50); this.hit(t + 0.05, 'bandpass', 900, 1.1, 0.22, this.sfx, 260); this.hit(t + 0.3, 'bandpass', 500, 0.9, 0.12, this.sfx, 200); },
     thud(k = 1) { const c = this.ctx; if (!c) return; const t = c.currentTime; this.hit(t, 'lowpass', 150, 0.24, 0.8 * k, this.sfx, 45); this.hit(t + 0.02, 'highpass', 2200, 0.12, 0.08 * k, this.sfx); },
     fx(name, k = 1) {
       const c = this.ctx; if (!c) return; const t = c.currentTime;
@@ -153,6 +154,6 @@
     },
   };
   // if any sound call fails, carry on in silence
-  for (const k of ['ride', 'engine', 'heli', 'bells', 'guns', 'scene', 'rumble', 'quiet', 'roar', 'thud', 'fx', 'play', 'setOn', 'tick', 'sleep']) { const f = A[k]; A[k] = function (...a) { if (this.broken) return; try { return f.apply(this, a); } catch (e) { this.fail(e); } }; }
+  for (const k of ['ride', 'engine', 'heli', 'bells', 'guns', 'scene', 'rumble', 'quiet', 'roar', 'thud', 'whoomph', 'fx', 'play', 'setOn', 'tick', 'sleep']) { const f = A[k]; A[k] = function (...a) { if (this.broken) return; try { return f.apply(this, a); } catch (e) { this.fail(e); } }; }
   G.Audio = A;
 })(window);

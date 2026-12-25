@@ -8,6 +8,7 @@ A skiing and snowboarding game for the browser, set on the real slopes of Les Ar
 - A big ski-jumping hill on each mountain
 - Mass starts: thirty-two skiers at once
 - A ski cross track on each mountain, with rollers, tables and banked bends
+- An airbag to throw yourself at
 - An avalanche run on each mountain: how far down can you get?
 - A yeti
 - A snow park with jumps, rails, a halfpipe and a contest

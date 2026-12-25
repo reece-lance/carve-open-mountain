@@ -49,6 +49,7 @@ export const GOALS = [
   { id: 'glacier', t: 'Glacier to village', d: 'Descend 1,700 m without a lift or the map in La Plagne. The gondolas above Bellecôte go high enough', of: 1700, unit: 'm', now: (g) => (away ? Math.floor(g.run.drop) : 0) },
   { id: 'rows', t: 'Airline', d: 'Spend 80 m in the air on one jump line. They’re the yellow boards with three ramps on', of: 80, unit: 'm', now: (g, D) => Math.max(0, ...Object.entries(D.stunt || {}).filter(([k]) => k.startsWith('line/')).map(([, v]) => v)) },
   { id: 'marm3', t: 'The other family', d: 'Find 25 more golden marmots, in La Plagne', of: 25, now: (g) => g.finds.total(true) },
+  { id: 'bag', t: 'Soft landing', d: 'Turn 1,080° in one jump into the airbag. There’s one by Vallandry and one by Aime 2000', of: 1080, unit: '°', now: (g, D) => Math.max((D.stunt || {})['bag/arcs'] || 0, (D.stunt || {})['bag/plagne'] || 0) },
   { id: 'flee', t: 'Right behind you', d: 'Beat the avalanche all the way down one of the avalanche runs', of: 1, now: (g, D) => ((D.stunt || {})['flee/arcs'] >= 1500 || (D.stunt || {})['flee/plagne'] >= 1250 ? 1 : 0) },
   { id: 'cross', t: 'Elbows out', d: 'Win a ski cross race. There’s a track by the top of Transarc II, and the Fun Slope in La Plagne', of: 1, now: (g, D) => (Object.keys(D.wins || {}).some((k) => /^Ski cross/.test(k)) ? 1 : 0) },
   { id: 'pack', t: 'Out in front', d: 'Finish in the first five of a mass start. Two on each mountain, thirty-two skiers', of: 1, now: (g, D) => (D.seen.pack && D.seen.pack <= 5 ? 1 : 0) },

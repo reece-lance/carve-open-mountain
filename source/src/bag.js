@@ -1,0 +1,48 @@
+/* bag.js: the airbag. A great big ramp, and a great big cushion to land on, so you can try anything at all. It counts how far round you
+   went: every way, all added up. */
+import * as THREE from 'three'; import { HERE } from './place.js'; import { crash } from './ride.js'; import { banner } from './outrun.js'; import { quilt } from './skix.js'; import { Save } from './save.js';
+const G = window.G, { clamp, smooth, lerp } = G, { Shape } = G, A = G.Audio;
+export const BAG = HERE.id === 'arcs' ? { x: -1636, n: -2876, yaw: -1.423, L: 200, half: 12 } : { x: -2788, n: 244, yaw: 1.054, L: 200, half: 12 };
+const K = { a: 66, R: 16, H: 7.3, T: 1.6, E: 2.2, w: 4 }, B = { a: 92, b: 152, w: 10, H: 2.9, front: 7 }, ux = Math.sin(BAG.yaw), un = Math.cos(BAG.yaw);
+export class Bag { // the shape of both, for the ground
+  constructor() { this.hit = null; }
+  at(a, o = 0) { return [BAG.x + ux * a + un * o, BAG.n + un * a - ux * o]; }
+  to(x, n) { const dx = x - BAG.x, dn = n - BAG.n; return [dx * ux + dn * un, dx * un - dn * ux]; }
+  add(x, n) {
+    const dx = x - BAG.x - ux * 112, dn = n - BAG.n - un * 112; if (dx * dx + dn * dn > 2700) return 0; const a = dx * ux + dn * un + 112, o = dx * un - dn * ux, w = Math.abs(o), q = a - K.a;
+    if (q > 0 && q < K.R + K.T + K.E) { const e = 1 - smooth(K.w, K.w + 2.4, w); return e <= 0 ? 0 : e * (q < K.R ? K.H * Math.pow(q / K.R, 2) : q < K.R + K.T ? K.H : K.H * (1 - smooth(0, K.E, q - K.R - K.T))); }
+    if (a > B.a && a < B.b + B.front && w < B.w + 0.8) { let y = B.H * smooth(B.a, B.a + 1.4, a) * (1 - smooth(B.b, B.b + B.front, a)) * (1 - smooth(B.w - 1, B.w + 0.8, w)); const h = this.hit; if (h && y > 0.2) { const r = (a - h.a) ** 2 + (o - h.o) ** 2; y = Math.max(0.25, y - h.k * 1.7 * Math.exp(-r / 7) + h.k2 * 0.3 * Math.exp(-((Math.sqrt(r) - 5) ** 2) / 5)); } return y; } return 0;
+  }
+}
+export class Airbag {
+  constructor(game) {
+    const g = (this.g = game), M = g.M; this.b = M.bag; this.again = 0; this.fly = null; const at = (a, o) => this.b.at(a, o); this.q = { kind: 'bag', key: 'bag/' + HERE.id, name: 'Big air', title: 'Airbag', unit: '°', goals: [540, 1080, 1560], signs: [], x: BAG.x, n: BAG.n, yaw: BAG.yaw };
+    this.all = [{ x: BAG.x, n: BAG.n, name: 'Airbag', what: 'The biggest ramp on the mountain, and a cushion to land on. Spin, flip, anything goes: nobody ever got hurt landing on a mattress', col: '#0e8fd6', line: [at(0, 0), at(B.b, 0)], out: () => [...at(-6, 0), BAG.yaw], icon: (k, r) => { k.beginPath(); k.roundRect ? k.roundRect(-r * 0.62, r * 0.12, r * 1.24, r * 0.48, r * 0.18) : k.rect(-r * 0.62, r * 0.12, r * 1.24, r * 0.48); k.fill(); k.beginPath(); k.arc(0, -r * 0.18, r * 0.36, Math.PI * 1.05, Math.PI * 2.2); k.stroke(); k.beginPath(); k.moveTo(r * 0.52, -r * 0.3); k.lineTo(r * 0.28, r * 0.06); k.lineTo(r * 0.12, -r * 0.24); k.closePath(); k.fill(); } }];
+    g.signs.clearAll(Array.from({ length: 20 }, (_, i) => [...at(-14 + i * 10, 0), 15])); banner(g, at, BAG.yaw, 'Airbag', '#0e8fd6', '#ffffff'); this.build(at);
+  }
+  build(at) {
+    const g = this.g, M = g.M; this.snow = quilt(g, this.b, K.a - 1, K.a + K.R + K.T + K.E + 1, K.w + 2.8, 24, 0.5);
+    // dye along the lip and both edges, and arrows up the run-in
+    const line = [], strip = (p, w) => { for (let i = 1; i < p.length; i++) { const a = p[i - 1], b = p[i], l = Math.hypot(b[0] - a[0], b[1] - a[1]) || 1, nx = (-(b[1] - a[1]) / l) * w, nn = ((b[0] - a[0]) / l) * w, V = (v, z) => { const [x, n] = at(v[0] + nx * z, v[1] + nn * z); return [x, M.h(...at(v[0], v[1])) + 0.05, -n]; }, c = [V(a, -1), V(a, 1), V(b, 1), V(b, -1)]; for (const z of [0, 1, 2, 0, 2, 3]) line.push(...c[z]); } }; strip(Array.from({ length: 13 }, (_, i) => [K.a + K.R - 0.15, (i / 6 - 1) * K.w]), 0.13); for (const o of [-1, 1]) strip(Array.from({ length: 17 }, (_, i) => [K.a + i * (K.R / 16) - 0.1, o * K.w]), 0.1); for (const a of [24, 38, 52]) for (const o of [-1, 1]) strip([[a, o * 1.7], [a + 2.2, 0]], 0.17);
+    const lg = new THREE.BufferGeometry(); lg.setAttribute('position', new THREE.Float32BufferAttribute(line, 3)); lg.setAttribute('normal', new THREE.Float32BufferAttribute(line.map((_, i) => (i % 3 === 1 ? 1 : 0)), 3)); const d = new THREE.Mesh(lg, g.stunts.dye || new THREE.MeshLambertMaterial({ color: '#1f6fe0', transparent: true, opacity: 0.8, side: THREE.DoubleSide, depthWrite: false })); d.renderOrder = 1; d.matrixAutoUpdate = false; g.scene.add(d);
+    // the cushion: long tubes side by side, with a target
+    const na = 128, no = 26, a0 = B.a - 0.5, a1 = B.b + B.front, W = B.w + 1.1, P = new Float32Array((na + 1) * (no + 1) * 3), C = new Float32Array(P.length), I = [], c = new THREE.Color(); for (let i = 0; i <= na; i++) for (let j = 0; j <= no; j++) { const a = lerp(a0, a1, i / na), o = (j / no - 0.5) * 2 * W, k = (i * (no + 1) + j) * 3, r = Math.hypot(a - 122, o), x = Math.abs(o) > B.w - 1.3 || a < B.a + 1.4; c.set(x ? '#0a5f9c' : r < 1.5 ? '#e2243b' : r < 3.1 ? '#ffffff' : r < 4.7 ? '#e2243b' : r < 6.2 ? '#ffffff' : Math.floor(a / 3.6) % 2 ? '#25a7f0' : '#0b7cc4'); C[k] = c.r; C[k + 1] = c.g; C[k + 2] = c.b; if (i < na && j < no) { const v = i * (no + 1) + j; I.push(v, v + 1, v + no + 1, v + 1, v + no + 2, v + no + 1); } }
+    const q = new THREE.BufferGeometry(); q.setAttribute('position', new THREE.BufferAttribute(P, 3)); q.setAttribute('color', new THREE.BufferAttribute(C, 3)); q.setIndex(I); this.bag = new THREE.Mesh(q, G.dress(new THREE.MeshPhongMaterial({ vertexColors: true, side: THREE.DoubleSide, shininess: 40, specular: '#4a5a6a' }), { key: 'bag', fLight: '' })); this.bag.castShadow = this.bag.receiveShadow = true; this.bag.matrixAutoUpdate = false; this.grid = { na, no, a0, a1, W, base: null }; this.shape(); g.scene.add(this.bag);
+    // what keeps it up: a blower on each side, and pegs with red flags on them
+    const s = new Shape(); for (const o of [-1, 1]) { const [x, n] = at(B.a + 6, o * (B.w + 2.6)), y = M.h(x, n), [u, v] = at(B.a + 6, o * (B.w + 0.4)); s.box(1.1, 0.9, 1.1, '#ffb21a', x, y + 0.4, -n, 0, -BAG.yaw, 0); s.cyl(0.4, 0.4, 0.08, 14, '#22242a', x, y + 0.88, -n); s.rod(x, y + 0.5, -n, u, M.h(u, v) * 0 + y + 0.55, -v, 0.32, '#d8dde5', 10); M.solid.push({ x, n, r: 0.7, y: y - 1, top: y + 0.9, tree: true }); for (let a = B.a - 2; a < B.b + 12; a += 9) { const [p, m] = at(a, o * (B.w + 4)), h = M.h(p, m); s.rod(p, h - 0.3, -m, p, h + 1.2, -m, 0.025, '#22242a', 5); s.box(0.34, 0.22, 0.02, '#e2243b', p + 0.17, h + 1.06, -m); } } const m = new THREE.Mesh(s.geo(), g.races.mat); m.castShadow = true; m.matrixAutoUpdate = false; g.scene.add(m);
+  }
+  shape() { const { na, no, a0, a1, W } = this.grid, M = this.g.M, H = this.grid.base || (this.grid.base = new Float32Array((na + 1) * (no + 1))), first = !this.grid.got, P = this.bag.geometry.attributes.position; for (let i = 0, k = 0; i <= na; i++) for (let j = 0; j <= no; j++, k++) { const a = lerp(a0, a1, i / na), o = (j / no - 0.5) * 2 * W, [x, n] = this.b.at(a, o), up = this.b.add(x, n); if (first) H[k] = M.h(x, n) - up; P.setXYZ(k, x, H[k] + up + (up > 0.2 ? 0.03 + 0.34 * Math.min(1, up / 2) * Math.sqrt(Math.abs(Math.sin((a * Math.PI) / 3.6))) : -0.05), -n); } this.grid.got = true; P.needsUpdate = true; this.bag.geometry.computeVertexNormals(); this.bag.geometry.computeBoundingSphere(); }
+  over(s) { const [a, o] = this.b.to(s.x, s.n); return a > K.a - 2 && a < B.a && Math.abs(o) < K.w + 3; }
+  near(s) { return this.again > 0 && !(s.down > 0) && !this.g.me.caught && Math.hypot(s.vx, s.vn) < 13 && Math.hypot(s.x - BAG.x, s.n - BAG.n) < 330 ? { k: 'airbag', t: 'Jump again' } : null; }
+  open() { const g = this.g; if (g.me.ride || g.races.now) return; this.again = 0; g.fade(() => { const [x, n] = this.b.at(-6, 0); g.place(x, n, BAG.yaw, 0); }); }
+  update(dt, play) {
+    const g = this.g, s = g.me.s, h = this.b.hit; if (this.bag) { const d = Math.hypot(s.x - BAG.x, s.n - BAG.n); this.bag.visible = d < 1500; this.snow.visible = d < 1300; } if (this.again > 0 && !(s.down > 0)) this.again -= dt;
+    if (h) { h.t += dt; h.k = smooth(0, 0.16, h.t) * Math.exp(-Math.max(0, h.t - 0.3) * 0.9); h.k2 = Math.sin(h.t * 9) * Math.exp(-h.t * 2.2); if (h.t > 5 && !(s.down > 0)) this.b.hit = null; if ((this.n_ = (this.n_ || 0) + 1) % 2 === 0 || !this.b.hit) this.shape(); }
+    if (!play || dt <= 0 || g.me.ride) return; const [a, o] = this.b.to(s.x, s.n); if (a < K.a - 4 || a > B.b + 4 || Math.abs(o) > B.w + 2) { this.fly = null; return; }
+    if (s.air && a > K.a + K.R - 3 && a < B.a && !this.fly) this.fly = { r: 0 }; if (this.fly && s.air) this.fly.r = Math.max(this.fly.r, Math.abs(s.spin || 0) + Math.abs(s.flip || 0)); if (!s.air || s.down > 0) { if (!s.air) this.fly = null; return; }
+    if (a > B.a + 0.5 && a < B.b + 3 && Math.abs(o) < B.w && s.vy < 0 && s.y + s.vy * dt * 2 < g.M.h(s.x, s.n) + 0.45) this.caught(a, o);
+  }
+  caught(a, o) {
+    const g = this.g, s = g.me.s, r = this.fly ? this.fly.r : 0, v = Math.round((r * 57.2958) / 10) * 10; this.fly = null; this.b.hit = { a, o, t: 0, k: 0, k2: 0 }; if (g.skills && g.skills.bank) g.skills.bank(); s.safe = 0; crash(s, 'bag', { vx: s.vx * 0.22, vy: -1.5, vn: s.vn * 0.22, hit: 1.5, trip: 0.5 }); s.ev.length = 0; if (s.fall && !s.doll) g.flop(); A.whoomph(); g.cam.shake = 0.25; for (let i = 0; i < 26; i++) g.spray.emit(s.x + (Math.random() - 0.5) * 3, s.y + 0.3, -s.n + (Math.random() - 0.5) * 3, (Math.random() - 0.5) * 6, 1 + Math.random() * 3, (Math.random() - 0.5) * 6, 0.05 + Math.random() * 0.1, 0.5 + Math.random() * 0.5); this.again = 30; if (v >= 90) g.stunts.result(this.q, v); else g.say('Soft landing', 'Next time, spin and flip on the way. You can’t get hurt'); Save.d.seen.bag = 1;
+  }
+}
