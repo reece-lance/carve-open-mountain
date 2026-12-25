@@ -12,7 +12,7 @@ const HELD = [
   { k: 'Slipstream', on: (g, s, v) => (s.draft || 0) > 0.45 && v > 9, min: 0.9, rate: () => 70, push: 0.5 },
   { k: 'Backwards', on: (g, s, v) => !!s.sw && !s.air && v > 7, min: 1.2, rate: (v) => 10 + v, push: 0.2 },
   { k: 'Spray', on: (g, s, v) => !s.air && Math.abs(s.slip) > 0.62 && v > 7, min: 0.45, rate: (v) => 50 + v * 5, push: 0.35 },
-  { k: 'Powder', on: (g, s, v) => !s.air && v > 9 && !s.roof && g.M.sd(s.x, s.n) > 5, min: 1.2, rate: (v) => 20 + v * 2.2, push: 0.3 },
+  { k: 'Powder', on: (g, s, v) => !s.air && v > 9 && !s.roof && (g.M.sd(s.x, s.n) > 5 || g.M.powder > 0.5), min: 1.2, rate: (v) => 20 + v * 2.2, push: 0.3 },
   { k: 'Carve', on: (g, s, v) => !s.air && Math.abs(s.lean) > 0.6 && Math.abs(s.slip) < 0.45 && v > 12.5, min: 0.9, rate: (v) => 20 + v * 2.4, push: 0.3, swap: (s) => Math.sign(s.lean) },
 ];
 

@@ -48,7 +48,7 @@ export class Ground {
     const M = this.M, m = new THREE.MeshLambertMaterial({ color: '#ffffff' });
     return G.dress(m, {
       key: 'ground', uniforms: { ...(this.close = makeSnow()), tMap: { value: this.tMap }, tPiste: { value: this.tPiste }, uSpan: { value: new THREE.Vector4(M.G, M.W / 2, M.H / 2, 0) }, uSize: { value: new THREE.Vector2(M.NX, M.NY) }, uWood: (this.wood = { value: new THREE.Vector2(1500, 2500) }) },
-      fHead: `uniform sampler2D tMap, tPiste, tGrain, tDrift, tCuts; uniform vec4 uSpan; uniform vec2 uSize, uWood; // graphics chips round off when they blend a map, which would turn fine grooves into tiles: blend this one by hand
+      fHead: `uniform sampler2D tMap, tPiste, tGrain, tDrift, tCuts; uniform vec4 uSpan; uniform vec2 uSize, uWood; uniform float uFresh; // graphics chips round off when they blend a map, which would turn fine grooves into tiles: blend this one by hand
       vec3 edge_(vec2 uv) { vec2 p = uv * uSize - .5; ivec2 i = ivec2(floor(p)), m = ivec2(uSize) - 1; vec2 f = p - floor(p); return mix(mix(texelFetch(tPiste, clamp(i, ivec2(0), m), 0).rgb, texelFetch(tPiste, clamp(i + ivec2(1, 0), ivec2(0), m), 0).rgb, f.x), mix(texelFetch(tPiste, clamp(i + ivec2(0, 1), ivec2(0), m), 0).rgb, texelFetch(tPiste, clamp(i + ivec2(1, 1), ivec2(0), m), 0).rgb, f.x), f.y); }
       vec3 slope_(vec4 t) { return vec3(t.rg * 2. - 1.00392, t.b * 2. - 1.); }
       float hs(vec2 p) { return fract(sin(dot(p, vec2(12.9898, 78.233))) * 43758.5453); }`,
@@ -68,11 +68,11 @@ export class Ground {
         // corduroy follows the edge of the piste, with a faint seam every pass of the piste basher
         float cord_ = 0., cloth_ = 0., used_ = smoothstep(.34, .62, nA_.r * .6 + nD_.r * .45);
         if (groom_ > .004 && dist_ < 420.) { float pass_ = sd_ / 4.6, seam_ = abs(fract(pass_) - .5);
-          snow_ *= 1. - groom_ * (.022 * step(.5, fract(pass_ * .5)) + .03 * smoothstep(.45, .5, seam_)) * (1. - smoothstep(90., 420., dist_));
+          snow_ *= 1. - (1. - uFresh) * groom_ * (.022 * step(.5, fract(pass_ * .5)) + .03 * smoothstep(.45, .5, seam_)) * (1. - smoothstep(90., 420., dist_));
           float fine_ = 1. - smoothstep(.02, .06, fw_), wide_ = (1. - fine_) * (1. - smoothstep(.07, .26, fw_)); // where the distance grows evenly the lines run straight
-          if (fine_ + wide_ > .004) { cloth_ = smoothstep(.8, .97, length(sg_)) * groom_ * (1. - .8 * used_); cord_ = sin(sd_ * 46.) * fine_ + sin(sd_ * 13.1) * wide_ * .7; } }
+          if (fine_ + wide_ > .004) { cloth_ = smoothstep(.8, .97, length(sg_)) * groom_ * (1. - .8 * used_) * (1. - uFresh); cord_ = sin(sd_ * 46.) * fine_ + sin(sd_ * 13.1) * wide_ * .7; } }
         // pistes get skied out: old tracks cross the corduroy, more in some places than others. off them, tracks thin out with distance and the wind has been at work
-        float trod_ = mix(smoothstep(26., 2., sd_) * smoothstep(.4, .6, nD_.r) * .85, .3 + .7 * used_, groom_), wild_ = (1. - groom_) * (1. - rock_), blown_ = wild_ * mix(.3, 1., smoothstep(.42, .6, nA_.r));
+        float trod_ = mix(smoothstep(26., 2., sd_) * smoothstep(.4, .6, nD_.r) * .85, .3 + .7 * used_, groom_) * (1. - .93 * uFresh), wild_ = (1. - groom_) * (1. - rock_), blown_ = max(wild_, (1. - rock_) * uFresh * .6) * mix(.3, 1., smoothstep(.42, .6, nA_.r)); snow_ *= 1. + .03 * uFresh; // fresh snow lies over everything
         float ka_ = 1. - smoothstep(80., 150., dist_), kb_ = 1. - smoothstep(330., 620., dist_), kc_ = 1. - smoothstep(420., 900., dist_); vec3 gr_ = vec3(0.), gs_ = vec3(0.), dr_ = vec3(0.), cu_ = vec3(0.);
         if (ka_ > 0.) gr_ = slope_(texture2D(tGrain, c1_)) * ka_;
         if (kb_ > 0.) gs_ = slope_(texture2D(tGrain, c2_)) * kb_;
@@ -102,7 +102,7 @@ export class Ground {
         if (dist_ < 90. && rock_ < .95) { float lg_ = max(0., log2(max(length(abs(px_) + abs(py_)) * 26., .0001))), lo_ = floor(lg_); vec3 glim_ = vec3(0.);
         for (int k_ = 0; k_ < 2; k_++) { float z_ = exp2(-(lo_ + float(k_))) * 42.; vec2 gp_ = vW.xz * z_ + float(k_) * 17.3, cell_ = mod(floor(gp_), 611.); float a_ = hs(cell_), b_ = hs(cell_ + 7.7), c_ = hs(cell_ + 3.1); vec2 off_ = (vec2(a_, b_) - .5) * .5; float face_ = abs(fract(a_ * 9. + b_ * 5. + dot(view_, vec3(17., 23., 19.)) * (.6 + c_)) - .5) * 2.; float w_ = k_ == 0 ? 1. - fract(lg_) : fract(lg_);
           glim_ += w_ * smoothstep(.34, .06, length(fract(gp_) - .5 - off_)) * smoothstep(.965, 1., face_) * step(.55, c_) * mix(vec3(1.), .55 + .9 * vec3(a_, .75 - abs(a_ - .5), 1. - a_), .35); }
-        outgoingLight += glim_ * (uSunCol * sunny_ * 2.6 + min(vec3(.10, .12, .16), dot(reflectedLight.indirectDiffuse, vec3(.4))) * (1. - sunny_) + lamp_ * .8) * (1. - smoothstep(30., 90., dist_)) * (1. - rock_) * (1. - groom_ * .35); }`,
+        outgoingLight += glim_ * (uSunCol * sunny_ * 2.6 + min(vec3(.10, .12, .16), dot(reflectedLight.indirectDiffuse, vec3(.4))) * (1. - sunny_) + lamp_ * .8) * (1. - smoothstep(30., 90., dist_)) * (1. - rock_) * (1. - groom_ * .35 * (1. - uFresh)); }`,
     });
   }
   index() { // the grid plus a skirt that hides the join between coarse and fine
