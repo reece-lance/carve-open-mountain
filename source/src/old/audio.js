@@ -95,10 +95,12 @@
       this.glide.g.setTargetAtTime(air ? 0 : v * (0.16 + S * 0.2), t, 0.06); this.glide.f.setTargetAtTime(260 + v * 700, t, 0.1);
       this.crowdN.g.setTargetAtTime(crowd * 0.16, t, 0.3); if (level !== undefined) this.level = level;
     },
+    // a snowmobile: two notes that climb with the revs, and a rasp. k is how hard it is pulling, rev from 0 to 1
+    engine(k, rev) { const c = this.ctx; if (!c) return; if (!this.moto) { if (!k) return; const g = c.createGain(), l = c.createBiquadFilter(), sh = c.createWaveShaper(), O = []; g.gain.value = 0; l.type = 'lowpass'; l.frequency.value = 500; l.Q.value = 1.2; const w = new Float32Array(257); for (let i = 0; i < 257; i++) w[i] = Math.tanh((i / 128 - 1) * 2.6); sh.curve = w; for (const [q, t, v] of [[1, 'sawtooth', 0.55], [1.503, 'sawtooth', 0.3], [0.5, 'square', 0.35]]) { const o = c.createOscillator(), v0 = c.createGain(); o.type = t; o.frequency.value = 60 * q; v0.gain.value = v; o.connect(v0); v0.connect(l); o.start(0); O.push([o.frequency, q]); } const n = c.createBufferSource(), h = c.createGain(); n.buffer = this.noise; n.loop = true; h.gain.value = 0.22; n.connect(h); h.connect(l); n.start(0); l.connect(sh); sh.connect(g); g.connect(this.sfx); this.moto = { g: g.gain, l: l.frequency, O }; } const t = c.currentTime, f = 46 + rev * 150 + Math.sin(t * 31) * 2.5 * (1 - rev); this.moto.g.setTargetAtTime(k * (0.035 + rev * 0.05), t, k ? 0.05 : 0.12); this.moto.l.setTargetAtTime(260 + rev * 1900 * (0.4 + 0.6 * k), t, 0.06); for (const [o, q] of this.moto.O) o.setTargetAtTime(f * q, t, 0.05); },
     // what is round about: machinery, engines, soft snow and the wind up high
     scene(o) { const c = this.ctx; if (!c || !this.hum) return; const t = c.currentTime; this.hum.g.setTargetAtTime(o.hum * 0.075, t, 0.25); this.hum.p.setTargetAtTime(o.hp, t, 0.2); this.eng.g.setTargetAtTime(o.eng * 0.15, t, 0.25); this.eng.p.setTargetAtTime(o.ep, t, 0.2); this.soft = o.soft; this.gust = o.gust; },
     rumble(k) { const c = this.ctx; if (!c) return; const t = c.currentTime; this.deep.g.setTargetAtTime(k * 1.5, t, 0.25); this.hiss.g.setTargetAtTime(k * k * 0.5, t, 0.3); },
-    quiet() { if (this.ctx) { this.ride(0, 0, false, 0, 0); this.scene({ hum: 0, hp: 0, eng: 0, ep: 0, soft: 0, gust: 0 }); } if (this.wind) this.wind.g.setTargetAtTime(0, this.ctx.currentTime, 0.2); },
+    quiet() { if (this.ctx) { this.engine(0, 0); this.ride(0, 0, false, 0, 0); this.scene({ hum: 0, hp: 0, eng: 0, ep: 0, soft: 0, gust: 0 }); } if (this.wind) this.wind.g.setTargetAtTime(0, this.ctx.currentTime, 0.2); },
     bell(notes, gap, vol, type) { const c = this.ctx; if (!c) return; notes.forEach((n, i) => this.voice(type || 'triangle', n, c.currentTime + i * gap, 0.5, vol, 5000, [this.sfx])); },
     fx(name, k = 1) {
       const c = this.ctx; if (!c) return; const t = c.currentTime;
@@ -130,6 +132,6 @@
     },
   };
   // if any sound call fails, carry on in silence
-  for (const k of ['ride', 'scene', 'rumble', 'quiet', 'fx', 'play', 'setOn', 'tick', 'sleep']) { const f = A[k]; A[k] = function (...a) { if (this.broken) return; try { return f.apply(this, a); } catch (e) { this.fail(e); } }; }
+  for (const k of ['ride', 'engine', 'scene', 'rumble', 'quiet', 'fx', 'play', 'setOn', 'tick', 'sleep']) { const f = A[k]; A[k] = function (...a) { if (this.broken) return; try { return f.apply(this, a); } catch (e) { this.fail(e); } }; }
   G.Audio = A;
 })(window);

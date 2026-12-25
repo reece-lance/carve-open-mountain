@@ -16,7 +16,7 @@ export class Wing {
   constructor(game) { this.g = game; this.now = null; this.mesh = this.make('w-breeze'); this.q = new THREE.Quaternion(); this.e = new THREE.Euler(0, 0, 0, 'YXZ'); $('wingb').addEventListener('click', () => { A.fx('tap'); this.open(); }); }
   make(id) { const m = new THREE.Mesh(cut(id), this.g.races.mat); m.matrixAutoUpdate = false; m.visible = false; m.castShadow = true; m.frustumCulled = false; this.g.scene.add(m); return m; }
   get mine() { const id = Save.d.wing; return id && Purse.owns(id) ? ALL.get(id) : null; }
-  can() { const g = this.g, s = g.me.s; return !!this.mine && !this.now && !g.races.now && !g.me.ride && !g.me.caught && !(s.down > 0) && !s.rail && !s.pipe && (s.air ? s.y - g.M.h(s.x, s.n) > 0.6 : Math.hypot(s.vx, s.vn) > 5); }
+  can() { const g = this.g, s = g.me.s; return !!this.mine && !this.now && !g.sled.now && !g.races.now && !g.me.ride && !g.me.caught && !(s.down > 0) && !s.rail && !s.pipe && (s.air ? s.y - g.M.h(s.x, s.n) > 0.6 : Math.hypot(s.vx, s.vn) > 5); }
   open() {
     if (!this.can()) return; const g = this.g, s = g.me.s, v = Math.hypot(s.vx, s.vn); this.now = { m: this.mine.m, v: clamp(v, 8, 20), yaw: v > 1 ? Math.atan2(s.vx, s.vn) : s.yaw, bank: 0, vs: Math.max(s.vy, 4.4), t: 0, x0: s.x, n0: s.n, y0: s.y, far: 0, up: 0, lift: 0 }; this.mesh.geometry = cut(Save.d.wing); Object.assign(s, { air: true, airT: 0.3, spin: 0, spinV: 0, flip: 0, flipV: 0, grab: false, sw: 0, pitch: 0, roof: null, foot: 0, po: 0, poling: false, stride: 0, flap: 0, flapping: false }); g.stunts.drop(); A.fx('jump'); A.fx('duck'); g.cam.pos = g.cam.pos || null; if (!Save.d.seen.wing) { Save.d.seen.wing = 1; g.say('You’re flying', 'Steer to turn, pull back to slow down and land'); } if (g.friends.on) g.friends.t = 0;
   }

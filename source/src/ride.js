@@ -97,7 +97,7 @@ export function ducking(M, s) {
 }
 // a net or a banner catches you, softly unless you were going straight at it fast. a rope you duck under, or jump right over; jump into it and it takes your legs
 const ROPE = 1.1; // how high the ropes hang
-function fence(M, s, L, dt) {
+export function fence(M, s, L, dt) {
   const px = s.x - s.vx * dt, pn = s.n - s.vn * dt; for (const f of L) { if (f.kind === 'board') { if (board(s, f, px, pn)) return; continue; }
     const ux = f.x1 - f.x0, un = f.n1 - f.n0, l2 = ux * ux + un * un || 1, t = ((s.x - f.x0) * ux + (s.n - f.n0) * un) / l2; if (t < 0 || t > 1) continue; const l = Math.sqrt(l2), nx = un / l, nn = -ux / l, a = (px - f.x0) * nx + (pn - f.n0) * nn, b = (s.x - f.x0) * nx + (s.n - f.n0) * nn, soft = f.kind === 'rope' || f.kind === 'line' ? 0 : 0.3; if (a * b > 0 && Math.abs(b) > soft) continue; const x = f.x0 + ux * t, n = f.n0 + un * t; const H = s.y - M.h(x, n); if (H > (soft ? f.h : ROPE)) continue;
     if (!soft) { if (a * b <= 0 && a !== b) { const v = Math.hypot(s.vx, s.vn); if (s.air && v > 2.5 && (s.popped || H > 0.35)) { s.ev.push(['twang', v]); crash(s, 'rope', { vx: s.vx * 0.72, vn: s.vn * 0.72, vy: Math.min(s.vy, 1), hit: v * 0.3, trip: H > 0.3 ? 0.95 : 0.45 }); return; } s.vx *= 0.985; s.vn *= 0.985; s.ev.push([f.kind]); } continue; }

@@ -44,7 +44,8 @@ export const WINGS = [
   { id: 'w-swift', name: 'Swift', price: 7000, kind: 'wing', c: ['#1f8fe0', '#eafcff'], m: { v: 12.5, fast: 21, sink: 1.6, turn: 1.35 }, what: 'Quick, and turns on a sixpence. The one for following a slope a few metres up.' },
   { id: 'w-condor', name: 'Condor', price: 14000, kind: 'wing', c: ['#17181c', '#ffc21a'], m: { v: 12, fast: 18.5, sink: 1.15, turn: 1.05 }, what: 'Long and thin. Goes ten metres for every one down, and climbs on almost nothing.' },
 ];
-export const ALL = new Map([...OUTFITS, ...HATS, ...GOGGLES, ...SKIS, ...BOARDS, ...WINGS].map((g) => [g.kind === 'kit' ? 'k-' + g.id : g.id, g]));
+export const SLEDS = [{ id: 'm-trail', name: 'Snowmobile', price: 18000, kind: 'sled', c: ['#16181d', '#8bd12e'], what: 'Your own, wherever you are. Stand still and tap its button, and never pay to hire one again. You can hire one for 150 outside any village.' }];
+export const ALL = new Map([...OUTFITS, ...HATS, ...GOGGLES, ...SKIS, ...BOARDS, ...WINGS, ...SLEDS].map((g) => [g.kind === 'kit' ? 'k-' + g.id : g.id, g]));
 export const keyOf = (g) => (g.kind === 'kit' ? 'k-' + g.id : g.id);
 // the numbers ride.js works with, for one pair of skis or board
 const made = new Map(); export function rideWith(base, id) { const g = ALL.get(id); if (!g || !g.m) return null; const k = id; let R = made.get(k); if (!R) { R = { ...base }; for (const q in g.m) R[q] *= g.m[q]; made.set(k, R); } return R; }
