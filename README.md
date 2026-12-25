@@ -7,6 +7,8 @@ A skiing and snowboarding game for the browser, set on the real slopes of Les Ar
 - A 1.8 km zipline and the Olympic speed-skiing track, both where they really are, and the Olympic bob run at La Roche
 - A big ski-jumping hill on each mountain
 - Mass starts: thirty-two skiers at once
+- A ski cross track on each mountain, with rollers, tables and banked bends
+- A yeti
 - A snow park with jumps, rails, a halfpipe and a contest
 - Jumps, speed traps and landing targets all over the mountain, 49 challenges, and 25 golden marmots to find
 - Points are money: skis, boards, outfits, paragliders, a snowmobile, a dog or a chalet
