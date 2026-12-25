@@ -129,7 +129,7 @@ function touch(s, h, vs, gg, square) {
 /* tucked in behind somebody you are out of the wind. 0 to 1: how sheltered you are at x, n going yaw at speed v. anyone in the list can
    do the sheltering; each is { x, n, yaw, v, who } */
 export function wake(x, n, yaw, v, pack, me) {
-  if (v < 4) return 0; const sx = Math.sin(yaw), sn = Math.cos(yaw); let best = 0; for (const o of pack) { if (o.who === me || o.v < 4) continue; const dx = o.x - x, dn = o.n - n, f = dx * sx + dn * sn; if (f < 0.6 || f > 15) continue; const r = Math.abs(dx * sn - dn * sx); if (r > 1.9 || Math.cos(o.yaw - yaw) < 0.7) continue; best = Math.max(best, (1 - smooth(6, 15, f)) * (1 - smooth(0.7, 1.9, r)) * smooth(4, 9, o.v)); }
+  if (v < 4) return 0; const sx = Math.sin(yaw), sn = Math.cos(yaw); let best = 0; for (const o of pack) { if (o.who === me || !(o.v >= 4)) continue; const dx = o.x - x, dn = o.n - n, f = dx * sx + dn * sn; if (!(f >= 0.6 && f <= 15)) continue; const r = Math.abs(dx * sn - dn * sx); if (r > 1.9 || Math.cos(o.yaw - yaw) < 0.7) continue; best = Math.max(best, (1 - smooth(6, 15, f)) * (1 - smooth(0.7, 1.9, r)) * smooth(4, 9, o.v)); }
   return best;
 }
 // seconds until landing, following the arc down to the snow
