@@ -95,6 +95,10 @@
     const f = g.toNonIndexed(); f.computeVertexNormals(); return f;
   }
   const SKI = { g: null, b: null };
+  // a wooden sledge, 1.15 m long: two runners that curl up at the front, slats across the top. c: 0 slats, 1 runners, 2 steel. it hangs off the deck bone
+  const PARTS = []; const sledge = () => { if (PARTS.length) return PARTS; const add = (w, h, d, x, y, z, c, rx = 0, rz = 0) => PARTS.push([new THREE.BoxGeometry(w, h, d).rotateX(rx).rotateZ(rz).translate(x, y, z).toNonIndexed(), c]); for (const s of [-1, 1]) { const x = s * 0.2, line = [[0.55, 0.012], [0.2, 0.012], [-0.3, 0.012], [-0.47, 0.03], [-0.6, 0.085], [-0.68, 0.17], [-0.7, 0.26], [-0.66, 0.32]]; for (let i = 1; i < line.length; i++) { const [z0, y0] = line[i - 1], [z1, y1] = line[i], l = Math.hypot(z1 - z0, y1 - y0), a = Math.atan2(y1 - y0, -(z1 - z0)); add(0.042, 0.034, l + 0.012, x, (y0 + y1) / 2 + 0.012, (z0 + z1) / 2, 1, a); add(0.046, 0.008, l + 0.01, x, (y0 + y1) / 2 - 0.008, (z0 + z1) / 2, 2, a); } for (const z of [0.4, 0.02, -0.34]) add(0.034, 0.2, 0.045, x * 0.96, 0.12, z, 1, 0, s * 0.1); add(0.036, 0.034, 1.08, x * 0.9, 0.225, -0.04, 1); }
+    for (const z of [0.4, 0.02, -0.34]) add(0.4, 0.03, 0.04, 0, 0.2, z, 1); for (let i = 0; i < 5; i++) add(0.062, 0.018, 1.1, (i - 2) * 0.078, 0.252, -0.03, 0); add(0.44, 0.03, 0.035, 0, 0.3, -0.665, 1); return PARTS; };
+  G.sledge = sledge;
   function boardGeo() {
     // a twin-tip board: round nose and tail turned up, a slight waist
     const L = 1.56, N = 22, pos = [], idx = [];
@@ -133,14 +137,15 @@
       ], 10);
       const bind = new THREE.BoxGeometry(0.075, 0.035, 0.42).translate(x, 0.034, -0.03);
       b.geo(bind.toNonIndexed(), ft, K.edge);
-      if (board) continue;
+      if (board || K.sit) continue;
       SKI.g = SKI.g || skiGeo();
       const ski = SKI.g.clone().translate(x, 0.0, -0.04), col = [new THREE.Color(K.ski), new THREE.Color(K.edge)];
       const p = ski.attributes.position, v = new THREE.Vector3(), base = b.nv;
       for (let i = 0; i < p.count; i++) { v.fromBufferAttribute(p, i); const band = (v.z < -0.42 && v.z > -0.6) || v.z > 0.42 || v.y < 0.008; b.vert(v, col[band ? 1 : 0], ft + 9, ft + 9, 0); }
       for (let i = 0; i < p.count; i++) b.idx.push(base + i);
     }
-    if (board) {
+    if (K.sit) for (const [g, c] of sledge()) b.geo(g, B.deck, [K.ski, K.edge, '#aeb6c0'][c]);
+    else if (board) {
       SKI.b = SKI.b || boardGeo(); const p = SKI.b.attributes.position, v = new THREE.Vector3(), base = b.nv, col = [new THREE.Color(K.ski), new THREE.Color(K.edge), new THREE.Color(K.top)];
       for (let i = 0; i < p.count; i++) { v.fromBufferAttribute(p, i); const q = Math.abs(v.z); b.vert(v, col[v.y < 0.012 && q < 0.5 ? 1 : q > 0.42 && q < 0.6 ? 1 : q < 0.09 ? 2 : 0], B.deck, B.deck, 0); }
       for (let i = 0; i < p.count; i++) b.idx.push(base + i);
@@ -192,7 +197,7 @@
       ], 9);
       const glove = new THREE.SphereGeometry(0.062, 9, 7).scale(0.95, 1.15, 1.12).translate(x, 0.845, -0.005);
       b.geo(glove, h, K.low);
-      if (board) continue;
+      if (board || K.sit) continue;
       // pole: grip, shaft and basket. in the hand's rest pose it hangs straight down
       b.geo(new THREE.CylinderGeometry(0.017, 0.017, 0.13, 6).translate(x, 0.87, -0.05), h + 5, '#111');
       b.geo(new THREE.CylinderGeometry(0.0085, 0.0065, 1.02, 5).translate(x, 0.33, -0.05), h + 5, K.ski);
@@ -244,7 +249,7 @@
   // bodies are cut once per outfit and shared
   const CUT = new Map(), body = (id, hat, board) => { const k = id + '|' + (hat || '') + '|' + board; let g = CUT.get(k); if (!g) CUT.set(k, (g = makeBody(KITS[id] || KITS.pepper, hat, board))); return g; };
   // the detailed ones share a shape between everybody dressed alike, and a cloth each
-  const FINE = new Map(), fine = (id, board) => { const K = KITS[id] || KITS.pepper, k = [board, !!K.wool, !!K.pony, !!K.bag, K.hatx || '', K.design || 0].join(); let g = FINE.get(k); if (!g) FINE.set(k, (g = G.stitch(K, board, () => (SKI.g = SKI.g || skiGeo()), () => (SKI.b = SKI.b || boardGeo())))); return g; };
+  const FINE = new Map(), fine = (id, board) => { const K = KITS[id] || KITS.pepper, k = [board, !!K.wool, !!K.pony, !!K.bag, K.hatx || '', K.sit ? 's' : K.design || 0].join(); let g = FINE.get(k); if (!g) FINE.set(k, (g = G.stitch(K, board, () => (SKI.g = SKI.g || skiGeo()), () => (SKI.b = SKI.b || boardGeo())))); return g; };
   const CLOTH = new Map(), cloth = (id, own) => { const k = id + (own ? '!' : ''); let m = CLOTH.get(k); if (m) return m; const K = KITS[id] || KITS.pepper;
     m = G.dress(new THREE.MeshLambertMaterial({ color: '#ffffff' }), { key: 'suit', vHead: 'varying vec3 vR; varying vec2 vK;', vBegin: 'vR = position; vK = uv;', vEnd: PULL, uniforms: { uVeil: own ? Skier.own : Skier.veil, tKit: { value: G.dye(id, K) }, tFold: { value: G.folds }, uPuff: { value: K.puff ? 1 : 0 }, uPat: { value: K.pat || 0 }, uP1: { value: new THREE.Color(K.p1 || '#fff') }, uP2: { value: new THREE.Color(K.p2 || '#fff') }, uP3: { value: new THREE.Color(K.p3 || '#fff') } },
       fHead: 'uniform float uVeil, uPuff, uPat, uNight; uniform vec3 uMid, uP1, uP2, uP3; uniform sampler2D tKit, tFold; varying vec3 vR; varying vec2 vK;',
@@ -294,7 +299,7 @@
       scene.add(this.root);
     }
     setKit(id, hat, board = this.board) {
-      this.board = board ? 1 : 0; this.id = KITS[id] ? id : 'pepper'; const best = !!G.stitch && !this.ghost && !hat, g = best && !this.away ? fine(id, this.board) : body(id, hat, this.board); this.best = best;
+      this.id = KITS[id] ? id : 'pepper'; this.luge = !!(KITS[this.id] || {}).sit; this.board = board && !this.luge ? 1 : 0; const best = !!G.stitch && !this.ghost && !hat, g = best && !this.away ? fine(id, this.board) : body(id, hat, this.board); this.best = best;
       if (this.mesh) { this.mesh.geometry = g; this.wear(); return; }
       const bones = REST.map((p) => { const b = new THREE.Bone(); b.position.copy(p); this.tilt.add(b); return b; });
       this.tilt.updateMatrixWorld(true);
@@ -313,6 +318,7 @@
     /* s: {x,y,z, yaw, lean, slip, speed, pitch, air, airT, vy, spin, flip, down, land, done, steer, switchT}, nrm: slope under the skis */
     pose(s, nrm, dt) {
       const a = this.a, J = this.J, Q = this.Q; this.t += dt;
+      if (s.sit && this.luge) s = { ...s, lap: true }; else if (this.luge && !s.done) s = { ...s, sit: true, luge: true };
       if (s.doll) { s.doll.apply(this, s.dk === undefined ? 1 : s.dk); this.flopped = s.doll; return; } if (this.flopped) { this.getUp(this.flopped); this.flopped = null; }
       // riding backwards: the body turns round and the head looks over a shoulder at where it is going
       const sw = s.sw ? 1 : 0; this.f = sw ? -1 : 1; this.switchA = sw ? Math.PI : s.turnT > 0 ? Math.PI * smooth(0, 0.45, s.turnT) : 0; a.sw = damp(a.sw || 0, sw, 7, dt); if (Math.abs(s.steer || 0) > 0.3) this.over = -Math.sign(s.steer); a.side = damp(a.side || 0, this.over || 1, 5, dt);
@@ -489,10 +495,23 @@
       }
     }
     // on a chairlift: back against the seat, thighs along it, legs hanging, hands on the bar
+    // on a sledge: sitting back, feet up on the front of the runners, hands on the side rails. a foot goes out into every turn, and both go down to stop
+    luged(s, k) {
+      const a = this.a, J = this.J, Q = this.Q, SJ = this.sj || (this.sj = J.map(() => V(0, 0, 0))), SQ = this.sq || (this.sq = Q.map(() => new THREE.Quaternion())), t = this.t, E = this.eu || (this.eu = new THREE.Euler()), e = (q, x, y, z) => q.setFromEuler(E.set(x, y, z, 'YXZ')), eyes = s.eyes ? 1 : 0, L = clamp(a.lean, -1, 1), br = a.brake, tk = a.tuck, up = a.air, bump = Math.sin(t * 23) * 0.006 * clamp(s.speed / 14, 0, 1) * (1 - up), row = a.dp * Math.sin((this.po || 0) * Math.PI * 2);
+      SJ[B.hips].set(L * 0.05, 0.36 + bump + up * 0.03, 0.17 - tk * 0.05); e(SQ[B.hips], 0.42 + tk * 0.42 - br * 0.3, 0, -L * 0.2); e(SQ[B.chest], 0.14 + tk * 0.4 - br * 0.12 - row * 0.3, -a.look * 0.35, -L * 0.36); SJ[B.chest].copy(ta.set(0, 0.14, 0).applyQuaternion(SQ[B.hips]).add(SJ[B.hips])); SJ[B.head].copy(ta.set(0, 0.48, 0).applyQuaternion(SQ[B.chest]).add(SJ[B.chest])); e(SQ[B.head], -0.1 - tk * 0.34, -a.look * 1.7 + (1 - eyes) * L * -0.12, -L * 0.1);
+      SJ[B.deck].set(0, bump * 0.4, 0); e(SQ[B.deck], 0, 0, 0);
+      for (const d of [-1, 1]) {
+        const th = d < 0 ? B.thighL : B.thighR, sh = d < 0 ? B.shinL : B.shinR, f = d < 0 ? B.footL : B.footR, out = Math.max(br, clamp((d * L - 0.22) * 2, 0, 1) * (1 - up)); /* how far this foot is down in the snow */ SJ[f].set(d * (0.17 + out * 0.17 + up * 0.09), lerp(0.27, 0.015, out) + up * 0.07 + bump, -0.6 + out * 0.04 - tk * 0.05); e(SQ[f], lerp(0.95, 0.62, out), -d * (0.08 + out * 0.2), 0);
+        SJ[th].copy(ta.set(d * 0.1, -0.03, 0).applyQuaternion(SQ[B.hips]).add(SJ[B.hips])); const ank = V(0, 0.09, 0.015).applyQuaternion(SQ[f]).add(SJ[f]), hint = V(d * 0.28, 1, -0.2); bend(SJ[th], ank, THIGH, SHIN - 0.05, hint, SJ[sh]); SQ[th].copy(aim(SJ[th], SJ[sh], hint, tq)); SQ[sh].copy(aim(SJ[sh], ank, V(0, 0.6, -1), tq));
+        const ar = d < 0 ? B.armL : B.armR, fo = d < 0 ? B.foreL : B.foreR, h = d < 0 ? B.handL : B.handR, w = up * (0.5 + 0.5 * Math.sin(t * 5 + d)); SJ[ar].copy(ta.set(d * 0.2, 0.325, 0).applyQuaternion(SQ[B.chest]).add(SJ[B.chest])); SJ[h].set(d * (0.27 + w * 0.32 + a.dp * 0.1), lerp(0.3, 0.16, a.dp) + w * 0.5 + bump, 0.02 + row * 0.26 - w * 0.1); if (a.flare > 0.01 && d > 0) SJ[h].lerp(V(0.36, 1.32, -0.2), a.flare); const el = V(d * 0.8, 0.1, 0.8); bend(SJ[ar], SJ[h], ARM, FORE, el, SJ[fo]); SQ[ar].copy(aim(SJ[ar], SJ[fo], fwd, tq)); SQ[fo].copy(aim(SJ[fo], SJ[h], fwd, tq)); e(SQ[h], 0.2, 0, d * 0.25);
+      }
+      for (let i = 0; i < 16; i++) { J[i].lerp(SJ[i], k); Q[i].slerp(SQ[i], k); }
+    }
     seat(s, k) {
+      if (s.luge) return this.luged(s, k);
       const a = this.a; a.bar = s.bar === undefined ? 1 : s.bar; const J = this.J, Q = this.Q, SJ = this.sj || (this.sj = J.map(() => V(0, 0, 0))), SQ = this.sq || (this.sq = Q.map(() => new THREE.Quaternion())), t = this.t, E = this.eu || (this.eu = new THREE.Euler()), e = (q, x, y, z) => q.setFromEuler(E.set(x, y, z, 'YXZ')), sway = Math.sin(t * 1.3) * 0.05, idle = (Math.sin(t * 0.37) + Math.sin(t * 0.23 + 2)) * 0.32, look = a.look, eyes = s.eyes ? 1 : 0;
       SJ[B.hips].set(0, 0.655, 0.03); e(SQ[B.hips], 0.2, 0, 0); e(SQ[B.chest], 0.1 - 0.06 * eyes, -look * 0.35 - idle * 0.12, 0); SJ[B.chest].copy(ta.set(0, 0.14, 0).applyQuaternion(SQ[B.hips]).add(SJ[B.hips])); SJ[B.head].copy(ta.set(0, 0.48, 0).applyQuaternion(SQ[B.chest]).add(SJ[B.chest])); e(SQ[B.head], -0.02, -look * 1.9 - idle * (1 - eyes) * (1 - Math.min(1, Math.abs(look))), 0);
-      SJ[B.deck].set(0, 0, 0); SQ[B.deck].identity(); if (this.board) { // hanging from the front foot, with the back foot resting on it
+      SJ[B.deck].set(0, 0, 0); SQ[B.deck].identity(); if (s.lap) { /* the sledge stands on its tail against your shins */ SJ[B.deck].set(0, 0.62, -0.58); e(SQ[B.deck], -1.42, 0, 0); } if (this.board) { // hanging from the front foot, with the back foot resting on it
         e(SQ[B.deck], 0.05, 1.12 + sway, 0.1 + sway * 0.5); SJ[B.deck].copy(ta.set(0, 0.076, -0.27).applyQuaternion(SQ[B.deck])).multiplyScalar(-1).add(tb.set(-0.13, 0.155, -0.44)); }
       for (const d of [-1, 1]) {
         const th = d < 0 ? B.thighL : B.thighR, sh = d < 0 ? B.shinL : B.shinR, f = d < 0 ? B.footL : B.footR;
@@ -504,7 +523,7 @@
       for (let i = 0; i < 16; i++) { J[i].lerp(SJ[i], k); Q[i].slerp(SQ[i], k); }
     }
     // where a ski sits on the snow, in page coordinates (for tracks and spray)
-    ski(d, z, out) { return this.board ? out.set(d * 0.07, 0, z).applyMatrix4(this.bones[B.deck].matrixWorld) : out.set(0, -0.04, z).applyMatrix4(this.bones[d < 0 ? B.footL : B.footR].matrixWorld); }
+    ski(d, z, out) { if (this.luge) return out.set(d * 0.2, 0, z * 0.6).applyMatrix4(this.bones[B.deck].matrixWorld); return this.board ? out.set(d * 0.07, 0, z).applyMatrix4(this.bones[B.deck].matrixWorld) : out.set(0, -0.04, z).applyMatrix4(this.bones[d < 0 ? B.footL : B.footR].matrixWorld); }
     headPos(out) { return out.setFromMatrixPosition(this.bones[B.head].matrixWorld); }
   }
 

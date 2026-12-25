@@ -21,6 +21,7 @@ export const GOGGLES = [['kit', 'To match', 0, null, null], ['smoke', 'Smoke', 4
 const gear = (kind) => ([id, name, price, what, m, c, d]) => ({ id, name, price, what, m, c, d, kind });
 export const SKIS = [
   ['s-hire', 'Hire skis', 0, 'Worn, blunt and paid for. They do everything, a bit.', {}, null, 0],
+  ['s-sledge', 'Sledge', 1500, 'Sit down and hold on. It goes anywhere skis do, turns when it feels like it, and stops with your feet.', { drag: 0.97, turn: 0.84, edge: 0.78, most: 0.9, grip: 0.8, soft: 0.75, wild: 0.6, pop: 0.72, push: 0.95, spin: 0.92, flip: 0.92 }, ['#c98f4e', '#c4202c', '#5b3a1e'], 0],
   ['s-all', 'All-mountain', 3000, 'A little better everywhere than what the hire shop gave you.', { drag: 0.98, soft: 0.9, turn: 1.02, pop: 1.02, push: 1.05 }, ['#1f7a8c', '#e9f2f8', '#0d3b45'], 1],
   ['s-slalom', 'Slalom', 6000, 'Short and sharp. Snap from edge to edge on the piste. Sink in powder.', { turn: 1.07, most: 1.08, edge: 1.12, grip: 1.1, drag: 0.985, soft: 1.25, wild: 1.15 }, ['#f4f7fa', '#d3202f', '#17181c'], 2],
   ['s-twin', 'Twin tip', 6500, 'Soft and springy, for the park. Jump higher, spin and flip faster.', { pop: 1.1, spin: 1.12, flip: 1.1, drag: 1.015, grip: 0.98 }, ['#ffd23f', '#5b2bd6', '#ff3fa4'], 3],
@@ -28,7 +29,7 @@ export const SKIS = [
   ['s-giant', 'Giant slalom', 15000, 'Long, stiff and fast. They want speed and a firm piste.', { drag: 0.95, tuck: 1.03, grip: 1.07, edge: 1.03, turn: 0.98, soft: 1.25, wild: 1.1 }, ['#0f1f4a', '#ffcf3a', '#e9f2f8'], 5],
   ['s-guide', 'Mountain guide', 25000, 'What the guides ride. Good at all of it, piste, powder or park.', { drag: 0.965, soft: 0.65, wild: 0.65, turn: 1.04, edge: 1.06, grip: 1.05, pop: 1.05, spin: 1.05, flip: 1.05, push: 1.1 }, ['#17181c', '#ff7a14', '#c9ced6'], 6],
   ['s-down', 'Downhill', 40000, 'The fastest things on the mountain. Look well ahead.', { drag: 0.915, tuck: 1.02, grip: 1.08, turn: 0.94, edge: 0.95, soft: 1.1 }, ['#b8121f', '#f4f2ec', '#0f1013'], 7],
-].map(gear('ski'));
+].map(gear('ski')).map((g) => (g.id === 's-sledge' ? { ...g, sit: true } : g));
 export const BOARDS = [
   ['b-hire', 'Hire board', 0, 'Scratched, but it slides.', {}, null, 0],
   ['b-all', 'All-mountain', 3000, 'A little better everywhere than what the hire shop gave you.', { drag: 0.98, soft: 0.9, turn: 1.02, pop: 1.02, push: 1.05 }, ['#1f7a8c', '#e9f2f8', '#0d3b45'], 1],

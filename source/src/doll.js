@@ -106,6 +106,7 @@ export class Doll {
       const pp = pt[19 + d * 2], pq = pt[20 + d * 2]; t4.set(0.3, 0.2, 1).normalize(); g2.subVectors(pp, pq).normalize(); basis(Q[18 + d], g2, t4); J[18 + d].copy(t4.set(0, -0.06, 0.05).applyQuaternion(Q[18 + d]).add(pp));
     }
     if (this.board) { const A = pt[15], B = pt[16], U = t4.addVectors(pt[11], pt[12]).multiplyScalar(0.5).sub(f.addVectors(A, B).multiplyScalar(0.5)), z2 = t1.subVectors(B, A).normalize(), x2 = t2.crossVectors(U, z2).normalize(), y2 = t3.crossVectors(z2, x2); Q[15].setFromRotationMatrix(m4.makeBasis(x2, y2, z2)); J[15].copy(f).addScaledVector(y2, -0.06); for (const d of [0, 1]) { J[7 + d].copy(t1.set(0, 0.076, d ? 0.27 : -0.27).applyQuaternion(Q[15])).add(J[15]); Q[7 + d].copy(Q[15]).multiply(q1.setFromAxisAngle(t2.set(0, 1, 0), -Math.PI / 2 - (d ? 0.2 : -0.2))); Q[16 + d].copy(Q[7 + d]); J[16 + d].copy(J[7 + d]); } } // boots strapped to the board
+    else if (sk.luge) { J[15].copy(J[16]).add(J[17]).multiplyScalar(0.5); Q[15].copy(Q[16]); } // the sledge goes where the skis would have
     for (let i = 0; i < sk.bones.length; i++) { sk.bones[i].position.copy(J[i]); sk.bones[i].quaternion.copy(Q[i]); sk.bones[i].scale.setScalar(1); } sk.root.updateMatrixWorld(true);
   }
 }
