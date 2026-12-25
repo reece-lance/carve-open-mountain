@@ -11,6 +11,7 @@
     renard: { bpm: 112, root: 50, ch: [[0, 4, 7, 14], [-5, 2, 7, 11], [-3, 4, 9, 12], [-7, 0, 5, 9]], wave: 'triangle', drums: 0.8, seed: 21 },
     lac: { bpm: 104, root: 45, ch: [[0, 3, 7, 10], [-4, 3, 8, 12], [3, 7, 10, 15], [-2, 5, 10, 14]], wave: 'sawtooth', drums: 0.9, seed: 33 },
     malgovert: { bpm: 126, root: 43, ch: [[0, 3, 7, 12], [0, 3, 8, 12], [-2, 3, 7, 10], [-4, 0, 3, 8]], wave: 'sawtooth', drums: 1, seed: 41 },
+    apres: { bpm: 124, root: 48, ch: [[-3, 4, 9, 12], [-7, 0, 5, 9], [0, 4, 7, 12], [-5, 2, 7, 11]], wave: 'sawtooth', drums: 1.1, seed: 77, party: true },
     aiguille: { bpm: 120, root: 48, ch: [[0, 7, 12, 16], [-5, 2, 7, 11], [-3, 4, 7, 12], [-7, 0, 4, 9]], wave: 'triangle', drums: 0.95, seed: 57 },
   };
 
@@ -26,7 +27,7 @@
       const c = (this.ctx = new AC());
       const comp = c.createDynamicsCompressor(); comp.threshold.value = -14; comp.ratio.value = 5; this.comp = comp; comp.connect(c.destination);
       this.master = c.createGain(); this.master.gain.value = 2.1; this.master.connect(comp);
-      this.mus = c.createGain(); this.mus.gain.value = 0; this.mus.connect(this.master);
+      this.mus = c.createGain(); this.mus.gain.value = 0; this.wall = c.createBiquadFilter(); this.wall.type = 'lowpass'; this.wall.frequency.value = 18000; this.wall.Q.value = 0.5; this.yard = c.createGain(); this.mus.connect(this.wall); this.wall.connect(this.yard); this.yard.connect(this.master);
       this.sfx = c.createGain(); this.sfx.gain.value = this.on.sfx ? 2.4 : 0; this.sfx.connect(this.master);
       // two seconds of noise, reused by everything windy
       const nb = (this.noise = c.createBuffer(1, c.sampleRate * 2, c.sampleRate)), d = nb.getChannelData(0); for (let i = 0; i < d.length; i++) d[i] = Math.random() * 2 - 1;
@@ -49,7 +50,7 @@
     play(name) {
       this.want = name; if (!this.ctx) return;
       const T = TUNES[name] || TUNES.menu; if (this.tune === T) return;
-      this.tune = T; this.step = 0; this.next = this.ctx.currentTime + 0.12; this.r = rng(T.seed); this.level = T.drums ? 0.4 : 0;
+      this.tune = T; this.step = 0; this.next = this.t0 = this.ctx.currentTime + 0.12; this.r = rng(T.seed); this.level = T.drums ? 0.4 : 0;
       this.arp = Array.from({ length: 32 }, () => (this.r() < 0.62 ? (this.r() * 4) | 0 : -1)); this.oct = Array.from({ length: 32 }, () => (this.r() < 0.3 ? 24 : 12));
     },
     voice(type, note, t, len, vol, cut, out, det) {
@@ -67,18 +68,22 @@
       const c = this.ctx; if (!c || c.state !== 'running' || !this.tune || !this.on.music) { if (c) this.next = Math.max(this.next || 0, c.currentTime + 0.1); return; }
       const T = this.tune, s16 = 60 / T.bpm / 4; if (this.next < c.currentTime - 0.3) this.next = c.currentTime + 0.05;
       while (this.next < c.currentTime + 0.22) {
-        const i = this.step, t = this.next, bar = Math.floor(i / 16), ch = T.ch[bar % 4], b = i % 16, k = this.level;
+        const i = this.step, t = this.next, bar = Math.floor(i / 16), ch = T.ch[bar % 4], b = i % 16, k = T.party ? 0.95 : this.level;
         if (b === 0) for (const n of ch) for (const d of [-7, 7]) this.pad(T.root + 12 + n, t, s16 * 17, d);
         const a = this.arp[(i + (bar % 8 > 3 ? 7 : 0)) % 32]; if (a >= 0 && (b % 2 === 0 || k > 0.6)) this.voice(T.wave, T.root + ch[a] + this.oct[i % 32], t, 0.42, T.wave === 'sawtooth' ? 0.045 : 0.1, 900 + 2600 * k, [this.mus, this.echo, this.hall]);
         if (T.drums && k > 0.15) {
           if (b === 0 || b === 6 || b === 10 || (k > 0.75 && b === 14)) this.voice('sine', T.root - 12 + ch[0], t, 0.3, 0.26, 500, [this.mus]);
           if (b % 8 === 0 || (k > 0.7 && b % 4 === 0)) this.kick(t, 0.5 * T.drums);
           if (b % 8 === 4) this.hit(t, 'highpass', 1700, 0.14, 0.13 * T.drums, this.mus);
+          if (T.party) { /* an open hat and a bass note between the kicks, stabs, and a tune over every other eight bars */ if (b % 4 === 2) { this.hit(t, 'highpass', 6200, 0.13, 0.09, this.mus); this.voice('sawtooth', T.root - 12 + ch[0], t, 0.2, 0.17, 700, [this.mus]); } if ([0, 3, 6, 11, 14].includes(b)) for (const n of ch) this.voice('sawtooth', T.root + 12 + n, t, 0.17, 0.035, 2600, [this.mus, this.hall]); if (bar % 16 > 7) { const m = [12, -1, 11, -1, 7, -1, -1, 9, -1, 7, -1, 4, -1, -1, 7, -1][(b + (bar % 2) * 2) % 16]; if (m >= 0) this.voice('square', T.root + 24 + m + (ch[0] === -5 && m === 12 ? -1 : 0), t, 0.24, 0.04, 3200, [this.mus, this.echo]); } if (bar % 8 === 7 && b >= 12) this.hit(t, 'highpass', 1500, 0.1, 0.05 + (b - 12) * 0.03, this.mus); }
           if (b % 2 === (k > 0.5 ? 0 : 1)) this.hit(t, 'highpass', 7500, 0.035, 0.05 * T.drums, this.mus);
         }
         this.next += s16; this.step++;
       }
     },
+    // how far off the music is: 1 is right there, 0 is through the trees
+    room(k) { if (!this.ctx) return; const t = this.ctx.currentTime; this.wall.frequency.setTargetAtTime(k >= 1 ? 18000 : 170 * Math.pow(70, k), t, 0.15); this.yard.gain.setTargetAtTime(k >= 1 ? 1 : 0.05 + k * k * 0.95, t, 0.15); },
+    beat(dt = 0) { const T = this.tune; if (T && T.party && this.ctx && this.ctx.state === 'running' && this.on.music) { const b = ((this.ctx.currentTime - this.t0) * T.bpm) / 60; if (b > 0 && b < 1e6) return (this.b0 = b); } return (this.b0 = (this.b0 || 0) + (dt * 124) / 60); },
     pad(n, t, len, det) {
       const c = this.ctx, o = c.createOscillator(), g = c.createGain(), f = c.createBiquadFilter(); o.type = 'sawtooth'; o.detune.value = det; o.frequency.value = 440 * Math.pow(2, (n - 69) / 12);
       f.type = 'lowpass'; f.frequency.value = 620 + 700 * (this.level || 0); g.gain.setValueAtTime(0.0001, t); g.gain.linearRampToValueAtTime(0.022, t + len * 0.35); g.gain.linearRampToValueAtTime(0.0001, t + len * 1.12);
