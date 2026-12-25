@@ -12,14 +12,14 @@ export const RIDE = [
    Skiers: both poles, over and over (s.po runs 0 to 1 each time: reach, plant at 0.2, push until 0.58, swing back).
    Boarders: swing the board from side to side to keep the speed they have (s.flap). When that has run out they stop (s.foot 1),
    take a second to get the back foot out, push along with it (2, with s.stride), and once moving put it back in (3). */
-export function gait(s, dt, go, v, pull) {
-  v = Math.max(0, v); if (!s.board) {
-    const on = go && v < 12.5 - 7 * smooth(0.08, 0.2, pull); if (on || s.po > 0) { s.po = (s.po || 0) + dt / (1 - Math.min(v, 9) * 0.025); if (s.po >= 1) s.po = on ? s.po - 1 : 0; } s.poling = on;
-    return s.po > 0.2 && s.po < 0.58 ? Math.sin(((s.po - 0.2) / 0.38) * Math.PI) * 15.5 * Math.max(0, 1 - v / 14) : 0;
+export function gait(s, dt, go, v, pull, hard = 0) { // hard: the push button. 1 held, 2 just tapped: tap in time and the arms come straight back for the next one
+  if (hard) go = true; v = Math.max(0, v); if (!s.board) {
+    const on = go && v < (hard ? 14 : 12.5) - 7 * smooth(0.08, 0.2, pull); if (hard > 1 && s.po > 0.6 && s.po < 0.93) s.po = 0.93; if (on || s.po > 0) { s.po = (s.po || 0) + dt / (1 - Math.min(v, 9) * 0.025); if (s.po >= 1) s.po = on ? s.po - 1 : 0; } s.poling = on;
+    return s.po > 0.2 && s.po < 0.58 ? Math.sin(((s.po - 0.2) / 0.38) * Math.PI) * (hard ? 20 : 15.5) * Math.max(0, 1 - v / (hard ? 15.5 : 14)) : 0;
   }
-  s.flapping = false; if (!s.foot) { if (!go || pull > 0.11) return 0; if (v < 0.9) { s.foot = 1; s.footT = 0; } else if (v < 9.5) { s.flapping = true; s.flap = (s.flap || 0) + dt * 1.75; return Math.abs(Math.cos(s.flap * G.TAU)) * 1.7 * (1 - v / 12); } return 0; }
+  s.flapping = false; if (!s.foot) { if (!go || pull > 0.11) return 0; if (v < 0.9) { s.foot = 1; s.footT = 0; } else if (v < 9.5) { s.flapping = true; s.flap = (s.flap || 0) + dt * 1.75; return Math.abs(Math.cos(s.flap * G.TAU)) * (hard ? 2.4 : 1.7) * (1 - v / 12); } return 0; }
   s.footT += dt; if (s.foot === 1) { if (s.footT >= 1) { s.foot = 2; s.footT = 0; s.stride = 0; } return -Math.min(v / dt, 7); }
-  if (s.foot === 2) { if (v > 4.6 || (pull > 0.1 && v > 2)) { s.foot = 3; s.footT = 0; return 0; } if (go || s.stride > 0) { s.stride += dt / 0.82; if (s.stride >= 1) s.stride = go ? s.stride - 1 : 0; } return s.stride > 0.18 && s.stride < 0.56 ? Math.sin(((s.stride - 0.18) / 0.38) * Math.PI) * 10.5 * Math.max(0, 1 - v / 7.5) : 0; }
+  if (s.foot === 2) { if (v > 4.6 || (pull > 0.1 && v > 2)) { s.foot = 3; s.footT = 0; return 0; } if (hard > 1 && s.stride > 0.58 && s.stride < 0.92) s.stride = 0.92; if (go || s.stride > 0) { s.stride += dt / 0.82; if (s.stride >= 1) s.stride = go ? s.stride - 1 : 0; } return s.stride > 0.18 && s.stride < 0.56 ? Math.sin(((s.stride - 0.18) / 0.38) * Math.PI) * (hard ? 13 : 10.5) * Math.max(0, 1 - v / 7.5) : 0; }
   if (s.footT >= 0.75) s.foot = s.footT = 0; return 0;
 }
 export function rider(M, x, n, yaw, board = 0) {
@@ -64,7 +64,7 @@ export function step(M, s, input) {
     const keep = 0.96 - 0.75 * smooth(0.13, 0.55, s.slip); vf = Math.sign(vf || 1) * Math.sqrt(vf * vf + keep * (before - vr * vr));
     /* a gentle run is well waxed, or you would be walking down half the greens */ let slow = ((0.012 + 0.016 * smooth(0.06, 0.24, st0) + R.soft * (1 - groom)) * g) / Math.sqrt(gg) + (R.drag - R.tuck * tuck) * (1 - 0.27 * (s.draft || 0)) * (1 + R.wild * (1 - groom)) * vf * vf - 0.35 * (s.draft || 0) * (1 - brake) + brake * (person ? 8.8 : 6.2);
     // skating along the flat, or up a gentle slope, when the stick is pushed forward
-    vf -= Math.sign(vf || 1) * Math.min(Math.abs(vf), slow * dt); vf += gait(s, dt, tuck > 0.25 && !s.sw, vf, -(gx * sx + gn * st)) * dt; if (Math.abs(vf) < 0.25 && tuck < 0.2 && st0 < 0.09) { vf = 0; vr = 0; }
+    vf -= Math.sign(vf || 1) * Math.min(Math.abs(vf), slow * dt); vf += gait(s, dt, tuck > 0.25 && !s.sw, vf, -(gx * sx + gn * st), s.sw ? 0 : input.push || 0) * dt; if (Math.abs(vf) < 0.25 && tuck < 0.2 && !input.push && st0 < 0.09) { vf = 0; vr = 0; }
     s.vx = sx * vf + st * vr; s.vn = st * vf - sx * vr; if (s.sw && vf < 3.5 && (tuck > 0.25 || vf < 0.5)) { s.sw = 0; s.turnT = 0.45; } // nobody skates backwards: hop round to face forwards
     if (s.foot) s.want = 0; if (s.want > 0) pop(s, R, input, gx, gn); // no jumping with a foot out
   }

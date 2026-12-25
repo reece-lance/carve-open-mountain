@@ -1,0 +1,37 @@
+/* mini.js: the little round map in the corner. It turns with you, so up is always the way you are looking.
+   The ground and the pistes are drawn once into a square a good deal bigger than the circle, and again only when you
+   have skied off the middle of it; each time after that it is just turned and slid along. */
+const G = window.G, { clamp, damp, smooth } = G, $ = (i) => document.getElementById(i), COL = { green: '#1f9447', blue: '#1557cf', red: '#d3202f', black: '#17181c' }, SQ = 420;
+export class Mini {
+  constructor(game) { this.g = game; const c = (this.el = $('mini')); this.k = c.getContext('2d'); this.sq = document.createElement('canvas'); this.sq.width = this.sq.height = SQ; this.z = 0.2; this.t = 0; c.addEventListener('click', () => { G.Audio.wake(); G.Audio.fx('tap'); game.openMap(); }); this.box = game.M.runs.map((r) => { let a = 1e9, b = -1e9, c = 1e9, d = -1e9; for (const q of r.p) { a = Math.min(a, q[0]); b = Math.max(b, q[0]); c = Math.min(c, q[1]); d = Math.max(d, q[1]); } return [a, b, c, d]; }); }
+  get on() { return G.saved().set.mini !== false; }
+  fit() { const r = this.el.getBoundingClientRect(); if (!r.width) return false; const q = Math.min(3, devicePixelRatio || 1); this.w = r.width; this.q = q; const p = Math.round(r.width * q); if (this.el.width !== p) this.el.width = this.el.height = p; return true; }
+  // the still part. s: pixels of it to a metre
+  bake(x, n, s) {
+    const g = this.g, M = g.M, k = this.sq.getContext('2d'), R = SQ / 2 / s; this.at = [x, n, s]; k.setTransform(1, 0, 0, 1, 0, 0); k.fillStyle = '#dfe8f2'; k.fillRect(0, 0, SQ, SQ); k.setTransform(s, 0, 0, s, SQ / 2 - x * s, SQ / 2 + n * s); if (g.map.pic) k.drawImage(g.map.pic, -M.W / 2 - M.G / 2, -M.H / 2 - M.G / 2, M.NX * M.G, M.NY * M.G);
+    k.lineCap = k.lineJoin = 'round'; const path = (p) => { k.beginPath(); p.forEach((q, i) => (i ? k.lineTo(q[0], -q[1]) : k.moveTo(q[0], -q[1]))); }, lw = Math.max(18, (3.4 * this.q) / s);
+    for (const pass of [0, 1]) M.runs.forEach((r, i) => { const b = this.box[i]; if (b[0] > x + R || b[1] < x - R || b[2] > n + R || b[3] < n - R) return; path(r.p); k.lineWidth = pass ? lw : lw + (2.2 * this.q) / s; k.strokeStyle = pass ? COL[r.grade] : '#fffffff0'; k.stroke(); });
+    for (const l of M.lifts) { if (Math.min(l.a[0], l.b[0]) > x + R || Math.max(l.a[0], l.b[0]) < x - R || Math.min(l.a[1], l.b[1]) > n + R || Math.max(l.a[1], l.b[1]) < n - R) continue; path(l.p); k.lineWidth = 4 / s; k.strokeStyle = '#ffffffc0'; k.stroke(); k.lineWidth = 2 / s; k.strokeStyle = '#33373f'; k.stroke(); k.beginPath(); k.arc(l.a[0], -l.a[1], (3 * this.q) / s, 0, 7); k.fillStyle = '#17181c'; k.fill(); k.lineWidth = 1.8 / s; k.strokeStyle = '#fff'; k.stroke(); }
+    const near = (q) => Math.abs(q.x - x) < R && Math.abs(q.n - n) < R, dot = (q, r, c, e = '#17181c') => { k.beginPath(); k.arc(q.x, -q.n, r / s, 0, 7); k.fillStyle = c; k.fill(); k.lineWidth = 1.6 / s; k.strokeStyle = e; k.stroke(); };
+    if (g.stunts) for (const q of g.stunts.all) if (near(q)) dot(q, 4.2, '#ffc21a'); if (g.bars) for (const q of g.bars.all) if (near(q)) dot(q, 4.6, '#a3368f', '#fff'); if (g.heli) for (const q of g.heli.pads) if (near(q)) dot(q, 4.6, '#e0561c', '#fff');
+    for (const c of g.races.all) { const q = c.start; if (!near(q)) continue; const X = q.x, Y = -q.n, u = 1 / s; k.beginPath(); k.moveTo(X, Y + 2 * u); k.lineTo(X, Y - 13 * u); k.lineTo(X + 10 * u, Y - 9 * u); k.lineTo(X, Y - 5 * u); k.fillStyle = c.daily ? '#ffd23e' : '#efe3cd'; k.strokeStyle = '#17181c'; k.lineWidth = 1.6 * u; k.stroke(); k.fill(); }
+  }
+  update(dt) {
+    const g = this.g, on = this.on && !g.shooting && !g.stopped; if (on !== this.shown) { this.shown = on; document.body.classList.toggle('mini', on); this.at = null; if (on && !this.fit()) { this.shown = undefined; return; } } if (!on) return;
+    if (!g.map.pic) { if ((this.wait = (this.wait || 0) + dt) < 1.2) return; g.map.bake(); } // the first moments after setting off have enough to do
+    const P = g.me.view, s = g.me.s, v = g.me.ride ? 6 : Math.hypot(s.vx, s.vn); this.z = damp(this.z, this.w / lerpy(560, 1100, smooth(8, 34, v)), 0.7, dt); this.t -= dt; if (this.t > 0) return; this.t = 1 / 31; if ((this.chk = (this.chk || 0) + 1) % 40 === 0) this.fit();
+    const w = this.w, k = this.k, z = this.z, yaw = g.compass ? g.compass.yaw : P.yaw, half = w / 2; const A = this.at, far = half / z; if (!A || Math.hypot(P.x - A[0], P.n - A[1]) > SQ / 2 / A[2] - far * 1.04 || A[2] / z > 1.75 * this.q || A[2] / z < 0.62 * Math.min(2, this.q) || (this.old = (this.old || 0) + 1) > 240) { this.old = 0; this.bake(P.x, P.n, Math.min(SQ / 2 / (far * 1.32), z * 1.7 * this.q)); }
+    const [bx, bn, bs] = this.at, c = Math.cos(yaw), q = Math.sin(yaw), at = (x, n) => { const X = (x - P.x) * z, Y = (n - P.n) * z; return [X * c - Y * q, -(X * q + Y * c)]; };
+    k.setTransform(this.q, 0, 0, this.q, half * this.q, half * this.q); k.clearRect(-half, -half, w, w); k.save(); k.beginPath(); k.arc(0, 0, half - 1, 0, 7); k.clip(); k.rotate(-yaw); const f = z / bs; k.drawImage(this.sq, (bx - P.x) * z - (SQ / 2) * f, -(bn - P.n) * z - (SQ / 2) * f, SQ * f, SQ * f); k.rotate(yaw);
+    const rim = (p, m = 7) => { const l = Math.hypot(...p), R = half - m; return l > R ? [(p[0] / l) * R, (p[1] / l) * R, 1] : [p[0], p[1], 0]; }, dot = (p, r, col, e = '#fff', lw = 1.5) => { k.beginPath(); k.arc(p[0], p[1], r, 0, 7); k.fillStyle = col; k.fill(); k.lineWidth = lw; k.strokeStyle = e; k.stroke(); };
+    if (g.guide && g.guide.to) { const L = g.guide.path; if (L) { k.beginPath(); L.slice(g.guide.k).forEach((p, i) => { const e = at(p[0], p[1]); i ? k.lineTo(...e) : k.moveTo(...e); }); k.lineCap = k.lineJoin = 'round'; for (const [lw, col] of [[5.5, '#fff'], [3, '#00a08c']]) { k.lineWidth = lw; k.strokeStyle = col; k.stroke(); } } dot(rim(at(g.guide.to.x, g.guide.to.n)), 4.5, '#00a08c'); }
+    const N = g.races.now; if (N && !N.over) { const G0 = (N.c || {}).gates; if (G0) for (let i = N.who[0].gate; i < G0.length; i++) { const e = at(G0[i].x, G0[i].n); if (Math.hypot(...e) < half) dot(e, 2.2, i === N.who[0].gate ? '#ffc21a' : '#fff', '#17181c', 1); } for (const o of N.who) if (!o.me && o.s) { const e = at(o.s.x, o.s.n); if (Math.hypot(...e) < half) dot(e, 3.4, '#ff7a14', '#17181c', 1.2); } }
+    else for (const a of g.people.all) { const e = at(a.x, a.n); if (Math.hypot(...e) < half) { k.beginPath(); k.arc(e[0], e[1], 1.5, 0, 7); k.fillStyle = '#17181ca0'; k.fill(); } }
+    if (g.others) for (const o of g.others) { const e = rim(at(o.x, o.n)); dot(e, o.r || 4, o.c); }
+    for (const o of g.friends.mates) if (o.v) dot(rim(at(o.v.x, o.v.n)), 5, o.hue, '#fff', 2);
+    { const e = at(P.x, P.n + 1e6), l = Math.hypot(...e), R = half - 8; k.font = '800 11px "Barlow Condensed","Arial Narrow",sans-serif'; k.textAlign = 'center'; k.textBaseline = 'middle'; dot([(e[0] / l) * R, (e[1] / l) * R], 6.5, '#17181c', '#ffffff90', 1); k.fillStyle = '#fff'; k.fillText('N', (e[0] / l) * R, (e[1] / l) * R + 0.5); }
+    k.rotate((g.me.ride ? P.yaw : v > 1.5 ? Math.atan2(s.vx, s.vn) : P.yaw) - yaw); k.beginPath(); k.moveTo(0, -9); k.lineTo(6.5, 7); k.lineTo(0, 3.5); k.lineTo(-6.5, 7); k.closePath(); k.fillStyle = '#ff7a14'; k.strokeStyle = '#fff'; k.lineWidth = 2.4; k.lineJoin = 'round'; k.stroke(); k.fill(); k.restore();
+    k.beginPath(); k.arc(0, 0, half - 1.5, 0, 7); k.lineWidth = 3; k.strokeStyle = '#17181cd0'; k.stroke();
+  }
+}
+const lerpy = (a, b, t) => a + (b - a) * t;
