@@ -14,7 +14,7 @@ A skiing and snowboarding game for the browser, set on the real slopes of Les Ar
 - A yeti
 - A snow park with jumps, rails, a halfpipe and a contest
 - Jumps, speed traps and landing targets all over the mountain, 49 challenges, and 25 golden marmots to find
-- Points are money: skis, boards, outfits, paragliders, a snowmobile, a dog or a chalet
+- Points are money: skis, boards, outfits, paragliders, a wingsuit, a snowmobile, a dog or a chalet
 - Jobs, snow bars, helicopter rides, torchlit descents, powder days, snow machines, piste bashers and avalanches
 - The real sun for the end of December, and the real weather if you want it
 - Three things to do each day

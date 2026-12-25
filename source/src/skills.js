@@ -7,7 +7,7 @@ const A = window.G.Audio, { clamp } = window.G, $ = (i) => document.getElementBy
 // skills you hold: when it counts, how long before it does, points a second, and how much it pushes the multiplier
 const HELD = [
   { k: 'Avalanche', on: (g, s, v) => !!g.wave && g.wave.k > 0.3 && v > 12, min: 0.6, rate: () => 160, push: 1 },
-  { k: 'Low flying', on: (g, s) => !!g.wing.now && g.wing.now.t > 2 && s.y - g.M.h(s.x, s.n) < 11, min: 0.8, rate: (v) => 40 + v * 4, push: 0.4 },
+  { k: 'Low flying', on: (g, s) => !!g.wing.now && g.wing.now.t > 2 && s.y - g.M.h(s.x, s.n) < (g.wing.now.suit ? 15 : 11), min: 0.8, rate: (v) => 40 + Math.min(v, 20) * 4, push: 0.4 },
   { k: 'Speed', on: (g, s, v) => v > 25, min: 0.5, rate: (v) => 60 + (v - 25) * 16, push: 0.5, name: (h) => (h.top > 33 ? 'Flat out' : h.top > 29 ? 'Very fast' : 'Fast') },
   { k: 'Slipstream', on: (g, s, v) => (s.draft || 0) > 0.45 && v > 9, min: 0.9, rate: () => 70, push: 0.5 },
   { k: 'Backwards', on: (g, s, v) => !!s.sw && !s.air && v > 7, min: 1.2, rate: (v) => 10 + v, push: 0.2 },
