@@ -76,7 +76,7 @@ export class Stunts {
   best(q) { return (Save.d.stunt || {})[q.key] || 0; }
   stars(q, v = this.best(q)) { return q.goals.filter((o) => v >= o).length; }
   get total() { let n = 0; for (const q of this.all) n += this.stars(q); return n; }
-  say(q, v) { return q.kind === 'line' ? Math.round(v) + ' m' : q.kind === 'jump' ? v.toFixed(1) + ' m' : q.kind === 'speed' ? Math.round(v) + ' km/h' : Math.round(v).toLocaleString('en-GB'); }
+  say(q, v) { return q.kind === 'line' || q.kind === 'flee' ? Math.round(v) + ' m' : q.kind === 'jump' ? v.toFixed(1) + ' m' : q.kind === 'speed' ? Math.round(v) + ' km/h' : Math.round(v).toLocaleString('en-GB'); }
   /* ---------- the lettering, painted when you first come near, and again when you win a star ---------- */
   paint(q) {
     const got = this.stars(q); if (q.drawn === got) return; q.drawn = got; for (const b of q.signs) {
