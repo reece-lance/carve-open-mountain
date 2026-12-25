@@ -22,7 +22,7 @@ export class Together {
   }
   /* ---------- what comes in ---------- */
   hear(m, d) {
-    const g = this.g, S = this.st, R = g.races.now; if (!d || typeof d !== 'object') return; if (d.op === 'ask') { let c = null; if (typeof d.own === 'string') { /* one they made themselves: they send it along */ c = g.maker.own.find((q) => q.name === String(d.c) && q.letters === d.own) || g.maker.add(d.own); if (c) this.alias = { [String(d.c)]: c }; } else c = this.course(d.c); if (!c) return; if ((g.races.now && !g.races.now.over) || (S && !S.go)) return Net.tell('race', { op: 'no', busy: 1 }, [m.id]); this.st = { m, c, left: WAIT }; A.fx('beep', 1); this.show(); }
+    const g = this.g, S = this.st, R = g.races.now; if (!d || typeof d !== 'object') return; if (d.op === 'ask') { let c = null; if (typeof d.own === 'string' && g.daily.c && g.daily.c.name === String(d.c)) c = g.daily.c; else if (typeof d.own === 'string') { /* one they made themselves: they send it along */ c = g.maker.own.find((q) => q.name === String(d.c) && q.letters === d.own) || g.maker.add(d.own); if (c) this.alias = { [String(d.c)]: c }; } else c = this.course(d.c); if (!c) return; if ((g.races.now && !g.races.now.over) || (S && !S.go)) return Net.tell('race', { op: 'no', busy: 1 }, [m.id]); this.st = { m, c, left: WAIT }; A.fx('beep', 1); this.show(); }
     else if (d.op === 'yes' && S && S.host && !S.go) { S.in.add(m.tag); S.out.delete(m.tag); A.fx('beep', 1); this.check(); }
     else if (d.op === 'no' && S && S.host && !S.go) { S.out.add(m.tag); S.in.delete(m.tag); g.say(`${m.name} ${d.busy ? 'is busy' : 'said not now'}`, ''); this.check(); }
     else if (d.op === 'off' && S && S.m === m && !S.go) { this.st = null; this.show(); g.say('The race is off', ''); }

@@ -4,6 +4,8 @@ const G = window.G, { lerp, smooth, clamp } = G;
 const { LOOKS, RAW, C, NUMS, COLS, LIGHTS } = G.Look, U = G.U;
 // longer views than the first game, and a sunrise to match the sunset
 Object.assign(LOOKS.day, { fogD: 0.00013, sunI: 3.1, skyI: 1.25, cloud: 0.3, spec: 0.3, sea: 0 }); Object.assign(LOOKS.sunset, { fogD: 0.0002, sea: 0, cloud: 0.45 }); Object.assign(LOOKS.dawn, { fogD: 0.0002, sea: 0 }); Object.assign(LOOKS.night, { fogD: 0.0003, sea: 0, flood: 0, sunI: 1.1, skyI: 1.05, snow: 0 }); Object.assign(LOOKS.storm, { fogD: 0.0024 });
+// the light at either end of the day: blue in the shade and warm in the sun, as it is, and not violet all over
+Object.assign(LOOKS.sunset, { top: '#2a4288', mid: '#a0739b', hor: '#ffb07c', fog: '#d0a29c', sky: '#7088c6', ground: '#a29bb2', sun: '#ff9f62' }); Object.assign(LOOKS.dawn, { top: '#3866b4', mid: '#b0a3cd', hor: '#ffd3b2', fog: '#cdc4cd', sky: '#86a5e0', ground: '#aeb0ca', sun: '#ffbb94' });
 LOOKS.day.snow = LOOKS.sunset.snow = LOOKS.dawn.snow = 0; LOOKS.grey = { ...LOOKS.storm, fogD: 0.0005, snow: 0.12, skyI: 1.9, sunI: 1.15, cloud: 0.95 };
 const P = {}; for (const n in LOOKS) { const o = (P[n] = {}); for (const k of COLS) o[k] = RAW(LOOKS[n][k]); for (const k of LIGHTS) o[k] = C(LOOKS[n][k]); for (const k of NUMS) o[k] = LOOKS[n][k]; }
 const LAT = (45.5755 * Math.PI) / 180, DEC = (-23.3 * Math.PI) / 180;

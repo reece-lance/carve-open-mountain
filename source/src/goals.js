@@ -28,6 +28,8 @@ export const GOALS = [
   { id: 'tiles', t: 'On the tiles', d: 'Ski over 3 different roofs. Look for snow banked up behind a chalet', of: 3, now: (g, D) => D.seen.roofs || 0 },
   { id: 'marm1', t: 'What was that?', d: (g) => 'Find 3 of the golden marmots hidden off the pistes. They whistle when you’re near. ' + g.finds.clue(), of: 3, now: (g) => g.finds.count },
   { id: 'marm2', t: 'Marmot whisperer', d: 'Find 25 golden marmots. Ten of them win you a hat', of: 25, now: (g) => g.finds.count },
+  { id: 'day1', t: 'Early bird', d: 'Finish the race of the day. It’s under Races in the pause menu, and there’s a new one every morning', of: 1, now: (g, D) => Math.min(1, (D.daily || {}).n || 0) },
+  { id: 'day7', t: 'Regular', d: 'Finish the race of the day seven days in a row', of: 7, unit: 'days', now: (g, D) => (D.daily || {}).most || 0 },
   { id: 'cup1', t: 'Champion', d: 'Win the Les Arcs Cup. It’s under Races in the pause menu', of: 1, now: (g, D) => (D.seen.cups ? 1 : 0) },
   { id: 'cup2', t: 'No contest', d: 'Win the cup against expert rivals', of: 1, now: (g, D) => (D.seen.cupx ? 1 : 0) },
   { id: 'ball', t: 'Good arm', d: 'Hit your friends with 10 snowballs', of: 10, now: (g, D) => D.seen.balls || 0 },
