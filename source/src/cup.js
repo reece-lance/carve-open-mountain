@@ -18,7 +18,7 @@ export class Cup {
     box.append(el('p', '', `Round ${C.r + 1} of ${ROUNDS}: ${C.on[C.r]}. ${this.words()}`)); if (C.r) box.append(this.table()); const row = el('div', 'row'), go = el('button', 'btn big ink', 'Go to the start'), out = el('button', 'btn', 'Give up'); go.addEventListener('click', () => { A.wake(); A.fx('tap'); this.go(); }); out.addEventListener('click', () => { A.fx('tap'); if (out.dataset.sure) { Save.d.cup = null; Save.save(); this.card(); } else { out.dataset.sure = 1; out.textContent = 'Sure?'; } }); row.append(go, out); box.append(row);
   }
   table(got) { const ol = el('ol', 'cup'); this.order().forEach((q, i) => { const li = el('li', q.me ? 'me' : ''); li.append(el('span', '', i + 1), el('span', '', q.name), el('span', '', q.p + (got && got[q.name] ? ` (+${got[q.name]})` : ''))); ol.append(li); }); return ol; }
-  go() { const C = this.now, g = this.g; if (!C || C.done) return; const c = g.races.all.find((q) => q.name === C.on[C.r] && !q.own); g.want = c; g.travel({ race: c }); setTimeout(() => { if (g.mode === 'play' && !g.stopped) this.start(c); }, 700); }
+  go() { const C = this.now, g = this.g; if (!C || C.done) return; const c = g.races.all.find((q) => q.name === C.on[C.r] && !q.own); g.resume(); if (g.mode !== 'play') g.play(); g.guide.set(null); g.fade(() => { if (g.me.ride) g.me.ride = g.town.mine = null; g.place(c.start.x, c.start.n, c.start.yaw, 0); g.settle = 90; }); this.start(c); }
   start(c) { const C = this.now; Save.d.set.level = C.level; this.g.want = c; this.live = true; this.g.startRace(true); }
   // a race that counted has been run: v.table has everybody in order
   result(v) {

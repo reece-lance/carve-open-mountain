@@ -30,6 +30,7 @@ export const GOALS = [
   { id: 'marm2', t: 'Marmot whisperer', d: 'Find 25 golden marmots. Ten of them win you a hat', of: 25, now: (g) => g.finds.count },
   { id: 'cup1', t: 'Champion', d: 'Win the Les Arcs Cup. It’s under Races in the pause menu', of: 1, now: (g, D) => (D.seen.cups ? 1 : 0) },
   { id: 'cup2', t: 'No contest', d: 'Win the cup against expert rivals', of: 1, now: (g, D) => (D.seen.cupx ? 1 : 0) },
+  { id: 'ball', t: 'Good arm', d: 'Hit your friends with 10 snowballs', of: 10, now: (g, D) => D.seen.balls || 0 },
   { id: 'make1', t: 'Course setter', d: 'Make a race of your own. It’s under Races in the pause menu', of: 1, now: (g, D) => (D.seen.made ? 1 : 0) },
   { id: 'sled1', t: 'Off road', d: 'Drive 5 km on snowmobiles. There’s one to hire outside every village', of: 5000, unit: 'm', now: (g, D) => Math.round(D.seen.sledfar || 0) },
   { id: 'sled2', t: 'The hard way up', d: 'Drive a snowmobile up to 2,900 m', of: 2900, unit: 'm', now: (g, D) => D.seen.sledtop || 0 },
