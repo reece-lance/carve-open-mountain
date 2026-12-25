@@ -1,0 +1,17 @@
+/* fun.js: everything there is to try on this mountain, in one list: what it is, how you did, and a tap to see it on the map. */
+import { HERE } from './place.js';
+const G = window.G, A = G.Audio, $ = (i) => document.getElementById(i), el = (t, c, x) => { const e = document.createElement(t); if (c) e.className = c; if (x !== undefined) e.textContent = x; return e; };
+const FLAG = (k, r) => { k.moveTo(-r * 0.36, r * 0.6); k.lineTo(-r * 0.36, -r * 0.62); k.stroke(); k.beginPath(); k.moveTo(-r * 0.36, -r * 0.62); k.lineTo(r * 0.56, -r * 0.3); k.lineTo(-r * 0.36, r * 0.02); k.closePath(); k.fill(); }, RAMP = (k, r) => { k.moveTo(-r * 0.62, r * 0.42); k.quadraticCurveTo(r * 0.16, r * 0.42, r * 0.44, -r * 0.42); k.lineTo(r * 0.44, r * 0.42); k.closePath(); k.fill(); };
+export class Fun {
+  constructor(game) { this.g = game; $('p-fun').addEventListener('click', () => { A.fx('tap'); this.draw(); game.show('funcard'); }); $('funlist').addEventListener('click', (e) => { const b = e.target.closest('button'); if (b) this.go(this.all[+b.dataset.i]); }); }
+  // show it on the map, with its card up
+  go(o) { const g = this.g, m = g.map; A.fx('tap'); g.resume(); g.openMap(); m.pick = o.pick; m.x = o.pick.x; m.n = o.pick.n; m.z = Math.max(m.z, 0.16); m.sheet(); m.draw(); }
+  list() {
+    const g = this.g, L = [], Q = { 'Speed skiing': g.kl.q, 'Ski jump': g.hill.q, 'Avalanche run': g.outrun.q, Airbag: g.cushion.q, 'Pond skim': g.skim.q }, D = G.saved(), t = (v) => Math.floor(v / 60) + ':' + (v % 60).toFixed(1).padStart(4, '0'); for (const c of g.map.things) { const q = Q[c.name], b = q ? g.stunts.best(q) : 0; L.push({ name: c.name, what: c.what, col: c.col, icon: c.icon, pick: { thing: c, x: c.x, n: c.n }, note: q && b ? 'Best ' + g.stunts.say(q, b) : '', stars: q ? g.stunts.stars(q) : -1 }); }
+    for (const c of g.races.all) if (c.cross || c.mass || c.daily) { const r = (D.races || {})[c.name] || (D.races || {})[c.name + '/board']; L.push({ name: c.name, what: c.cross ? 'Five of you, over rollers and tables and round banked bends' : c.luge ? 'Twelve sledges and no rules' : c.mass ? `Thirty-two skiers at once, ${(c.end / 1000).toFixed(1)} km to the bottom` : 'A new course every morning, the same for everybody', col: c.cross ? '#2f7de0' : c.luge ? '#b5542a' : c.daily ? '#d9a400' : '#d8483c', icon: FLAG, pick: { race: c, x: c.start.x, n: c.start.n }, note: r ? 'Best ' + t(r.t) : '', stars: -1 }); }
+    const [x, n] = g.M.park.at(0, 0); L.push({ name: HERE.park || 'Snow park', what: 'Jumps, rails, a halfpipe and a contest', col: '#7a3fc0', icon: RAMP, pick: { park: true, x, n }, note: '', stars: -1 }); return L;
+  }
+  draw() {
+    const box = $('funlist'), q = Math.min(3, devicePixelRatio || 1); this.all = this.list(); box.textContent = ''; $('funhead').textContent = 'Things to try in ' + HERE.name; this.all.forEach((o, i) => { const b = el('button'), c = document.createElement('canvas'), s = el('span'); b.dataset.i = i; c.width = c.height = 40 * q; const k = c.getContext('2d'); k.scale(q, q); k.translate(20, 20); k.beginPath(); k.arc(0, 0, 19, 0, 7); k.fillStyle = o.col; k.fill(); k.lineCap = k.lineJoin = 'round'; k.lineWidth = 2.4; k.strokeStyle = k.fillStyle = '#fff'; k.beginPath(); o.icon(k, 17); s.append(el('b', '', o.name), el('small', '', o.what)); b.append(c, s); if (o.note || o.stars > 0) { const e = el('em', '', o.note); if (o.stars > 0) e.append(el('i', '', '★'.repeat(o.stars))); b.append(e); } box.append(b); });
+  }
+}
