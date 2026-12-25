@@ -1,9 +1,10 @@
 /* apres.js: snow bars. Four of them stand on flat ground beside the pistes: a wooden bar, parasols, deckchairs in the sun, and from half
    past two a DJ and people dancing in their boots. You hear the music through the trees before you see where it comes from. */
 import * as THREE from 'three'; import { Save } from './save.js'; import { Purse } from './purse.js'; import { figure } from './lifts.js';
+import { HERE } from './place.js';
 const G = window.G, { clamp, smooth, hash2 } = G, { Shape, M4 } = G, A = G.Audio, U = G.U, V = (x, y, z) => new THREE.Vector3(x, y, z), WOOD = '#8a5a36', DARK = '#5b3a22', SNOW = '#f4f7fc', SHOW = 520, FOLK = 210, HEAR = 105, TAU = 6.2832;
 export const FEE = 40, WARM = 300, OPEN = 14.5, SHUT = 21;
-const BARS = [['Le Vieux Mélèze', 'Arc 1800', 'Arc 1600', 'Charmettoger', 'Plan Peisey'], ['La Marmite', 'Arc 2000'], ['Le Grand Tétras', 'Vallandry'], ['La Louche', 'Arc 1950']], INKS = ['#ffcf6b', '#ff5f4a', '#5ad1ff', '#8dff7a', '#ff7ad9'];
+const BARS = HERE.bars, INKS = ['#ffcf6b', '#ff5f4a', '#5ad1ff', '#8dff7a', '#ff7ad9'];
 // a crowd that moves: everybody bounces to the same beat, each in their own way
 let DANCE = null; const dance = () => DANCE || (DANCE = G.dress(new THREE.MeshLambertMaterial({ vertexColors: true, side: THREE.DoubleSide }), { key: 'dance', uniforms: { uBeat: Crowd.beat, uGo: Crowd.go }, vHead: 'uniform float uBeat, uGo; uniform vec3 uFocus; varying float vThin;', vMid: `vThin = 0.;
 { float p_ = 0.; 

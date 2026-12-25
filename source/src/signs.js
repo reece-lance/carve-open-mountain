@@ -57,6 +57,9 @@ export class Signs {
     this.plan();
   }
   // take away everything planned for this spot. only before it has been built
+  // the same for a long list at once
+  clearAll(L) { const H = new Map(), C = 64, key = (x, n) => Math.floor(x / C) * 4099 + Math.floor(n / C); for (const q of L) for (const i of [-1, 0, 1]) for (const j of [-1, 0, 1]) { const k = key(q[0] + i * C, q[1] + j * C), a = H.get(k); if (a) a.push(q); else H.set(k, [q]); } const hit = (x, n) => { const a = H.get(key(x, n)); return !!a && a.some((q) => Math.hypot(q[0] - x, q[1] - n) < q[2]); };
+    for (const [k, a] of this.at) { const b = a.filter((v) => !hit(v.x, v.n)); if (b.length !== a.length) this.at.set(k, b); } for (const [k, a] of this.fences) { const b = a.filter((f) => { const l = Math.hypot(f.x1 - f.x0, f.n1 - f.n0), m = Math.max(1, Math.ceil(l / 4)); for (let i = 0; i <= m; i++) if (hit(f.x0 + ((f.x1 - f.x0) * i) / m, f.n0 + ((f.n1 - f.n0) * i) / m)) return false; return true; }); if (b.length !== a.length) this.fences.set(k, b); } }
   clear(x, n, r) { for (const [k, a] of this.at) { const b = a.filter((v) => Math.hypot(v.x - x, v.n - n) > r); if (b.length !== a.length) this.at.set(k, b); } for (const [k, a] of this.fences) { const b = a.filter((f) => { const ex = f.x1 - f.x0, en = f.n1 - f.n0, t = clamp(((x - f.x0) * ex + (n - f.n0) * en) / (ex * ex + en * en || 1), 0, 1); return Math.hypot(f.x0 + ex * t - x, f.n0 + en * t - n) > r; }); if (b.length !== a.length) this.fences.set(k, b); } }
   put(x, n, make) { const k = Math.floor(x / TILE) * 1000 + Math.floor(n / TILE), a = this.at.get(k), v = { x, n, make }; if (a) a.push(v); else this.at.set(k, [v]); }
   // something soft you can touch: a rope you break through, a net that catches you

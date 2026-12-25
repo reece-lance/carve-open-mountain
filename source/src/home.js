@@ -1,9 +1,10 @@
 /* home.js: chalets to buy. Four of them, each beside a piste. The one you own has its lights on, a flag with your name under it and a hot
    tub steaming outside; you can go back to it from anywhere on the map for nothing, and sleep there until the morning. */
 import * as THREE from 'three'; import { Save } from './save.js'; import { Purse, num } from './purse.js';
+import { HERE } from './place.js';
 const G = window.G, { clamp } = G, { Shape, M4 } = G, A = G.Audio, U = G.U, $ = (i) => document.getElementById(i), R = Math.random, SHOW = 420;
-const LIST = [['nid', 'Chalet Perce-Neige', 'Vallandry', 15000, [-3274, -1950], 'Down among the trees, with the forest pistes at the door.'], ['lune', 'Chalet Demi-Lune', 'Arc 1600', 20000, [-934, 2357], 'Quiet, sunny, and a long way from the crowds.'], ['hibou', 'Chalet Hibou', 'Arc 1950', 30000, [1442, -227], 'In the middle of everything, and five minutes from the party.'], ['roi', 'Chalet du Roi', 'Arc 2000', 45000, [1961, -534], 'The biggest and the highest. The Aiguille Rouge is the view from the kitchen.']];
-const RENT = 0.05, DAY = 864e5, REST = 480, NEARBY = 1000, SOLE = { nid: 'Everybody in Vallandry knows you, so all jobs pay a quarter more', lune: 'Free entry to the park contest and the Les Arcs Cup', hibou: 'Free hot chocolate at every snow bar', roi: 'Free helicopter rides, wherever they’re going' };
+const LIST = HERE.chalets;
+const RENT = 0.05, DAY = 864e5, REST = 480, NEARBY = 1000, SOLE = { nid: 'Everybody in Vallandry knows you, so all jobs pay a quarter more', lune: 'Free entry to the park contest and the Les Arcs Cup', hibou: 'Free hot chocolate at every snow bar', roi: 'Free helicopter rides, wherever they’re going', edel: 'The Vanoise Express costs you nothing, there or back', ours: 'Everybody in Champagny knows you, so all jobs pay a quarter more', floc: 'The bob run is yours for nothing, as often as you like', belle: 'Free helicopter rides, wherever they’re going' };
 const el = (t, c, x) => { const e = document.createElement(t); if (c) e.className = c; if (x !== undefined) e.textContent = x; return e; };
 export class Homes {
   constructor(game) {
@@ -16,7 +17,7 @@ export class Homes {
   has(id) { return !!this.own['home-' + id]; }
   // lifts that start within a kilometre of a chalet cost its owner nothing
   local(c) { return c.lifts || (c.lifts = this.g.M.lifts.filter((l) => l.kind !== 'magic_carpet' && Math.hypot(l.a[0] - c.x, l.a[1] - c.n) < NEARBY)); }
-  fare(l) { return this.all.some((c) => this.mine(c) && this.local(c).includes(l)) ? 0 : Purse.fare(l); }
+  fare(l) { if (this.has('edel') && /^Vanoise Express/.test(l.name)) return 0; return this.all.some((c) => this.mine(c) && this.local(c).includes(l)) ? 0 : Purse.fare(l); }
   // guests stay while you are away: a twentieth of the price for every real day, for up to three
   rent(c) { if (!this.mine(c)) return 0; const T = (Save.d.rent = Save.d.rent || {}), now = Date.now(); if (!T[c.id] || T[c.id] > now) { T[c.id] = now; return 0; } return Math.floor((c.price * RENT * Math.min(3, (now - T[c.id]) / DAY)) / 5) * 5; }
   collect(c) { const r = this.rent(c); if (r < 20) return 0; Save.d.rent[c.id] = Date.now(); Purse.earn(r); A.fx('coin'); return r; }

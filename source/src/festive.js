@@ -1,8 +1,9 @@
 /* festive.js: December and the first week of January. A lit tree in every village with something under it for you, and fireworks over
    the rooftops once it is dark. */
 import * as THREE from 'three'; import { Save } from './save.js'; import { Purse } from './purse.js'; import { Sleigh } from './sleigh.js';
+import { HERE } from './place.js';
 const G = window.G, { clamp, smooth } = G, { Shape, M4 } = G, A = G.Audio, U = G.U, V = (x, y, z) => new THREE.Vector3(x, y, z), R = Math.random;
-const WHERE = ['Arc 1600', 'Arc 1800', 'Arc 1950', 'Arc 2000', 'Vallandry', 'Plan Peisey', 'Charmettoger'], GIFT = 150, TALL = 13, SPARKS = 7200, INKS = ['#ff4b3e', '#ffd45c', '#5ad1ff', '#8dff7a', '#ff7ad9', '#fff3d6', '#b48cff', '#ff9a3c'];
+const WHERE = HERE.towns, GIFT = 150, TALL = 13, SPARKS = 7200, INKS = ['#ff4b3e', '#ffd45c', '#5ad1ff', '#8dff7a', '#ff7ad9', '#fff3d6', '#b48cff', '#ff9a3c'];
 export const season = (d = new Date()) => /[?&]xmas/.test(location.search) || d.getMonth() === 11 || (d.getMonth() === 0 && d.getDate() < 7);
 export class Festive {
   constructor(game) { this.g = game; this.on = season(); const d = new Date(); this.year = d.getMonth() === 0 ? d.getFullYear() - 1 : d.getFullYear(); this.trees = []; this.t = 0; { const e = document.getElementById('newsxmas'); if (e) e.hidden = !this.on; } if (!this.on) return; this.plant(); this.sparks(); this.sleigh = new Sleigh(this.g, this); }

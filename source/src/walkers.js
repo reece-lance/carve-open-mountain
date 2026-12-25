@@ -1,6 +1,7 @@
 /* walkers.js: people on foot in the villages, between one street lamp and the next. Some are carrying their skis. They get out of your way. */
 import * as THREE from 'three'; import { figure } from './lifts.js';
-const G = window.G, { clamp, damp, wrap, hash2 } = G, { Shape, M4 } = G, U = G.U, TOWNS = ['Arc 1600', 'Arc 1800', 'Arc 1950', 'Arc 2000', 'Vallandry', 'Plan Peisey', 'Charmettoger'], MANY = 9, NEAR = 170, PER = 4;
+import { HERE } from './place.js';
+const G = window.G, { clamp, damp, wrap, hash2 } = G, { Shape, M4 } = G, U = G.U, TOWNS = HERE.towns, MANY = 9, NEAR = 170, PER = 4;
 let WALK = null;
 const walk = () => WALK || (WALK = G.dress(new THREE.MeshLambertMaterial({ vertexColors: true, side: THREE.DoubleSide }), { key: 'walk', vHead: 'attribute vec2 gait;', vMid: `{ float h_ = transformed.y, s_ = transformed.x > 0. ? 1. : -1., p_ = gait.x, k_ = gait.y, sw_ = sin(p_) * s_, leg_ = smoothstep(.98, .2, h_), arm_ = smoothstep(.17, .27, abs(transformed.x)) * smoothstep(.62, .8, h_) * smoothstep(1.42, 1.2, h_);
  transformed.z += k_ * (sw_ * .33 * leg_ - sw_ * .17 * arm_ * step(h_, 1.3)); transformed.y += k_ * (max(0., cos(p_) * s_) * .1 * smoothstep(.55, .0, h_) + abs(cos(p_)) * .025); transformed.x += k_ * sin(p_) * .018 * smoothstep(.4, 1.4, h_); }`, fHead: 'uniform vec3 uMid;', fLight: 'outgoingLight += diffuseColor.rgb * uMid * .16;' }));

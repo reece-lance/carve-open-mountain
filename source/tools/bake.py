@@ -3,9 +3,11 @@ Heights: NASA SRTM. Pistes, lifts, buildings: OpenStreetMap contributors (ODbL).
 import json,gzip,base64,struct,math,numpy as np
 from scipy.ndimage import map_coordinates,gaussian_filter,gaussian_filter1d,distance_transform_edt,zoom,median_filter
 from PIL import Image,ImageDraw
-RAW='raw/'; LAT0,LON0=45.5755,6.8064; MX=111320*math.cos(math.radians(LAT0)); MY=111320.; W,H,G=10752,8192,8; NX,NY=W//G+1,H//G+1
+PLACE=__import__('sys').argv[1] if len(__import__('sys').argv)>1 else 'arcs'
+SRC={'arcs':('raw/',45.5755,6.8064,10752,8192),'plagne':('raw2/',45.50788,6.70208,11520,12032)}[PLACE]
+RAW,LAT0,LON0,W,H=SRC; G=8; MX=111320*math.cos(math.radians(LAT0)); MY=111320.; NX,NY=W//G+1,H//G+1
 def hgt(n): return np.frombuffer(open(n,'rb').read(),'>i2').reshape(3601,3601).astype(np.float32)
-A=hgt(RAW+'N45E006.hgt'); B=hgt('tvaucher/cs108/data/HGT/N46E006.hgt'); BIG=np.vstack([B[:-1],A]) # row 0 is 47N
+A=hgt('raw/N45E006.hgt'); B=hgt('tvaucher/cs108/data/HGT/N46E006.hgt'); BIG=np.vstack([B[:-1],A]) # row 0 is 47N
 def srtm(x,n,order=3):
     lon=LON0+x/MX; lon=np.where(lon>7,14-lon,lon); lat=LAT0+n/MY # east of 7 degrees we hold no data: mirror it, it is only the far skyline
     return map_coordinates(BIG,[(47-lat)*3600,(lon-6)*3600],order=order,mode='nearest')
@@ -15,7 +17,7 @@ Z=srtm(X,N)
 # the survey has a seam along one line of longitude, about four metres high in places: find it and spread it over 200 m each side
 dx=np.diff(Z,axis=1); st=np.median(np.abs(dx),axis=0); c=int(np.argmax(st)); lo,hi=c-3,c+3; j=(dx[:,lo:hi+1].sum(1)-(dx[:,lo-8:lo].mean(1)+dx[:,hi+1:hi+9].mean(1))/2*(hi-lo+1)); j=gaussian_filter1d(np.clip(j,-14,14),4)
 print('seam at column',c,'typical step',np.abs(j).mean().round(1),'m'); k=np.arange(NX)-(lo+.5); r=np.clip((k+0)/(hi-lo),0,1); f=np.where(k<0,.5*np.clip(1+k/25,0,1),r*0-.5*np.clip(1-(k-(hi-lo))/25,0,1)); mid=(k>=0)&(k<=hi-lo); f[mid]=.5-r[mid]
-Z=Z+j[:,None]*f[None,:]; Z0=gaussian_filter(Z,1.1); print('after',np.median(np.abs(np.diff(Z,axis=1)),axis=0)[c].round(2),'was',st[c].round(2),'typical',np.median(st).round(2))
+seam=st[c]>1.6*np.median(st); print('there is a seam' if seam else 'no seam'); Z=Z+j[:,None]*f[None,:]*(1 if seam else 0); Z0=gaussian_filter(Z,1.1); print('after',np.median(np.abs(np.diff(Z,axis=1)),axis=0)[c].round(2),'was',st[c].round(2),'typical',np.median(st).round(2))
 R=json.load(open(RAW+'resort.json')); F=json.load(open(RAW+'features.json'))
 def at(a,x,n):
     v=map_coordinates(a,[(H/2-np.atleast_1d(n))/G,(np.atleast_1d(x)+W/2)/G],order=1,mode='nearest'); return v if np.ndim(x) else float(v[0])
@@ -108,9 +110,9 @@ put('runp',line([r['p'] for r in runs])); put('runw',np.round(np.concatenate([r[
 P=json.load(open(RAW+'places.json')); pl=lambda L:[[v[0],round((v[1]-LON0)*MX),round((v[2]-LAT0)*MY),v[3]] for v in L]
 head={'W':W,'H':H,'G':G,'NX':NX,'NY':NY,'TX':TX,'TY':TY,'far':[251,320],'lat':LAT0,'lon':LON0,'runs':[[r['n'],['novice','easy','intermediate','advanced','expert'].index(r['d']),len(r['p'])] for r in runs],'lifts':[[l['n'],l['k'],len(l['p']),int(l['o'] or 0),int(l['dur'] or 0)] for l in lifts],'peaks':pl(P['k']),'places':pl(P['v']),'chunks':ch}
 hj=json.dumps(head,ensure_ascii=False,separators=(',',':')).encode(); hj+=b' '*(-len(hj)%4); raw=struct.pack('<I',len(hj))+hj+blob; gz=gzip.compress(raw,9)
-open('data/mountain.bin','wb').write(raw); print('raw',len(raw)//1024,'KB  packed',len(gz)//1024,'KB'); 
+open('data/'+('mountain' if PLACE=='arcs' else PLACE)+'.bin','wb').write(raw); print('raw',len(raw)//1024,'KB  packed',len(gz)//1024,'KB'); 
 for k,(o,c,t) in ch.items(): print('  ',k,c,len(gzip.compress(blob[o:o+c*int(t[1])],6))//1024,'KB')
-import os; os.makedirs('src',exist_ok=True); open('../src/mountain.gz.b64','w').write(base64.b64encode(gz).decode())
-np.savez_compressed('data/check.npz',Z=Z1.astype(np.float32),Z0=Z0.astype(np.float32),SD=SD,dens=dens)
+import os; os.makedirs('src',exist_ok=True); open('src/mountain.gz.b64' if PLACE=='arcs' else 'src/'+PLACE+'.gz.b64','w').write(base64.b64encode(gz).decode())
+np.savez_compressed('data/check'+('' if PLACE=='arcs' else '-'+PLACE)+'.npz',Z=Z1.astype(np.float32),Z0=Z0.astype(np.float32),SD=SD,dens=dens)
 s=.55+(-np.gradient(Z1,G,axis=1)*.6-np.gradient(Z1,G,axis=0)*.6)/np.sqrt(1+np.gradient(Z1,G,axis=1)**2+np.gradient(Z1,G,axis=0)**2)*.9; im=np.dstack([s,s,s])*.9; w=np.clip((-SD+1)/3,0,1)[...,None]; im=im*(1-w*.35)+np.array([.35,.62,1.])*w*.35; dz=zoom(dens,2,order=0); dz=np.pad(dz,((0,1),(0,1)),mode='edge')[...,None]; im=im*(1-dz*.6)+np.array([.1,.25,.15])*dz*.6
-Image.fromarray((im.clip(0,1)*255).astype('uint8')).save('baked.png')
+Image.fromarray((im.clip(0,1)*255).astype('uint8')).save('shots/baked-'+PLACE+'.png')

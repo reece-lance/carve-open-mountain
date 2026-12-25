@@ -1,4 +1,5 @@
 /* goals.js: things to aim for, spread over the whole mountain. */
+import { away } from './place.js';
 const near = (g, name, r = 420) => { const p = g.M.info.places.find((q) => q[0] === name), s = g.me.s; return p && Math.hypot(p[1] - s.x, p[2] - s.n) < r; };
 // each: id, name, what to do, and a count so far out of a target. ctx is reset by lifts, travel and falls as noted
 export const GOALS = [
@@ -26,8 +27,8 @@ export const GOALS = [
   { id: 'chain', t: 'Unbroken', d: 'Bank a chain of 400 anywhere. Crash and you lose it', of: 400, now: (g, D) => D.tot.chain || 0 },
   { id: 'skill', t: 'Style counts', d: 'Earn 10,000 points from skills in all', of: 10000, now: (g, D) => D.tot.skill || 0 },
   { id: 'tiles', t: 'On the tiles', d: 'Ski over 3 different roofs. Look for snow banked up behind a chalet', of: 3, now: (g, D) => D.seen.roofs || 0 },
-  { id: 'marm1', t: 'What was that?', d: (g) => 'Find 3 of the golden marmots hidden off the pistes. They whistle when you’re near. ' + g.finds.clue(), of: 3, now: (g) => g.finds.count },
-  { id: 'marm2', t: 'Marmot whisperer', d: 'Find 25 golden marmots. Ten of them win you a hat', of: 25, now: (g) => g.finds.count },
+  { id: 'marm1', t: 'What was that?', d: (g) => 'Find 3 of the golden marmots hidden off the pistes. They whistle when you’re near. ' + g.finds.clue(), of: 3, now: (g) => g.finds.total(false) },
+  { id: 'marm2', t: 'Marmot whisperer', d: 'Find 25 golden marmots. Ten of them win you a hat', of: 25, now: (g) => g.finds.total(false) },
   { id: 'apres', t: 'Après', d: 'Dance at all four snow bars. Music from half past two. They’re the purple discs on the map', of: 4, now: (g, D) => Object.keys(D.seen.danced || {}).length },
   { id: 'heli', t: 'Off the map', d: 'Fly to the far ridge, ski to the bottom and call the helicopter to fetch you', of: 1, now: (g, D) => (D.seen.ridge ? 1 : 0) },
   { id: 'home', t: 'Chez toi', d: 'Buy a chalet. There are four for sale, marked on the map', of: 1, now: (g, D) => (g.homes && g.homes.any ? 1 : 0) },
@@ -36,13 +37,18 @@ export const GOALS = [
   { id: 'day7', t: 'Regular', d: 'Finish the race of the day seven days in a row', of: 7, unit: 'days', now: (g, D) => (D.daily || {}).most || 0 },
   { id: 'con1', t: 'Best trick', d: 'Win the park contest. Enter at the top of the snow park', of: 1, now: (g, D) => (D.seen.contest ? 1 : 0) },
   { id: 'con2', t: 'Judges’ favourite', d: 'Win the park contest against experts', of: 1, now: (g, D) => (D.seen.contestx ? 1 : 0) },
-  { id: 'cup1', t: 'Champion', d: 'Win the Les Arcs Cup. It’s under Races in the pause menu', of: 1, now: (g, D) => (D.seen.cups ? 1 : 0) },
+  { id: 'cup1', t: 'Champion', d: 'Win the Cup. It’s under Races in the pause menu', of: 1, now: (g, D) => (D.seen.cups ? 1 : 0) },
   { id: 'cup2', t: 'No contest', d: 'Win the cup against expert rivals', of: 1, now: (g, D) => (D.seen.cupx ? 1 : 0) },
   { id: 'ball', t: 'Good arm', d: 'Hit your friends with 10 snowballs', of: 10, now: (g, D) => D.seen.balls || 0 },
   { id: 'make1', t: 'Course setter', d: 'Make a race of your own. It’s under Races in the pause menu', of: 1, now: (g, D) => (D.seen.made ? 1 : 0) },
   { id: 'sled1', t: 'Off road', d: 'Drive 5 km on snowmobiles. There’s one to hire outside every village', of: 5000, unit: 'm', now: (g, D) => Math.round(D.seen.sledfar || 0) },
   { id: 'sled2', t: 'The hard way up', d: 'Drive a snowmobile up to 2,900 m', of: 2900, unit: 'm', now: (g, D) => D.seen.sledtop || 0 },
   { id: 'sled3', t: 'Not in the manual', d: 'Two seconds in the air on a snowmobile', of: 2, unit: 'seconds', now: (g, D) => D.seen.sledair || 0 },
+  { id: 'over', t: 'Over the gorge', d: 'Ride the Vanoise Express, the double-deck cable car from Plan Peisey to La Plagne', of: 1, now: (g, D) => (D.seen.express ? 1 : 0) },
+  { id: 'round', t: 'Village to village', d: 'In La Plagne, visit Belle Plagne, Plagne Centre, Montchavin, Champagny and Montalbert', of: 5, now: (g, D) => ['Belle Plagne', 'Plagne Centre', 'Montchavin', 'Champagny-en-Vanoise', 'Plagne Montalbert'].filter((n) => (D.seen['at ' + n] ||= near(g, n) ? 1 : 0)).length },
+  { id: 'glacier', t: 'Glacier to village', d: 'Descend 1,700 m without a lift or the map in La Plagne. The gondolas above Bellecôte go high enough', of: 1700, unit: 'm', now: (g) => (away ? Math.floor(g.run.drop) : 0) },
+  { id: 'rows', t: 'Airline', d: 'Spend 80 m in the air on one jump line. They’re the yellow boards with three ramps on', of: 80, unit: 'm', now: (g, D) => Math.max(0, ...Object.entries(D.stunt || {}).filter(([k]) => k.startsWith('line/')).map(([, v]) => v)) },
+  { id: 'marm3', t: 'The other family', d: 'Find 25 more golden marmots, in La Plagne', of: 25, now: (g) => g.finds.total(true) },
   { id: 'torch', t: 'By torchlight', d: 'After dark, ski down to a village in the torchlit descent', of: 1, now: (g, D) => (D.seen.torch ? 1 : 0) },
   { id: 'job1', t: 'First day at work', d: 'Finish a job. There’s a green noticeboard at the top of every big lift', of: 1, now: (g, D) => (D.tot.jobs ? 1 : 0) },
   { id: 'job2', t: 'On the payroll', d: 'Finish 20 jobs', of: 20, now: (g, D) => D.tot.jobs || 0 },

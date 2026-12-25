@@ -1,13 +1,14 @@
 /* park.js: the snow park, on the real park slope beside its T-bar. A strip of the hill is regraded, then jumps, rails and a
    halfpipe are built on it. d is metres down the park, o metres to the right of its middle. */
 import * as THREE from 'three';
+import { HERE } from './place.js';
 const G = window.G, { clamp, lerp, smooth, wrap } = G, g = 9.81, HALF = 22;
 const PIPE = { d: 432, len: 176, flat: 3, wall: 6.4, H: 5.2, deck: 3, bank: 9 }, LIP = PIPE.flat + PIPE.wall;
 const curve = (a) => { const u = clamp((a - PIPE.flat) / PIPE.wall, 0, 1) * 0.985; return (PIPE.H * (1 - Math.sqrt(1 - u * u))) / (1 - Math.sqrt(1 - 0.985 * 0.985)); };
 
 export class Park {
   constructor(M) {
-    this.M = M; const l = M.lifts.find((q) => q.name === 'Snow Park'); let a = l.a, b = l.b; if (M.base(...a) > M.base(...b)) [a, b] = [b, a]; const n = Math.hypot(a[0] - b[0], a[1] - b[1]); this.ux = (a[0] - b[0]) / n; this.un = (a[1] - b[1]) / n; this.L = 640; this.Y0 = Math.atan2(this.ux, this.un); this.T = [b[0] + this.ux * 14 + this.un * 60, b[1] + this.un * 14 - this.ux * 60];
+    this.M = M; const l = M.lifts.find((q) => q.name === HERE.park); let a = l.a, b = l.b; if (M.base(...a) > M.base(...b)) [a, b] = [b, a]; const n = Math.hypot(a[0] - b[0], a[1] - b[1]); this.ux = (a[0] - b[0]) / n; this.un = (a[1] - b[1]) / n; this.L = 640; this.Y0 = Math.atan2(this.ux, this.un); this.T = [b[0] + this.ux * 14 + this.un * 60, b[1] + this.un * 14 - this.ux * 60];
     this.grade();
     const K = (d, o, H, R, T, w) => ({ d, o, H, R, T, w, E: (H * 1.48) / 0.3 }); this.kicks = [K(62, -10, 1.3, 8, 5, 3.4), K(140, -10, 1.8, 9.5, 8, 3.8), K(232, -10, 2.5, 11.5, 12, 4.4), K(332, -10, 3.3, 13.5, 16, 5)];
     const R = (kind, d, o, len, h, col, shape) => ({ kind, d, o, len, h, col, shape: shape || (() => 0) }); this.rails = [R('box', 40, 8, 7, 0.45, '#ffb21a'), R('rail', 84, 8, 9, 0.55, '#e2243b'), R('box', 128, 8, 8, 0.5, '#1f9bd6', (t) => Math.sin(t * Math.PI) * 0.9), R('rail', 176, 8, 12, 0.6, '#ffd23f', (t) => (t < 0.33 ? 0 : t < 0.66 ? (t - 0.33) * 12 * 0.17 : 0.33 * 12 * 0.17)), R('box', 226, 8, 10, 0.55, '#8a4fd3'), R('rail', 276, 8, 14, 0.7, '#2aa36b'), R('box', 330, 8, 11, 0.6, '#ff7a14', (t) => Math.sin(t * Math.PI) * 1.2), R('rail', 382, 8, 15, 0.7, '#e2243b', (t) => (t > 0.5 ? (t - 0.5) * 15 * 0.12 : 0))];

@@ -57,6 +57,8 @@ export class People {
   }
   // a body sliding down the hill takes people's legs away
   bowl(s) { const v = Math.hypot(s.vx, s.vn); if (v < 3.5) return; for (const a of this.all) if (!a.doll && Math.abs(a.y - s.y) < 1.3 && Math.hypot(a.x - s.x, a.n - s.n) < 0.55 + 0.35 * (a.size || 1)) { this.topple(a, s.vx * 0.6, s.vn * 0.6, v); s.doll.slow(0.8); } }
+  // they take the jumps as well. h: the snow under them, with the jump on it. returns how far above it they are
+  leap(a, dt) { const M = this.M, h = a.y; if (!(dt > 0) || dt > 0.2 || a.hx === undefined || Math.hypot(a.x - a.hx, a.n - a.hn) > 6 || a.v < 5 || a.wait > 0) { a.hx = a.x; a.hn = a.n; a.hh = h; a.hv = a.hu = 0; return 0; } const gv = (h - a.hh) / dt; a.hx = a.x; a.hn = a.n; a.hh = h; if (!a.hu) { if (M.kicks && gv < a.hv - 1.2 && M.kicks.add(a.x, a.n) > 0.3) { a.hu = 0.001; a.hw = clamp(a.hv, 0.4, 5); } a.hv = gv; if (!a.hu) return 0; } a.hw -= 9.81 * dt; a.hu += (a.hw - gv) * dt; if (a.hu <= 0) { a.hu = 0; a.hv = gv; return 0; } return a.hu; }
   pose(a, o, dt) { const M = this.M, [gx, gn] = M.slope(o.x, o.n, 0.8); this.n.set(-gx, 1, gn).normalize(); a.sk.pose({ x: o.x, y: o.y, z: -o.n, yaw: o.yaw, lean: o.lean || 0, slip: 0, speed: o.v, pitch: o.pitch || 0, air: false, airT: 0, vy: 0, spin: 0, flip: 0, down: o.down || 0, land: 0, done: !!o.idle, moving: true, steer: o.lean || 0, gap: 0, learner: (a.size || 1) < 0.9 || !!a.trail, doll: a.doll, tow: o.tow, po: o.po || 0, poling: o.poling, foot: o.foot, stride: o.stride, flap: o.flap, flapping: o.flapping }, this.n, dt); }
   // somebody new, on a piste, out of sight of the camera or well away from it
   add(x, n, look) {
@@ -106,7 +108,7 @@ export class People {
           const nx = this.ahead(a); if (nx) { const o = { x: a.x, n: a.n, y: a.y, yaw: a.yaw }; a.run = nx.r; a.s = Math.max(3, nx.s); a.ox = a.on = 0; a.next = undefined; this.place(a, 0); a.ox = o.x - a.x; a.on = o.n - a.n; Object.assign(a, o); a.y = this.M.h(a.x, a.n); } else { let l = null, b = 260; for (const q of this.M.lifts) { const e = Math.hypot(q.a[0] - a.x, q.a[1] - a.n); if (e < b) { b = e; l = q; } } a.goal = l ? [l.a[0] - l.ux * 9 + l.un * 2.6, l.a[1] - l.un * 9 - l.ux * 2.6] : [a.x + Math.sin(a.yaw) * 400, a.n + Math.cos(a.yaw) * 400]; a.gt = 0; } }
       }
       if (slides && slides.hits(a.x, a.n)) this.topple(a, Math.sin(a.yaw) * (a.v + 5), Math.cos(a.yaw) * (a.v + 5), 9);
-      a.sk.show(true); a.sk.distance(d); a.sk.mesh.castShadow = d < 42; a.idle = a.wait > 0; this.pose(a, a, dt || 0.0001);
+      a.sk.show(true); a.sk.distance(d); a.sk.mesh.castShadow = d < 42; a.idle = a.wait > 0; { const up = this.leap(a, dt), y = a.y; if (up) { a.y += up; this.pose(a, { ...a, y: a.y, pitch: 0.5 }, dt || 0.0001); a.y = y; } else this.pose(a, a, dt || 0.0001); }
     }
   }
 }

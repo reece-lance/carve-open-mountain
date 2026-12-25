@@ -3,8 +3,9 @@
 import * as THREE from 'three'; import { jolt } from './people.js';
 import { rider, step, wake, DT } from './ride.js';
 import { plan, Racer } from './line.js'; import { Doll } from './doll.js';
+import { HERE } from './place.js';
 const G = window.G, { clamp, wrap, lerp, damp } = G, { Shape, M4 } = G, MISS = 2;
-const PICK = [['Renard', 1], ['Arpette', 1], ['Grands Mélèzes', 2], ['Myrtilles', 2], ['Grand Renard', 2], ['Vallée de l\'Arc 1', 1], ['Aiguille Rouge', 3], ['Aigle', 2], ['Morey', 2], ['Bois de l\'Ours', 3], ['Lac', 2], ['Droset', 3], ['Écureuils', 3], ['Mont-Blanc', 1]];
+const PICK = HERE.races;
 const WHO = [['margaux', 'Margaux', 0], ['bastien', 'Bastien', 1], ['ines', 'Inès', 1], ['theo', 'Théo', 0]];
 
 export class Races {

@@ -1,10 +1,10 @@
 # Carve Open Mountain
 
-A skiing and snowboarding game for the browser, set on the real slopes of Les Arcs. Nothing to install: open the page and play on a phone, tablet or computer.
+A skiing and snowboarding game for the browser, set on the real slopes of Les Arcs and La Plagne. Nothing to install: open the page and play on a phone, tablet or computer.
 
-- 166 km of real pistes, and everything in between
-- 48 lifts to ride
-- 14 races against four rivals, a cup, a new course every day, and a course maker for setting your friends one
+- Two whole mountains, 350 km of real pistes and 123 lifts, joined by the Vanoise Express as they are in life
+- 28 races against four rivals, a cup, a new course every day, and a course maker for setting your friends one
+- A 1.8 km zipline and the Olympic speed-skiing track, both where they really are
 - A snow park with jumps, rails, a halfpipe and a contest
 - Jumps, speed traps and landing targets all over the mountain, 49 challenges, and 25 golden marmots to find
 - Points are money: skis, boards, outfits, paragliders, a snowmobile, a dog or a chalet
@@ -26,11 +26,11 @@ A skiing and snowboarding game for the browser, set on the real slopes of Les Ar
 
 ## Building it
 
-The game is `index.html`, `game.js` and `fonts/`. The code it is built from is in `source/`.
+The game is `index.html`, `game.js`, `plagne.js` and `fonts/`. The code it is built from is in `source/`.
 
 ## Credits and licences
 
-- Pistes, lifts, buildings and place names: © [OpenStreetMap contributors](https://www.openstreetmap.org/copyright). The map data inside the game is a database derived from OpenStreetMap and is available under the [Open Database Licence](https://opendatacommons.org/licenses/odbl/1-0/) as `source/mountain.bin.gz`, with the script that made it in `source/tools/bake.py`.
+- Pistes, lifts, buildings and place names: © [OpenStreetMap contributors](https://www.openstreetmap.org/copyright). The map data inside the game is a database derived from OpenStreetMap and is available under the [Open Database Licence](https://opendatacommons.org/licenses/odbl/1-0/) as `source/mountain.bin.gz` and `source/plagne.bin.gz`, with the script that made them in `source/tools/bake.py`.
 - Heights: NASA Shuttle Radar Topography Mission.
 - Forests: © ESA WorldCover project 2021, contains modified Copernicus Sentinel data, [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/).
 - Live weather, if you turn it on: [Open-Meteo](https://open-meteo.com), [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/).

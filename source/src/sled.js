@@ -1,9 +1,10 @@
 /* sled.js: snowmobiles. A few stand outside every village and at the top of the big lifts, to hire by the ride. They go up as well as
    down, throw snow about, slide their tails out, and jump. Get off anywhere: it waits where you left it. */
 import * as THREE from 'three'; import { Save } from './save.js'; import { Purse } from './purse.js'; import { ALL } from './goods.js'; import { crash, solid, fence, ducking } from './ride.js';
+import { HERE } from './place.js';
 const G = window.G, { clamp, lerp, damp, smooth, wrap } = G, { Shape, M4 } = G, A = G.Audio, $ = (i) => document.getElementById(i), V = (x, y, z) => new THREE.Vector3(x, y, z), UP = V(0, 1, 0), R = Math.random;
 export const HIRE = 150, SEAT = 0.2, BACK = 0.34;
-const TOWNS = ['Arc 1600', 'Arc 1800', 'Arc 1950', 'Arc 2000', 'Vallandry', 'Plan Peisey', 'Charmettoger'], TOPS = ['Transarc II', 'Varet', 'Arpette', 'Grand Col', 'Plagnettes', 'Derby', 'Mont-Blanc', 'Vallandry'];
+const TOWNS = HERE.towns, TOPS = HERE.tops;
 
 // 0, 0, 0 is on the snow under the middle of it; it goes towards -z
 function build(c, c2) {

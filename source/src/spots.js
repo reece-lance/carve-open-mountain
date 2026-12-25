@@ -2,7 +2,8 @@
    stars take (metres, km/h or points). jump: x, n and which way it points. speed: x, n, heading, half width, piste number and metres down it.
    land: a target for a paraglider, and the lift to fly from.
    carve: its first and last gate, piste number and metres down it. */
-export const SPOTS = [
+import { away } from './place.js'; import { AWAY } from './spots2.js';
+const ARCS = [
   ['jump', "Kilometre Lance", [2235, -1731, -0.3444, 0.9388], [32, 51, 65]],
   ['jump', "Aiguille Rouge", [3296, 1047, 0.8617, 0.5074], [26, 37, 53]],
   ['jump', "Génépi", [3223, -1059, -0.9702, 0.2423], [31, 51, 59]],
@@ -17,6 +18,13 @@ export const SPOTS = [
   ['jump', "Carreley", [-410, -356, -0.9683, 0.2497], [24, 29, 33]],
   ['jump', "Mont-Blanc", [454, 1492, -0.475, 0.88], [24, 29, 38]],
   ['jump', "Ours", [-1428, -2856, -0.6862, 0.7274], [23, 33, 40]],
+  ['line', "Grive", [-1507, -2988, -0.9424, 0.3345], [35, 65, 85]],
+  ['line', "Rêches", [-1350, -1395, -0.9494, 0.3142], [40, 70, 90]],
+  ['line', "Bosses", [-1149, -2365, -0.8974, 0.4412], [35, 65, 85]],
+  ['line', "Chantel", [-1264, -327, -0.9984, 0.0570], [35, 65, 85]],
+  ['line', "Froide Fontaine", [-253, -468, -0.5248, 0.8512], [35, 65, 85]],
+  ['line', "Plan-Vert", [319, -2133, 0.0511, 0.9987], [25, 55, 70]],
+  ['line', "Les Granges", [-1366, 3099, -0.9861, 0.1662], [35, 75, 95]],
   ['speed', "Génépi", [2459.6, -939.7, -1.633, 11, 86, 860], [90, 112, 128]],
   ['speed', "Bois de l'Ours", [993.2, -344.7, 1.31, 11, 285, 620], [81, 100, 115]],
   ['speed', "Rouelles", [-717.8, 1029.4, -1.107, 11, 264, 640], [84, 104, 120]],
@@ -52,3 +60,4 @@ export const SPOTS = [
   ['land', "Belvédère", [-258, 648, "Clocheret"], [50, 75, 92]],
   ['land', "Vallée de l'Arc", [2030, 736, "Droset"], [50, 75, 92]],
 ];
+export const SPOTS = away ? AWAY : ARCS;

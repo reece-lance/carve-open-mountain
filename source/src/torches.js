@@ -1,8 +1,9 @@
 /* torches.js: once it is dark, the ski school comes down to a village in one long line, everybody holding a red flare. From across the
    valley it is a string of red lights winding down the hill. Ski in the line with them and you are handed one too. */
 import * as THREE from 'three'; import { Save } from './save.js'; import { Purse } from './purse.js'; import { figure } from './lifts.js';
+import { HERE } from './place.js';
 const G = window.G, { clamp, lerp, damp, smooth, wrap } = G, A = G.Audio, U = G.U, V = (x, y, z) => new THREE.Vector3(x, y, z), R = Math.random;
-const LINE = 28, GAP = 6.2, SPEED = 6.4, NEAR = 8, PUFFS = 9, PAY = 120, HOMES = ['Arc 1600', 'Arc 1800', 'Arc 1950', 'Arc 2000', 'Vallandry', 'Plan Peisey', 'Charmettoger'];
+const LINE = 28, GAP = 6.2, SPEED = 6.4, NEAR = 8, PUFFS = 9, PAY = 120, HOMES = HERE.towns;
 for (let i = 0; i < 4; i++) G.KITS['esf' + i] = { ...G.KITS['p' + i], top: '#c3202c', low: '#c3202c', trim: '#f4f2ec', leg: ['#17181c', '#1d2740', '#23262d', '#17181c'][i], pat: 0 };
 
 export class Torches {

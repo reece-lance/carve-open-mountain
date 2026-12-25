@@ -42,6 +42,12 @@ export class Mountain {
     for (const r of this.runs) shelf(r.p, (i) => Math.max(5, lerp(r.w[Math.floor(i)], r.w[Math.min(r.w.length - 1, Math.ceil(i))], i % 1)), 0.26, 0, 0.3);
     for (const l of this.lifts) if (!/chair_lift|gondola|cable_car/.test(l.kind)) shelf(l.p, () => 9, 0.05, 0.5, 0);
   }
+  /* a dead straight, dead smooth strip down a slope: for the speed track. it counts as piste, and is flat from side to side */
+  lane(T) {
+    const { NX, NY, G, z } = this, ux = Math.sin(T.yaw), un = Math.cos(T.yaw), S = 8, N = Math.ceil((T.L + 60) / S), y = []; for (let i = 0; i <= N; i++) { const d = -30 + i * S; let a = 0; for (const o of [-6, 0, 6]) a += this.base(T.x + ux * d + un * o, T.n + un * d - ux * o); y.push(a / 3); }
+    for (let k = 0; k < 26; k++) { const q = y.slice(); for (let i = 1; i < N; i++) y[i] = (q[i - 1] + 2 * q[i] + q[i + 1]) / 4; } const w = T.half + 13, x0 = Math.min(T.x, T.x + ux * T.L) - 40, x1 = Math.max(T.x, T.x + ux * T.L) + 40, n0 = Math.min(T.n, T.n + un * T.L) - 40, n1 = Math.max(T.n, T.n + un * T.L) + 40;
+    for (let j = Math.max(1, Math.floor((this.H / 2 - n1) / G)); j <= Math.min(NY - 2, Math.ceil((this.H / 2 - n0) / G)); j++) for (let i = Math.max(1, Math.floor((x0 + this.W / 2) / G)); i <= Math.min(NX - 2, Math.ceil((x1 + this.W / 2) / G)); i++) { const x = i * G - this.W / 2 - T.x, n = this.H / 2 - j * G - T.n, d = x * ux + n * un, o = Math.abs(x * un - n * ux); if (o > w + 8 || d < -30 || d > T.L + 20) continue; const f = clamp((d + 30) / S, 0, N - 0.001), q = f | 0, Y = lerp(y[q], y[q + 1], f - q), e = (1 - smooth(T.half + 3, w + 6, o)) * smooth(-30, 0, d) * (1 - smooth(T.L - 80, T.L + 20, d)), c = j * NX + i; z[c] = lerp(z[c], Y, e); if (d > -14) this.sdf[c] = Math.min(this.sdf[c], clamp(80 + 4 * (o - T.half - 1), 0, 255)); }
+  }
   inside(x, n, pad = 0) { return Math.abs(x) < this.W / 2 - pad && Math.abs(n) < this.H / 2 - pad; }
 
   // the survey, smoothed with a cubic B-spline so skis never feel its eight-metre squares. leaves the slope in this.gx, this.gn
