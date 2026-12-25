@@ -5,12 +5,14 @@ A skiing and snowboarding game for the browser, set on the real slopes of Les Ar
 - Two whole mountains, 350 km of real pistes and 123 lifts, joined by the Vanoise Express as they are in life
 - 28 races against four rivals, a cup, a new course every day, and a course maker for setting your friends one
 - A 1.8 km zipline and the Olympic speed-skiing track, both where they really are, and the Olympic bob run at La Roche
+- A big ski-jumping hill on each mountain
 - Mass starts: thirty-two skiers at once
 - A snow park with jumps, rails, a halfpipe and a contest
 - Jumps, speed traps and landing targets all over the mountain, 49 challenges, and 25 golden marmots to find
 - Points are money: skis, boards, outfits, paragliders, a snowmobile, a dog or a chalet
 - Jobs, snow bars, helicopter rides, torchlit descents, powder days, snow machines, piste bashers and avalanches
 - The real sun for the end of December, and the real weather if you want it
+- Tag, trick battles and dashes with friends
 - Ski with up to three friends: swap a five-letter code and you are on the same mountain, phone to phone, or through a public relay (encrypted) where a network won't allow that
 - Works with no signal once it has loaded, and can go on your Home Screen
 

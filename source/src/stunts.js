@@ -112,7 +112,7 @@ export class Stunts {
     if (best) D[q.key] = v; if (pay) Purse.earn(pay); if (best) Save.save(); this.res = { q, text: this.say(q, v), stars: now, pay, best: best && old > 0, left: 3.6 }; if (now > was) { this.paint(q); A.fx('win'); } else A.fx(now ? 'star' : 'gate', now); if (pay) A.fx('coin'); if (now && best) { const f = this.g.friends; if (f && f.on) Net.tell('stunt', { k: q.key, v }, f.ids); }
   }
   // a friend has just done something worth hearing about
-  heard(m, d) { const q = this.all.find((o) => o.key === d.k), v = Number(d.v); if (!q || !(v > 0) || v > 9999 || !this.g.on()) return; const mine = this.best(q); this.g.say(`${m.name}: ${this.say(q, v)}`, `${q.title}, ${q.name}` + (mine ? (v > mine ? `. You have ${this.say(q, mine)}` : `. Yours is still better`) : '')); }
+  heard(m, d) { const q = [...this.all, ...(this.more || [])].find((o) => o.key === d.k), v = Number(d.v); if (!q || !(v > 0) || v > 9999 || !this.g.on()) return; const mine = this.best(q); this.g.say(`${m.name}: ${this.say(q, v)}`, `${q.title}, ${q.name}` + (mine ? (v > mine ? `. You have ${this.say(q, mine)}` : `. Yours is still better`) : '')); }
   /* ---------- on the screen ---------- */
   draw() {
     if (this.res) { const now = performance.now(); if (!this.res.till) this.res.till = now + this.res.left * 1000; if (now > this.res.till) this.res = null; } const g = this.g, s = g.me.s, e = $('stunt'), set = (i, t) => { const o = $(i); if (o.dataset.t !== t) { o.dataset.t = t; o.textContent = t; } }; let S = null;
