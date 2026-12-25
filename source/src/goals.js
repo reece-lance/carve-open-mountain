@@ -54,6 +54,7 @@ export const GOALS = [
   { id: 'kl', t: 'Two hundred', d: 'Reach 200 km/h on the speed-skiing track above Arc 2000', of: 200, unit: 'km/h', now: (g, D) => Math.round((D.stunt || {})['kl/Kilometre Lance'] || 0) },
   { id: 'bob', t: 'Ice cold', d: 'Win silver or gold on the bob run in La Plagne', of: 2, now: (g, D) => D.seen.bobm || 0 },
   { id: 'games', t: 'Good company', d: 'Win 3 games with friends: tag, tricks or a dash. They’re under Friends in the pause menu', of: 3, now: (g, D) => D.seen.games || 0 },
+  { id: 'yeti', t: 'Not today', d: 'Wake the yeti in the woods and stay ahead of it for 20 seconds', of: 20, unit: 's', now: (g, D) => (D.seen || {}).yeti || 0 },
   { id: 'hill', t: 'Past the red line', d: 'Jump 105 m on the big hill, and land it. There’s one above Arc 2000 and one above Plagne Bellecôte', of: 105, unit: 'm', now: (g, D) => Math.floor(Math.max(0, (D.stunt || {})['hill/arcs'] || 0, (D.stunt || {})['hill/plagne'] || 0)) },
   { id: 'torch', t: 'By torchlight', d: 'After dark, ski down to a village in the torchlit descent', of: 1, now: (g, D) => (D.seen.torch ? 1 : 0) },
   { id: 'job1', t: 'First day at work', d: 'Finish a job. There’s a green noticeboard at the top of every big lift', of: 1, now: (g, D) => (D.tot.jobs ? 1 : 0) },
