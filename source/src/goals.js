@@ -28,6 +28,7 @@ export const GOALS = [
   { id: 'tiles', t: 'On the tiles', d: 'Ski over 3 different roofs. Look for snow banked up behind a chalet', of: 3, now: (g, D) => D.seen.roofs || 0 },
   { id: 'marm1', t: 'What was that?', d: (g) => 'Find 3 of the golden marmots hidden off the pistes. They whistle when you’re near. ' + g.finds.clue(), of: 3, now: (g) => g.finds.count },
   { id: 'marm2', t: 'Marmot whisperer', d: 'Find 25 golden marmots. Ten of them win you a hat', of: 25, now: (g) => g.finds.count },
+  { id: 'make1', t: 'Course setter', d: 'Make a race of your own. It’s in the pause menu', of: 1, now: (g, D) => (D.seen.made ? 1 : 0) },
   { id: 'sled1', t: 'Off road', d: 'Drive 5 km on snowmobiles. There’s one to hire outside every village', of: 5000, unit: 'm', now: (g, D) => Math.round(D.seen.sledfar || 0) },
   { id: 'sled2', t: 'The hard way up', d: 'Drive a snowmobile up to 2,900 m', of: 2900, unit: 'm', now: (g, D) => D.seen.sledtop || 0 },
   { id: 'sled3', t: 'Not in the manual', d: 'Two seconds in the air on a snowmobile', of: 2, unit: 'seconds', now: (g, D) => D.seen.sledair || 0 },

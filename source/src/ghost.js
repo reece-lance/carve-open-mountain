@@ -4,16 +4,17 @@ import * as THREE from 'three';
 const G = window.G, { clamp, lerp, wrap } = G, EACH = 0.2, KEY = 'carve.open.ghosts', W = 8, V = (x, y, z) => new THREE.Vector3(x, y, z);
 const pack = (A) => { const b = new Uint8Array(A.buffer); let t = ''; for (let i = 0; i < b.length; i += 4096) t += String.fromCharCode(...b.subarray(i, i + 4096)); return btoa(t); }, open = (t) => new Int16Array(Uint8Array.from(atob(t), (c) => c.charCodeAt(0)).buffer);
 export class Ghosts {
-  constructor(M, scene) { this.M = M; this.scene = scene; this.all = {}; try { const o = JSON.parse(localStorage.getItem(KEY) || '{}'); if (o && typeof o === 'object') this.all = o; } catch (e) {} }
-  of(name, board) { const g = this.all[name + (board ? '/board' : '')]; return g && g.t > 0 && typeof g.p === 'string' ? g : null; }
+  get pack() { return pack; } get unpack() { return open; }
+  constructor(M, scene) { this.M = M; this.scene = scene; this.all = {}; this.rivals = {}; /* runs that came with a race somebody sent */ try { const o = JSON.parse(localStorage.getItem(KEY) || '{}'); if (o && typeof o === 'object') this.all = o; } catch (e) {} }
+  of(name, board) { const g = this.all[name + (board ? '/board' : '')], mine = g && g.t > 0 && typeof g.p === 'string' ? g : null, r = this.rivals[name]; return r && (!mine || mine.t > r.t) ? r : mine; }
   // the start of a race: get the old run out, and start writing down the new one
-  begin(C, board, show) { this.stop(); this.C = C; this.board = board ? 1 : 0; this.log = []; this.nextT = 0; const g = this.of(C.name, board); this.g = g; if (!g) return; try { this.p = open(g.p); this.s = open(g.s); } catch (e) { this.g = null; return; } if (show) { this.sk = new G.Skier(this.scene, 'pepper', '', true, this.board); this.sk.mesh.castShadow = false; this.sk.mesh.renderOrder = 2; } }
+  begin(C, board, show) { this.stop(); this.C = C; this.board = board ? 1 : 0; this.log = []; this.nextT = 0; const g = this.of(C.name, board); this.g = g; if (!g) return; try { this.p = open(g.p); this.s = open(g.s); } catch (e) { this.g = null; return; } if (show) { this.sk = new G.Skier(this.scene, 'pepper', '', true, g.by ? g.board : this.board); this.sk.mesh.castShadow = false; this.sk.mesh.renderOrder = 2; } }
   stop() { if (this.sk) this.sk.remove(); this.sk = this.g = this.C = this.log = null; }
   tick(t, s) { // every step of the race
     if (!this.log || t < this.nextT || this.log.length > 9000) return; this.nextT += EACH; const S = this.C.start, q = (v, k) => clamp(Math.round(v * k), -32000, 32000); this.log.push(q(s.x - S.x, 10), q(s.n - S.n, 10), q(s.y - this.M.h(s.x, s.n), 40), q(wrap(s.yaw), 5000), q(s.lean, 1000), q(s.spin || 0, 400), q(s.flip || 0, 400), (s.air ? 1 : 0) + (s.down > 0 ? 2 : 0) + (s.sw ? 4 : 0));
   }
   // over the line. keeps it if it beats the one there is
-  done(t, split) { const g = this.g; if (!this.log || (g && g.t <= t)) return false; const key = this.C.name + (this.board ? '/board' : ''); this.all[key] = { t: Math.round(t * 100) / 100, p: pack(Int16Array.from(this.log)), s: pack(Int16Array.from(split.map((v) => clamp(Math.round(v * 50), 0, 32000)))) }; try { localStorage.setItem(KEY, JSON.stringify(this.all)); } catch (e) { return false; } return true; }
+  done(t, split) { const key = this.C && this.C.name + (this.board ? '/board' : ''), g = key && this.all[key]; if (!this.log || (g && g.t <= t)) return false; this.all[key] = { t: Math.round(t * 100) / 100, p: pack(Int16Array.from(this.log)), s: pack(Int16Array.from(split.map((v) => clamp(Math.round(v * 50), 0, 32000)))) }; try { localStorage.setItem(KEY, JSON.stringify(this.all)); } catch (e) { return false; } return true; }
   // how far ahead (less than nothing) or behind the old run, at the place on the course you have got to
   delta(w) { if (!this.g || !this.s || !w.split) return null; const n = w.split.length - 1; if (n < 3 || n >= this.s.length) return null; return w.split[n] + w.pen - this.s[n] / 50; }
   at(t) { // where it was then, on a smooth line through its marks
