@@ -14,6 +14,7 @@ export const GOALS = [
   { id: 'win', t: 'On the podium', d: 'Win a race', of: 1, now: (g, D) => (Object.values(D.races).some((r) => r.place === 1) ? 1 : 0) },
   { id: 'expert', t: 'Local legend', d: 'Win a race against Expert rivals', of: 1, now: (g, D) => (D.seen.expert ? 1 : 0) },
   { id: 'both', t: 'Two ways down', d: 'Finish a race on skis and one on a board', of: 2, now: (g, D) => { const k = Object.keys(D.races); return (k.some((n) => n.endsWith('/board')) ? 1 : 0) + (k.some((n) => !n.endsWith('/board')) ? 1 : 0); } },
+  { id: 'pals', t: 'Bragging rights', d: 'Beat a friend in a race. Ride to a race start while you’re skiing together', of: 1, now: (g, D) => (D.seen.pals ? 1 : 0) },
   { id: 'spin', t: 'Dizzy', d: 'Land a 720', of: 720, unit: '°', now: (g, D) => D.seen.spin || 0 },
   { id: 'grab', t: 'Hold on', d: 'Hold a grab for a full second and land it', of: 1, now: (g, D) => (D.seen.grab ? 1 : 0) },
   { id: 'rails', t: 'Steel nerves', d: 'Ride 5 rails or boxes in one park run', of: 5, now: (g, D) => D.seen.rails || 0 },
