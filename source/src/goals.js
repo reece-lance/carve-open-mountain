@@ -49,6 +49,7 @@ export const GOALS = [
   { id: 'glacier', t: 'Glacier to village', d: 'Descend 1,700 m without a lift or the map in La Plagne. The gondolas above Bellecôte go high enough', of: 1700, unit: 'm', now: (g) => (away ? Math.floor(g.run.drop) : 0) },
   { id: 'rows', t: 'Airline', d: 'Spend 80 m in the air on one jump line. They’re the yellow boards with three ramps on', of: 80, unit: 'm', now: (g, D) => Math.max(0, ...Object.entries(D.stunt || {}).filter(([k]) => k.startsWith('line/')).map(([, v]) => v)) },
   { id: 'marm3', t: 'The other family', d: 'Find 25 more golden marmots, in La Plagne', of: 25, now: (g) => g.finds.total(true) },
+  { id: 'pack', t: 'Out in front', d: 'Finish in the first five of a mass start. Two on each mountain, thirty-two skiers', of: 1, now: (g, D) => (D.seen.pack && D.seen.pack <= 5 ? 1 : 0) },
   { id: 'torch', t: 'By torchlight', d: 'After dark, ski down to a village in the torchlit descent', of: 1, now: (g, D) => (D.seen.torch ? 1 : 0) },
   { id: 'job1', t: 'First day at work', d: 'Finish a job. There’s a green noticeboard at the top of every big lift', of: 1, now: (g, D) => (D.tot.jobs ? 1 : 0) },
   { id: 'job2', t: 'On the payroll', d: 'Finish 20 jobs', of: 20, now: (g, D) => D.tot.jobs || 0 },

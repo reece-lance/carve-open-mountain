@@ -6,7 +6,7 @@ export class Cup {
   constructor(game) { this.g = game; this.live = false; }
   get now() { const C = Save.d[KEY]; return C && Array.isArray(C.on) && C.on.length === ROUNDS && Array.isArray(C.pts) && C.pts.length === 5 && C.on.every((n) => this.g.races.all.some((c) => c.name === n && !c.own)) ? C : null; }
   // six different courses, easier ones first, and the longest red or black to finish with
-  draw() { const L = this.g.races.all.filter((c) => !c.own), left = L.slice(), pick = (f) => { const q = left.filter(f), p = q.length ? q : left, c = p[(Math.random() * p.length) | 0]; left.splice(left.indexOf(c), 1); return c.name; }; return [pick((c) => c.run.d <= 1), pick((c) => c.run.d === 2), pick((c) => c.run.d === 2), pick((c) => c.run.d >= 2), pick((c) => c.run.d === 3), pick((c) => c.end > 1100)]; }
+  draw() { const L = this.g.races.all.filter((c) => !c.own && !c.mass), left = L.slice(), pick = (f) => { const q = left.filter(f), p = q.length ? q : left, c = p[(Math.random() * p.length) | 0]; left.splice(left.indexOf(c), 1); return c.name; }; return [pick((c) => c.run.d <= 1), pick((c) => c.run.d === 2), pick((c) => c.run.d === 2), pick((c) => c.run.d >= 2), pick((c) => c.run.d === 3), pick((c) => c.end > 1100)]; }
   cost(L) { return this.g.homes && this.g.homes.has('lune') ? 0 : FEE[L]; }
   enter(level) { const fee = this.cost(level); if (!Purse.pay(fee)) { A.fx('miss'); return false; } A.fx('coin'); Save.d[KEY] = { level, r: 0, on: this.draw(), pts: [0, 0, 0, 0, 0], done: 0 }; Save.save(); return true; }
   // best first. level on points: whoever is named first, which is you
