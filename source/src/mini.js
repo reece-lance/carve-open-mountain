@@ -20,7 +20,7 @@ export class Mini {
   }
   update(dt) {
     const g = this.g, on = this.on && !g.shooting && !g.stopped; if (on !== this.shown) { this.shown = on; document.body.classList.toggle('mini', on); this.at = null; if (on && !this.fit()) { this.shown = undefined; return; } } if (!on) return;
-    if (!g.map.pic) { if ((this.wait = (this.wait || 0) + dt) < 1.2) return; g.map.bake(); } // the first moments after setting off have enough to do
+    if (!g.map.pic) { if ((this.wait = (this.wait || 0) + dt) < 1.2) return; g.map.bit(12); if (!g.map.pic) return; } // the first moments after setting off have enough to do
     const P = g.me.view, s = g.me.s, v = g.me.ride ? 6 : Math.hypot(s.vx, s.vn); this.z = damp(this.z, this.w / lerpy(560, 1100, smooth(8, 34, v)), 0.7, dt); this.t -= dt; if (this.t > 0) return; this.t = 1 / 31; if ((this.chk = (this.chk || 0) + 1) % 40 === 0) this.fit();
     const w = this.w, k = this.k, z = this.z, yaw = g.compass ? g.compass.yaw : P.yaw, half = w / 2; const A = this.at, far = half / z; if (!A || Math.hypot(P.x - A[0], P.n - A[1]) > SQ / 2 / A[2] - far * 1.04 || A[2] / z > 1.75 * this.q || A[2] / z < 0.62 * Math.min(2, this.q) || (this.old = (this.old || 0) + 1) > 240) { this.old = 0; this.bake(P.x, P.n, Math.min(SQ / 2 / (far * 1.32), z * 1.7 * this.q)); }
     const [bx, bn, bs] = this.at, c = Math.cos(yaw), q = Math.sin(yaw), at = (x, n) => { const X = (x - P.x) * z, Y = (n - P.n) * z; return [X * c - Y * q, -(X * q + Y * c)]; };

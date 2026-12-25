@@ -5,11 +5,14 @@ const G = window.G, { clamp, smooth } = G, $ = (i) => document.getElementById(i)
 const COL = { green: '#1f9447', blue: '#1557cf', red: '#d3202f', black: '#17181c' };
 export class PisteMap {
   constructor(M, races, go) { this.M = M; this.races = races; this.go = go; this.cv = $('mapc'); this.z = 0.16; this.x = this.n = 0; this.events(); }
-  bake() { // drawn once, the first time it is opened
-    const { NX, NY, z, G: g, wood, TX, TY, sdf } = this.M, c = (this.pic = document.createElement('canvas')); c.width = NX; c.height = NY; const k = c.getContext('2d'), im = k.createImageData(NX, NY), d = im.data;
-    for (let j = 0; j < NY; j++) for (let i = 0; i < NX; i++) { const q = j * NX + i, a = (z[q + (i < NX - 1 ? 1 : 0)] - z[q - (i ? 1 : 0)]) / (2 * g), b = (z[q + (j < NY - 1 ? NX : 0)] - z[q - (j ? NX : 0)]) / (2 * g), l = 1 / Math.hypot(a, 1, b), s = clamp((a * 0.55 + b * 0.55 + 0.63) * l, 0, 1), w = wood[Math.min(TY - 1, j >> 1) * TX + Math.min(TX - 1, i >> 1)] / 255, st = Math.hypot(a, b), y = z[q], o = smooth(0.52, 0.68, st) * (1 - smooth(1.05, 1.3, st)) * (1 - smooth(0.12, 0.35, w)) * smooth(1750, 1950, y) * smooth(110, 180, sdf[q]);
-      let R = 172 + 83 * s, B = 196 + 59 * s, E = 184 + 71 * s; const v = 0.62 * w; R += (96 + 50 * s - R) * v; E += (138 + 40 * s - E) * v; B += (124 + 40 * s - B) * v; const lo = smooth(1300, 800, y) * (1 - w) * 0.35; R += (190 - R) * lo; E += (200 - E) * lo; B += (170 - B) * lo; const h = o * ((i + j) % 6 < 3 ? 0.62 : 0.28); R += (240 - R) * h; E += (132 - E) * h; B += (52 - B) * h; d.set([R, E, B, 255], q * 4); }
-    k.putImageData(im, 0, 0);
+  bake() { while (!this.pic) this.bit(1e9); }
+  // the picture of the mountain is drawn once, a few rows at a time so that nobody notices
+  bit(rows) { if (!this.slow) this.slow = this.paint(rows); if (this.slow.next(rows).done) this.slow = null; }
+  *paint(left) {
+    const { NX, NY, z, G: g, wood, TX, TY, sdf } = this.M, c = document.createElement('canvas'); c.width = NX; c.height = NY; const k = c.getContext('2d'), im = k.createImageData(NX, NY), d = im.data;
+    for (let j = 0; j < NY; j++) { if (left-- <= 0) left = yield; for (let i = 0; i < NX; i++) { const q = j * NX + i, a = (z[q + (i < NX - 1 ? 1 : 0)] - z[q - (i ? 1 : 0)]) / (2 * g), b = (z[q + (j < NY - 1 ? NX : 0)] - z[q - (j ? NX : 0)]) / (2 * g), l = 1 / Math.hypot(a, 1, b), s = clamp((a * 0.55 + b * 0.55 + 0.63) * l, 0, 1), w = wood[Math.min(TY - 1, j >> 1) * TX + Math.min(TX - 1, i >> 1)] / 255, st = Math.hypot(a, b), y = z[q], o = smooth(0.52, 0.68, st) * (1 - smooth(1.05, 1.3, st)) * (1 - smooth(0.12, 0.35, w)) * smooth(1750, 1950, y) * smooth(110, 180, sdf[q]);
+      let R = 172 + 83 * s, B = 196 + 59 * s, E = 184 + 71 * s; const v = 0.62 * w; R += (96 + 50 * s - R) * v; E += (138 + 40 * s - E) * v; B += (124 + 40 * s - B) * v; const lo = smooth(1300, 800, y) * (1 - w) * 0.35; R += (190 - R) * lo; E += (200 - E) * lo; B += (170 - B) * lo; const h = o * ((i + j) % 6 < 3 ? 0.62 : 0.28); R += (240 - R) * h; E += (132 - E) * h; B += (52 - B) * h; const e = q * 4; d[e] = R; d[e + 1] = E; d[e + 2] = B; d[e + 3] = 255; } }
+    k.putImageData(im, 0, 0); this.pic = c;
   }
   open(me, yaw) { if (!this.pic) this.bake(); this.me = [me.x, me.n, yaw]; this.x = me.x; this.n = me.n; this.pick = null; this.shown = true; this.size(); this.z = clamp(Math.min(this.w, this.h) / 3600, 0.1, 0.4); this.sheet(); this.draw(); }
   close() { this.shown = false; }
