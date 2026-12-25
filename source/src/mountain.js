@@ -129,7 +129,7 @@ export class Mountain {
     for (let q = 0; q < 14; q++) {
       const a = hash2(ci * 17 + q, cj, 91), b = hash2(ci, cj * 19 + q, 92), r = hash2(ci + q * 311, cj - q * 73, 93), x = x0 + (((q % 4) + a) / 4) * 32, n = n0 + ((((q / 4) | 0) + b) / 3.6) * 32;
       if (!this.inside(x, n, 30)) continue; const d = this.density(x, n);
-      if (this.heaps && this.heaps.length && this.heap1(x, n)) continue; if (r < d * 0.92 && this.sd(x, n) > 4.5) c.push({ x, n, s: 0.72 + 0.75 * hash2(ci - q, cj + q * 7, 94), k: hash2(q, ci * 3 + cj, 95), tree: true });
+      if (this.heaps && this.heaps.length && this.heap1(x, n)) continue; if (r < d * 0.92 && this.sd(x, n) > 4.5) c.push({ x, n, s: 0.72 + 0.75 * hash2(ci - q, cj + q * 7, 94), k: hash2(q, ci * 3 + cj, 95), tree: true, l: noise2(x * 0.0052, n * 0.0052, 77) > 0.12 && this.base(x, n) > 1250 }); /* l: a grove of larches */
       else if (d < 0.2 && r > 0.955 && this.sd(x, n) > 7) { const y = this.base(x, n), st = Math.hypot(this.gx, this.gn); if (y > 1750 && r > 1.03 - 0.075 * Math.min(1.4, st * 1.6)) c.push({ x, n, s: 0.6 + 2.6 * a * a, k: b, tree: false }); }
     }
     for (const t of c) { t.r = t.tree ? 0.2 + 0.12 * t.s : t.s * 0.86; t.y = this.h(t.x, t.n); t.top = t.y + (t.tree ? 8.4 : 0.95) * t.s; }
