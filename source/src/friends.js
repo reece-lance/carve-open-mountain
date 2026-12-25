@@ -15,7 +15,7 @@ export class Friends {
   get mates() { return [...this.all.values()].filter((m) => m.ok); }
   get on() { for (const m of this.all.values()) if (m.ok) return true; return false; }
   name() { return word(this.me.name, 14) || 'Skier'; }
-  look() { const D = Save.d; return { kit: D.kit, wool: WOOL.has(D.hat) ? 1 : 0, hat: D.hat, gog: D.gog, ski: D.ski, brd: D.brd, hair: D.hair | 0, pony: D.pony | 0, bare: D.bare | 0, skin: D.skin | 0, board: D.board | 0, wing: D.wing || '' }; }
+  look() { const D = Save.d; return { kit: D.kit, wool: WOOL.has(D.hat) ? 1 : 0, hat: D.hat, gog: D.gog, ski: D.ski, brd: D.brd, hair: D.hair | 0, pony: D.pony | 0, bare: D.bare | 0, skin: D.skin | 0, board: D.board | 0, wing: D.wing || '', dog: D.dog || '' }; }
 
   /* ---------- meeting ---------- */
   // Everybody has a room of their own, named after their code, and waits there. A group lives in one of its members' rooms, and
@@ -62,7 +62,7 @@ export class Friends {
   leave() { if (this.st === 'ask') { this.stop(); return this.show(); } Net.tell('bye', {}, this.ids); this.trust.clear(); for (const m of this.all.values()) this.part(m); this.asks = []; this.st = 'wait'; const old = this.group; this.group = this.me.code; if (old !== this.group) setTimeout(() => { if (this.group !== old && this.wanted !== old) Net.quit(old); }, 400); this.banner(); this.show(); this.g.say('On your own again', ''); }
   // the phone has been asleep or in another app: if everybody has gone quiet, ring round again
   back() { if (this.st === 'off') return; clearTimeout(this.bt); this.bt = setTimeout(() => { if (document.hidden) return; const quiet = this.mates.length ? this.mates.every((m) => performance.now() / 1000 - (m.heard || 0) > 4) : !Net.reachable() || this.trust.size > 0 && !this.on; if (quiet) Net.renew(); }, 3500); }
-  dress(o) { o = o || {}; const K = G.KITS[word(o.kit, 20)] && !/^(p\d|me-)/.test(o.kit) ? o.kit : 'pepper'; const pick = (v, kind, or) => { const g = ALL.get(word(v, 20)); return g && g.kind === kind ? g.id : or; }; return { kit: K, wool: o.wool ? 1 : 0, hat: pick(o.hat, 'hat', o.wool ? 'h-beanie' : 'h-helmet'), gog: pick(o.gog, 'gog', 'g-kit'), ski: pick(o.ski, 'ski', 's-hire'), brd: pick(o.brd, 'board', 'b-hire'), hair: clamp(o.hair | 0, 0, 5), pony: o.pony ? 1 : 0, bare: o.bare ? 1 : 0, skin: clamp(o.skin | 0, 0, 5), board: o.board ? 1 : 0, wing: pick(o.wing, 'wing', 'w-breeze') }; }
+  dress(o) { o = o || {}; const K = G.KITS[word(o.kit, 20)] && !/^(p\d|me-)/.test(o.kit) ? o.kit : 'pepper'; const pick = (v, kind, or) => { const g = ALL.get(word(v, 20)); return g && g.kind === kind ? g.id : or; }; return { kit: K, wool: o.wool ? 1 : 0, hat: pick(o.hat, 'hat', o.wool ? 'h-beanie' : 'h-helmet'), gog: pick(o.gog, 'gog', 'g-kit'), ski: pick(o.ski, 'ski', 's-hire'), brd: pick(o.brd, 'board', 'b-hire'), hair: clamp(o.hair | 0, 0, 5), pony: o.pony ? 1 : 0, bare: o.bare ? 1 : 0, skin: clamp(o.skin | 0, 0, 5), board: o.board ? 1 : 0, wing: pick(o.wing, 'wing', 'w-breeze'), dog: pick(o.dog, 'dog', '') }; }
 
   /* ---------- where everybody is ---------- */
   tell() { // my own news
@@ -87,7 +87,7 @@ export class Friends {
     if (o.down && !m.doll && !m.fell) { const F = m.fall || { vx: o.vx, vy: 0, vn: o.vn, hit: 3, trip: 0.4 }; m.doll = new Doll(M, sk, { x: o.x, y: o.y, n: o.n, vx: F.vx, vy: F.vy, vn: F.vn, fall: F }); m.fell = true; m.fa = 0; m.fall = null; } if (!o.down) { m.fell = false; m.doll = null; } const P = { x: o.x, y: o.y, n: o.n }; if (m.doll) { m.fa += Math.min(dt, 0.1); while (m.fa >= DT) { m.fa -= DT; m.doll.step(DT); } m.doll.put(P); }
     const [gx, gn] = M.slope(o.x, o.n, 0.8), up = l && l.air ? V(0, 1, 0) : V(-gx, 1, gn).normalize(), cabin = l && l.air > 1; sk.show(!cabin && !(m.gone > 40)); if (cabin) return; sk.distance(D);
     const B1 = o.sled ? 1 : 0; sk.pose({ ...o, x: P.x + B1 * (up.x * SEAT - Math.sin(o.yaw) * BACK), y: P.y + B1 * up.y * SEAT, z: -(P.n + B1 * (-up.z * SEAT - Math.cos(o.yaw) * BACK)), down: m.doll ? 2 : 0, doll: m.doll || undefined, speed: l ? 0 : o.speed, moving: !l && o.speed > 0.4, steer: o.lean, sw: o.sw ? 1 : 0, sit: (!!l && l.air === 1) || o.wing || o.sled, tow: !!l && !l.air && !l.belt, bar: o.sled ? 0 : m.lap === undefined ? 1 : m.lap, foot: l && sk.board ? 2 : o.foot, stride: l ? 0 : o.stride, gap: 0, done: false, spinV: 0, flare: m.toss > 0 ? 1 : o.hail && !l && !o.wing && !o.sled ? 2 : 0 }, up, dt || 0.0001); if (o.sled || m.bare) { m.bare = o.sled; for (let i = 15; i < 20; i++) if (sk.bones[i]) sk.bones[i].scale.setScalar(o.sled ? 1e-4 : 1); if (o.sled) { if (!m.sled) m.sled = g.sled.make(); g.sled.sit(m.sled.matrix, P.x, P.y, P.n, o.yaw, up); m.sled.matrixWorldNeedsUpdate = true; m.sled.visible = true; } else if (m.sled) m.sled.visible = false; }
-    if (o.wing) { if (!m.sail) m.sail = g.wing.make((m.look || {}).wing || 'w-breeze'); g.wing.place(m.sail, P, o.yaw, o.lean * 1.5, 0); } else if (m.sail) m.sail.visible = false; m.at = P;
+    if (o.wing) { if (!m.sail) m.sail = g.wing.make((m.look || {}).wing || 'w-breeze'); g.wing.place(m.sail, P, o.yaw, o.lean * 1.5, 0); } else if (m.sail) m.sail.visible = false; m.at = P; m.up = up;
   }
   // on a lift: worked out along the cable instead of from their position, so they sit still in their seat
   rideWith(m, l, a, b, k, T, dt, o) {

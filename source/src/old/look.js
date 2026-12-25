@@ -80,7 +80,8 @@
       sh.vertexShader = sh.vertexShader
         .replace('#include <common>', `#include <common>\nvarying vec3 vW; varying vec3 vWN; uniform float uTime;\n${opt.vHead || ''}`)
         .replace('#include <begin_vertex>', `#include <begin_vertex>\n${opt.vBegin || ''}`)
-        .replace('#include <project_vertex>', `#include <project_vertex>
+        .replace('#include <project_vertex>', `${opt.vMid || ''}
+#include <project_vertex>
           vec4 wp_ = vec4(transformed, 1.); vec3 wn_ = ${mat.isMeshBasicMaterial ? 'normal' : 'objectNormal'};
           #ifdef USE_INSTANCING
             wp_ = instanceMatrix * wp_; wn_ = mat3(instanceMatrix) * wn_;

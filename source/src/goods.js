@@ -46,7 +46,9 @@ export const WINGS = [
   { id: 'w-condor', name: 'Condor', price: 14000, kind: 'wing', c: ['#17181c', '#ffc21a'], m: { v: 12, fast: 18.5, sink: 1.15, turn: 1.05 }, what: 'Long and thin. Goes ten metres for every one down, and climbs on almost nothing.' },
 ];
 export const SLEDS = [{ id: 'm-trail', name: 'Snowmobile', price: 18000, kind: 'sled', c: ['#16181d', '#8bd12e'], what: 'Your own, wherever you are. Stand still and tap its button, and never pay to hire one again. You can hire one for 150 outside any village.' }];
-export const ALL = new Map([...OUTFITS, ...HATS, ...GOGGLES, ...SKIS, ...BOARDS, ...WINGS, ...SLEDS].map((g) => [g.kind === 'kit' ? 'k-' + g.id : g.id, g]));
+const DOG = 'She runs down beside you, rides the chairlift next to you, sniffs out golden marmots and digs you out of avalanches twice as fast. Tap her again to leave her at home.';
+export const DOGS = [{ id: 'd-collie', name: 'Réglisse', price: 8000, kind: 'dog', c: ['#17171c', '#f0ede6'], what: 'A border collie. ' + DOG }, { id: 'd-golden', name: 'Miel', price: 8000, kind: 'dog', c: ['#b9752c', '#e9bf80'], what: 'A golden retriever. ' + DOG }, { id: 'd-husky', name: 'Brume', price: 8000, kind: 'dog', c: ['#4a4f59', '#f3f3f1'], what: 'A husky. ' + DOG }];
+export const ALL = new Map([...OUTFITS, ...HATS, ...GOGGLES, ...SKIS, ...BOARDS, ...WINGS, ...SLEDS, ...DOGS].map((g) => [g.kind === 'kit' ? 'k-' + g.id : g.id, g]));
 export const keyOf = (g) => (g.kind === 'kit' ? 'k-' + g.id : g.id);
 // the numbers ride.js works with, for one pair of skis or board
 const made = new Map(); export function rideWith(base, id) { const g = ALL.get(id); if (!g || !g.m) return null; const k = id; let R = made.get(k); if (!R) { R = { ...base }; for (const q in g.m) R[q] *= g.m[q]; made.set(k, R); } return R; }
