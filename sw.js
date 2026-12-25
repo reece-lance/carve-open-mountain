@@ -1,6 +1,6 @@
 /* sw.js: keeps a whole copy of the game on the phone, so it opens with no signal. Online you always get the newest version; the copy
    is only used when the network is missing or very slow. */
-const V = 'b9607fd2', NAME = 'carve-' + V, FILES = ['game.js?v=' + V, 'icon-180.png', 'icon-192.png', 'manifest.webmanifest', 'fonts/barlow-condensed-latin-600-normal.woff2', 'fonts/barlow-condensed-latin-700-normal.woff2', 'fonts/barlow-condensed-latin-800-italic.woff2', 'fonts/barlow-latin-500-normal.woff2'];
+const V = 'e04f71e3', NAME = 'carve-' + V, FILES = ['game.js?v=' + V, 'icon-180.png', 'icon-192.png', 'manifest.webmanifest', 'fonts/barlow-condensed-latin-600-normal.woff2', 'fonts/barlow-condensed-latin-700-normal.woff2', 'fonts/barlow-condensed-latin-800-italic.woff2', 'fonts/barlow-latin-500-normal.woff2'];
 self.addEventListener('install', (e) => e.waitUntil((async () => { const c = await caches.open(NAME); const r = await fetch('./', { cache: 'reload' }); if (!r.ok || !(await r.clone().text()).includes('game.js?v=' + V)) throw new Error('not this version yet'); await c.put('./', r); await c.addAll(FILES); await self.skipWaiting(); })()));
 self.addEventListener('activate', (e) => e.waitUntil((async () => { for (const k of await caches.keys()) if (k.startsWith('carve-') && k !== NAME && k !== 'carve-save') await caches.delete(k); await self.clients.claim(); })()));
 const soon = (p, ms) => Promise.race([p, new Promise((_, no) => setTimeout(() => no(new Error('slow')), ms))]);

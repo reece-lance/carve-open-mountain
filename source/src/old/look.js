@@ -23,7 +23,7 @@
   const U = {
     uTop: { value: RAW('#000') }, uMid: { value: RAW('#000') }, uHor: { value: RAW('#000') }, uFog: { value: RAW('#000') }, uGlow: { value: RAW('#000') },
     uSunDir: { value: new THREE.Vector3(0, 1, 0) }, uSunCol: { value: C('#fff') }, uFogD: { value: 0.001 }, uTime: { value: 0 }, uCloud: { value: 0 }, uStars: { value: 0 },
-    uSea: { value: 0 }, uFlood: { value: 0 }, uSpec: { value: 0 }, uDisc: { value: 1 }, uNoise: { value: null }, uSnow: { value: 0 }, uFresh: { value: 0 }, uFocus: { value: new THREE.Vector3() }, uWind: { value: new THREE.Vector3() }, uNear: { value: 50 }, uSee: { value: 0 }, uHaze: { value: 0.86 },
+    uSea: { value: 0 }, uFlood: { value: 0 }, uSpec: { value: 0 }, uDisc: { value: 1 }, uNoise: { value: null }, uSnow: { value: 0 }, uFresh: { value: 0 }, uBlow: { value: [0, 1, 2, 3].map(() => new THREE.Vector4(0, 0, 1, 0)) }, uFocus: { value: new THREE.Vector3() }, uWind: { value: new THREE.Vector3() }, uNear: { value: 50 }, uSee: { value: 0 }, uHaze: { value: 0.86 },
     uAir: { value: new THREE.Color() }, uNight: { value: 0 }, // light from the whole sky, and how far into the night it is, whatever the weather
   };
 

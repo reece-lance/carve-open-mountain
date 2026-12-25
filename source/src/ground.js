@@ -48,7 +48,7 @@ export class Ground {
     const M = this.M, m = new THREE.MeshLambertMaterial({ color: '#ffffff' });
     return G.dress(m, {
       key: 'ground', uniforms: { ...(this.close = makeSnow()), tMap: { value: this.tMap }, tPiste: { value: this.tPiste }, uSpan: { value: new THREE.Vector4(M.G, M.W / 2, M.H / 2, 0) }, uSize: { value: new THREE.Vector2(M.NX, M.NY) }, uWood: (this.wood = { value: new THREE.Vector2(1500, 2500) }) },
-      fHead: `uniform sampler2D tMap, tPiste, tGrain, tDrift, tCuts; uniform vec4 uSpan; uniform vec2 uSize, uWood; uniform float uFresh; // graphics chips round off when they blend a map, which would turn fine grooves into tiles: blend this one by hand
+      fHead: `uniform sampler2D tMap, tPiste, tGrain, tDrift, tCuts; uniform vec4 uSpan; uniform vec2 uSize, uWood; uniform float uFresh; uniform vec4 uBlow[4]; float fresh_ = 0.; // graphics chips round off when they blend a map, which would turn fine grooves into tiles: blend this one by hand
       vec3 edge_(vec2 uv) { vec2 p = uv * uSize - .5; ivec2 i = ivec2(floor(p)), m = ivec2(uSize) - 1; vec2 f = p - floor(p); return mix(mix(texelFetch(tPiste, clamp(i, ivec2(0), m), 0).rgb, texelFetch(tPiste, clamp(i + ivec2(1, 0), ivec2(0), m), 0).rgb, f.x), mix(texelFetch(tPiste, clamp(i + ivec2(0, 1), ivec2(0), m), 0).rgb, texelFetch(tPiste, clamp(i + ivec2(1, 1), ivec2(0), m), 0).rgb, f.x), f.y); }
       vec3 slope_(vec4 t) { return vec3(t.rg * 2. - 1.00392, t.b * 2. - 1.); }
       float hs(vec2 p) { return fract(sin(dot(p, vec2(12.9898, 78.233))) * 43758.5453); }`,
@@ -66,14 +66,15 @@ export class Ground {
           float bare_ = up_ + (rB_.r - .5) * .24 + (rA_.r - .5) * .34 + (nD_.r - .5) * .16; if (bare_ < .86) { rC_ = texture2D(uNoise, c6_); rD_ = texture2D(uNoise, c7_); // broken edges, and snow lying on the ledges
             rock_ = smoothstep(.72, .665, bare_ + (rC_.r - .5) * .2 + (rD_.r - .5) * .06) * (1. - groom_); rock_ *= 1. - .95 * smoothstep(.53, .59, rB_.b * .52 + rA_.g * .16 + rC_.b * .24 + rD_.r * .08 + (up_ - .45) * .3) * smoothstep(.4, .68, up_); } }
         vec3 snow_ = vec3(.925, .945, .985) * (.955 + .07 * nA_.r + .03 * nD_.r);
+        fresh_ = uFresh; if (uBlow[0].z > 1.5 && dist_ < 600.) for (int i = 0; i < 4; i++) fresh_ = max(fresh_, uBlow[i].w * (1. - smoothstep(.6, 1., length(vW.xz - uBlow[i].xy) / uBlow[i].z))); // under a snow machine
         // corduroy follows the edge of the piste, with a faint seam every pass of the piste basher
         float cord_ = 0., cloth_ = 0., used_ = smoothstep(.34, .62, nA_.r * .6 + nD_.r * .45);
         if (groom_ > .004 && dist_ < 420.) { float pass_ = sd_ / 4.6, seam_ = abs(fract(pass_) - .5);
-          snow_ *= 1. - (1. - uFresh) * groom_ * (.022 * step(.5, fract(pass_ * .5)) + .03 * smoothstep(.45, .5, seam_)) * (1. - smoothstep(90., 420., dist_));
+          snow_ *= 1. - (1. - fresh_) * groom_ * (.022 * step(.5, fract(pass_ * .5)) + .03 * smoothstep(.45, .5, seam_)) * (1. - smoothstep(90., 420., dist_));
           float fine_ = 1. - smoothstep(.02, .06, fw_), wide_ = (1. - fine_) * (1. - smoothstep(.07, .26, fw_)); // where the distance grows evenly the lines run straight
-          if (fine_ + wide_ > .004) { cloth_ = smoothstep(.8, .97, length(sg_)) * groom_ * (1. - .8 * used_) * (1. - uFresh); cord_ = sin(sd_ * 46.) * fine_ + sin(sd_ * 13.1) * wide_ * .7; } }
+          if (fine_ + wide_ > .004) { cloth_ = smoothstep(.8, .97, length(sg_)) * groom_ * (1. - .8 * used_) * (1. - fresh_); cord_ = sin(sd_ * 46.) * fine_ + sin(sd_ * 13.1) * wide_ * .7; } }
         // pistes get skied out: old tracks cross the corduroy, more in some places than others. off them, tracks thin out with distance and the wind has been at work
-        float trod_ = mix(smoothstep(26., 2., sd_) * smoothstep(.4, .6, nD_.r) * .85, .3 + .7 * used_, groom_) * (1. - .93 * uFresh), wild_ = (1. - groom_) * (1. - rock_), blown_ = max(wild_, (1. - rock_) * uFresh * .6) * mix(.3, 1., smoothstep(.42, .6, nA_.r)); snow_ *= 1. + .03 * uFresh; // fresh snow lies over everything
+        float trod_ = mix(smoothstep(26., 2., sd_) * smoothstep(.4, .6, nD_.r) * .85, .3 + .7 * used_, groom_) * (1. - .93 * fresh_), wild_ = (1. - groom_) * (1. - rock_), blown_ = max(wild_, (1. - rock_) * fresh_ * .6) * mix(.3, 1., smoothstep(.42, .6, nA_.r)); snow_ *= 1. + .03 * fresh_; // fresh snow lies over everything
         float ka_ = 1. - smoothstep(80., 150., dist_), kb_ = 1. - smoothstep(330., 620., dist_), kc_ = 1. - smoothstep(420., 900., dist_); vec3 gr_ = vec3(0.), gs_ = vec3(0.), dr_ = vec3(0.), cu_ = vec3(0.);
         if (ka_ > 0.) gr_ = slope_(texture2D(tGrain, c1_)) * ka_;
         if (kb_ > 0.) gs_ = slope_(texture2D(tGrain, c2_)) * kb_;
@@ -103,7 +104,7 @@ export class Ground {
         if (dist_ < 90. && rock_ < .95) { float lg_ = max(0., log2(max(length(abs(px_) + abs(py_)) * 26., .0001))), lo_ = floor(lg_); vec3 glim_ = vec3(0.);
         for (int k_ = 0; k_ < 2; k_++) { float z_ = exp2(-(lo_ + float(k_))) * 42.; vec2 gp_ = vW.xz * z_ + float(k_) * 17.3, cell_ = mod(floor(gp_), 611.); float a_ = hs(cell_), b_ = hs(cell_ + 7.7), c_ = hs(cell_ + 3.1); vec2 off_ = (vec2(a_, b_) - .5) * .5; float face_ = abs(fract(a_ * 9. + b_ * 5. + dot(view_, vec3(17., 23., 19.)) * (.6 + c_)) - .5) * 2.; float w_ = k_ == 0 ? 1. - fract(lg_) : fract(lg_);
           glim_ += w_ * smoothstep(.34, .06, length(fract(gp_) - .5 - off_)) * smoothstep(.965, 1., face_) * step(.55, c_) * mix(vec3(1.), .55 + .9 * vec3(a_, .75 - abs(a_ - .5), 1. - a_), .35); }
-        outgoingLight += glim_ * (uSunCol * sunny_ * 2.6 + min(vec3(.10, .12, .16), dot(reflectedLight.indirectDiffuse, vec3(.4))) * (1. - sunny_) + lamp_ * .8) * (1. - smoothstep(30., 90., dist_)) * (1. - rock_) * (1. - groom_ * .35 * (1. - uFresh)); }`,
+        outgoingLight += glim_ * (uSunCol * sunny_ * 2.6 + min(vec3(.10, .12, .16), dot(reflectedLight.indirectDiffuse, vec3(.4))) * (1. - sunny_) + lamp_ * .8) * (1. - smoothstep(30., 90., dist_)) * (1. - rock_) * (1. - groom_ * .35 * (1. - fresh_)); }`,
     });
   }
   index() { // the grid plus a skirt that hides the join between coarse and fine
@@ -114,7 +115,7 @@ export class Ground {
   build(key, L, i, j) {
     const M = this.M, size = BASE << L, st = size / N, x0 = i * size, n0 = j * size, H = this.H, W = N + 1, cnt = W * W + this.ring.length; let t = this.pool.pop();
     if (!t) { const g = new THREE.BufferGeometry(); g.setIndex(this.idx); g.setAttribute('position', new THREE.BufferAttribute(new Float32Array(cnt * 3), 3)); g.setAttribute('normal', new THREE.BufferAttribute(new Float32Array(cnt * 3), 3)); g.boundingSphere = new THREE.Sphere(); t = new THREE.Mesh(g, this.mat); t.receiveShadow = true; t.renderOrder = 0.3; t.matrixAutoUpdate = false; this.g.add(t); }
-    const hx = M.W / 2, hn = M.H / 2, park = M.park, kicks = M.kicks; M.park = M.kicks = null; for (let b = 0, q = 0; b < V; b++) for (let a = 0; a < V; a++, q++) H[q] = M.h(clamp(x0 + (a - 1) * st, -hx, hx), clamp(n0 - (b - 1) * st, -hn, hn)); M.park = park; M.kicks = kicks; // the park brings its own, finer snow
+    const hx = M.W / 2, hn = M.H / 2, park = M.park, kicks = M.kicks, whales = M.whales; M.park = M.kicks = M.whales = null; for (let b = 0, q = 0; b < V; b++) for (let a = 0; a < V; a++, q++) H[q] = M.h(clamp(x0 + (a - 1) * st, -hx, hx), clamp(n0 - (b - 1) * st, -hn, hn)); M.park = park; M.kicks = kicks; M.whales = whales; // the park brings its own, finer snow
     const P = t.geometry.attributes.position, Q = t.geometry.attributes.normal, p = P.array, r = Q.array; let lo = 1e9, hi = -1e9;
     for (let b = 0, k = 0; b < W; b++) for (let a = 0; a < W; a++, k += 3) { const q = (b + 1) * V + a + 1, y = H[q], dx = (H[q + 1] - H[q - 1]) / (2 * st), dz = (H[q + V] - H[q - V]) / (2 * st), l = 1 / Math.hypot(dx, 1, dz); p[k] = clamp(x0 + a * st, -hx, hx); p[k + 1] = y; p[k + 2] = -clamp(n0 - b * st, -hn, hn); r[k] = -dx * l; r[k + 1] = l; r[k + 2] = -dz * l; if (y < lo) lo = y; if (y > hi) hi = y; }
     this.ring.forEach((v, k) => { const o = (W * W + k) * 3; for (let c = 0; c < 3; c++) { p[o + c] = p[v * 3 + c]; r[o + c] = r[v * 3 + c]; } p[o + 1] -= st * 3 + 2; }); P.needsUpdate = Q.needsUpdate = true;
@@ -122,7 +123,7 @@ export class Ground {
   }
   // the snow exactly as it is drawn, flat facets and all, for anything that has to look as if it is lying on it
   surface(x, n, y) {
-    const M = this.M; if (M.homesAt.get(((x + 8192) >> 6) * 4096 + ((n + 8192) >> 6))) return M.floor(x, n, y + 0.4); if ((M.park && M.park.add(x, n) > 0.001) || (M.kicks && M.kicks.add(x, n) > 0.001)) return M.h(x, n);
+    const M = this.M; if (M.homesAt.get(((x + 8192) >> 6) * 4096 + ((n + 8192) >> 6))) return M.floor(x, n, y + 0.4); if ((M.park && M.park.add(x, n) > 0.001) || (M.kicks && M.kicks.add(x, n) > 0.001) || (M.whales && M.whales.add(x, n) > 0.001)) return M.h(x, n);
     const i = Math.floor(x / BASE), j = Math.ceil(n / BASE), t = this.live.get((i + 2000) * 1e4 + j + 2000); if (!t || !t.visible) return M.h(x, n);
     const st = BASE / N, a = (x - i * BASE) / st, b = (j * BASE - n) / st, I = Math.min(N - 1, a | 0), J = Math.min(N - 1, b | 0), u = a - I, v = b - J, p = t.geometry.attributes.position.array, k = (J * (N + 1) + I) * 3 + 1, A = p[k], B = p[k + 3], C = p[k + (N + 1) * 3], E = p[k + (N + 1) * 3 + 3];
     return (I + J) % 2 ? (u + v < 1 ? A + (B - A) * u + (C - A) * v : E + (C - E) * (1 - u) + (B - E) * (1 - v)) : v > u ? A + (E - C) * u + (C - A) * v : A + (B - A) * u + (E - B) * v;

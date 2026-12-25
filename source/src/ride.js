@@ -49,7 +49,7 @@ export function step(M, s, input) {
   if (M.park && M.park.ride(s, input, R, dt)) { const v = Math.hypot(s.vx, s.vn, s.vy); if (v > s.top) s.top = v; return; }
   const steer = clamp(input.steer, -1, 1); s.pitch += (clamp(input.pitch, -1, 1) - s.pitch) * Math.min(1, dt * 9); const tuck = Math.max(0, s.pitch), brake = Math.max(0, -s.pitch);
   const press = input.jump && !s.jumpHeld, person = input.hop !== undefined; s.want = press ? 0.17 : person && s.want > 0 ? s.want - dt : 0;
-  const e = 0.7, B0 = M.under(s.x, s.n, s.y), H = B0 ? (x, n) => M.skin(B0, x, n) : (x, n) => M.h(x, n); let gx = (H(s.x + e, s.n) - H(s.x - e, s.n)) / (2 * e), gn = (H(s.x, s.n + e) - H(s.x, s.n - e)) / (2 * e); const gg = 1 + gx * gx + gn * gn, packed = B0 ? 0.75 : 1 - smooth(-0.5, 2.5, M.sd(s.x, s.n)), fresh = B0 ? 0 : M.powder || 0, groom = packed * (1 - 0.28 * fresh); s.on = packed * (1 - 0.42 * fresh); /* how deep it looks, and flies up; it slows you rather less than that */
+  const e = 0.7, B0 = M.under(s.x, s.n, s.y), H = B0 ? (x, n) => M.skin(B0, x, n) : (x, n) => M.h(x, n); let gx = (H(s.x + e, s.n) - H(s.x - e, s.n)) / (2 * e), gn = (H(s.x, s.n + e) - H(s.x, s.n - e)) / (2 * e); const gg = 1 + gx * gx + gn * gn, packed = B0 ? 0.75 : 1 - smooth(-0.5, 2.5, M.sd(s.x, s.n)), fresh = B0 ? 0 : Math.max(M.powder || 0, M.whales ? M.whales.at(s.x, s.n) * 0.85 : 0), groom = packed * (1 - 0.28 * fresh); s.on = packed * (1 - 0.42 * fresh); /* how deep it looks, and flies up; it slows you rather less than that */
   if (s.tip) { s.tip *= Math.exp(-9 * dt); if (Math.abs(s.tip) < 0.005) s.tip = 0; }
   if (!s.air) {
     // landed a bit crooked: the skis swing round to the way you are going

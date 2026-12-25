@@ -101,8 +101,8 @@ export class Friends {
 
   /* ---------- the same sky ---------- */
   // one of the group keeps the time and the rest drift towards it. when that one goes, the next in line does it
-  shareSky(quiet) { if (!this.on) return; const S = this.g.sky; if (quiet && this.mates.some((m) => m.tag < this.me.tag && m.gone < 6)) return; Net.tell('sky', { h: S.hour, w: S.wet, a: S.want, u: S.auto !== false ? 1 : 0, n: S.next, set: quiet ? 0 : 1 }, this.ids); }
-  sky(d) { const S = this.g.sky, h = num(d.h, 0, 24, S.hour); let e = h - S.hour; e = ((e + 36) % 24) - 12; if (Math.abs(e) > 0.12) { S.hour = h; S.last = null; } else S.hour = (S.hour + e * 0.5 + 24) % 24; S.want = num(d.a, 0, 1, S.want); if (d.set || Math.abs(num(d.w, 0, 1, S.wet) - S.wet) > 0.15) S.wet = num(d.w, 0, 1, S.wet); S.next = Math.max(20, num(d.n, 0, 900, 200)); }
+  shareSky(quiet) { if (!this.on) return; const S = this.g.sky; if (quiet && this.mates.some((m) => m.tag < this.me.tag && m.gone < 6)) return; Net.tell('sky', { h: S.hour, w: S.wet, a: S.want, u: S.auto !== false ? 1 : 0, n: S.next, g: this.g.guns.day, set: quiet ? 0 : 1 }, this.ids); }
+  sky(d) { const S = this.g.sky, h = num(d.h, 0, 24, S.hour); let e = h - S.hour; e = ((e + 36) % 24) - 12; if (Math.abs(e) > 0.12) { S.hour = h; S.last = null; } else S.hour = (S.hour + e * 0.5 + 24) % 24; S.want = num(d.a, 0, 1, S.want); if (d.set || Math.abs(num(d.w, 0, 1, S.wet) - S.wet) > 0.15) S.wet = num(d.w, 0, 1, S.wet); S.next = Math.max(20, num(d.n, 0, 900, 200)); const day = Math.round(num(d.g, 0, 1e6, 0)); if (day && day !== this.g.guns.day) this.g.guns.move(day); }
 
   /* ---------- what you see ---------- */
   tags() { // a name over every friend, or at the edge of the screen pointing to them
