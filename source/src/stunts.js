@@ -76,7 +76,7 @@ export class Stunts {
   best(q) { return (Save.d.stunt || {})[q.key] || 0; }
   stars(q, v = this.best(q)) { return q.goals.filter((o) => v >= o).length; }
   get total() { let n = 0; for (const q of this.all) n += this.stars(q); return n; }
-  say(q, v) { return q.kind === 'bag' ? Math.round(v).toLocaleString('en-GB') + '°' : q.kind === 'line' || q.kind === 'flee' ? Math.round(v) + ' m' : q.kind === 'jump' ? v.toFixed(1) + ' m' : q.kind === 'speed' ? Math.round(v) + ' km/h' : Math.round(v).toLocaleString('en-GB'); }
+  say(q, v) { return q.kind === 'bag' ? Math.round(v).toLocaleString('en-GB') + '°' : q.kind === 'line' || q.kind === 'flee' || q.kind === 'pond' ? Math.round(v) + ' m' : q.kind === 'jump' ? v.toFixed(1) + ' m' : q.kind === 'speed' ? Math.round(v) + ' km/h' : Math.round(v).toLocaleString('en-GB'); }
   /* ---------- the lettering, painted when you first come near, and again when you win a star ---------- */
   paint(q) {
     const got = this.stars(q); if (q.drawn === got) return; q.drawn = got; for (const b of q.signs) {
@@ -108,7 +108,7 @@ export class Stunts {
   }
   fail(q, why) { this.res = { q, text: why, bad: true, left: 2.6, stars: 0 }; }
   result(q, v) {
-    if (this.g.today) { const t = this.g.today, k = q.key.split('/')[0]; if (k !== 'bag') t.hit(k === 'flee' || k === 'hill' || k === 'kl' ? k : q.kind === 'jump' ? 'jump' : 'stunt', q.kind === 'jump' || k === 'flee' || k === 'kl' ? v : 1); if (q.kind === 'jump' && k !== 'hill') t.hit('stunt'); }
+    if (this.g.today) { const t = this.g.today, k = q.key.split('/')[0]; if (k !== 'bag') t.hit(k === 'flee' || k === 'hill' || k === 'kl' || k === 'pond' ? k : q.kind === 'jump' ? 'jump' : 'stunt', q.kind === 'jump' || k === 'flee' || k === 'kl' || k === 'pond' ? v : 1); if (q.kind === 'jump' && k !== 'hill') t.hit('stunt'); }
     v = q.kind === 'jump' ? Math.round(v * 10) / 10 : Math.round(v); const D = (Save.d.stunt = Save.d.stunt || {}), old = D[q.key] || 0, was = this.stars(q, old), now = this.stars(q, v); let pay = 0; for (let i = was; i < now; i++) pay += PAY[i]; const best = v > old; if (best && old && !pay && v > old * 1.03) pay = 15;
     if (best) D[q.key] = v; if (pay) Purse.earn(pay); if (best) Save.save(); this.res = { q, text: this.say(q, v), stars: now, pay, best: best && old > 0, left: 3.6 }; if (now > was) { this.paint(q); A.fx('win'); } else A.fx(now ? 'star' : 'gate', now); if (pay) A.fx('coin'); if (now && best) { const f = this.g.friends; if (f && f.on) Net.tell('stunt', { k: q.key, v }, f.ids); }
   }

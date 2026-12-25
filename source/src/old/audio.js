@@ -128,6 +128,7 @@
       else if (k === 'bang') { this.hit(t, 'lowpass', 210, 0.7, 0.95 * v, p, 45); this.hit(t, 'bandpass', 1300, 0.12, 0.5 * v, p, 400); this.hit(t + 0.16, 'lowpass', 380, 0.9, 0.2 * v, p, 90); }
       else for (let i = 0; i < 16; i++) this.hit(t + Math.random() * 1.1, 'highpass', 3500 + Math.random() * 3000, 0.03, 0.22 * v * Math.random(), p);
     },
+    splash(k = 1) { const c = this.ctx; if (!c) return; const t = c.currentTime; this.hit(t, 'bandpass', 900 + 900 * k, 0.16 + 0.5 * k, 0.5 * k + 0.05, this.sfx, 380); this.hit(t, 'highpass', 2600, 0.12 + 0.35 * k, 0.24 * k, this.sfx); if (k > 0.8) { this.hit(t, 'lowpass', 260, 0.5, 0.8, this.sfx, 60); for (let i = 0; i < 5; i++) this.hit(t + 0.35 + i * 0.13, 'bandpass', 700 + Math.random() * 900, 0.07, 0.14, this.sfx, 1400); } },
     whoomph() { const c = this.ctx; if (!c) return; const t = c.currentTime; this.hit(t, 'lowpass', 320, 0.5, 0.9, this.sfx, 50); this.hit(t + 0.05, 'bandpass', 900, 1.1, 0.22, this.sfx, 260); this.hit(t + 0.3, 'bandpass', 500, 0.9, 0.12, this.sfx, 200); },
     thud(k = 1) { const c = this.ctx; if (!c) return; const t = c.currentTime; this.hit(t, 'lowpass', 150, 0.24, 0.8 * k, this.sfx, 45); this.hit(t + 0.02, 'highpass', 2200, 0.12, 0.08 * k, this.sfx); },
     fx(name, k = 1) {
@@ -161,6 +162,6 @@
     },
   };
   // if any sound call fails, carry on in silence
-  for (const k of ['ride', 'engine', 'heli', 'bells', 'guns', 'scene', 'rumble', 'quiet', 'roar', 'thud', 'whoomph', 'rocket', 'fx', 'play', 'setOn', 'tick', 'sleep']) { const f = A[k]; A[k] = function (...a) { if (this.broken) return; try { return f.apply(this, a); } catch (e) { this.fail(e); } }; }
+  for (const k of ['ride', 'engine', 'heli', 'bells', 'guns', 'scene', 'rumble', 'quiet', 'roar', 'thud', 'whoomph', 'splash', 'rocket', 'fx', 'play', 'setOn', 'tick', 'sleep']) { const f = A[k]; A[k] = function (...a) { if (this.broken) return; try { return f.apply(this, a); } catch (e) { this.fail(e); } }; }
   G.Audio = A;
 })(window);

@@ -48,6 +48,8 @@ export class Mountain {
     for (let k = 0; k < 26; k++) { const q = y.slice(); for (let i = 1; i < N; i++) y[i] = (q[i - 1] + 2 * q[i] + q[i + 1]) / 4; } const w = T.half + 13, x0 = Math.min(T.x, T.x + ux * T.L) - 40, x1 = Math.max(T.x, T.x + ux * T.L) + 40, n0 = Math.min(T.n, T.n + un * T.L) - 40, n1 = Math.max(T.n, T.n + un * T.L) + 40;
     for (let j = Math.max(1, Math.floor((this.H / 2 - n1) / G)); j <= Math.min(NY - 2, Math.ceil((this.H / 2 - n0) / G)); j++) for (let i = Math.max(1, Math.floor((x0 + this.W / 2) / G)); i <= Math.min(NX - 2, Math.ceil((x1 + this.W / 2) / G)); i++) { const x = i * G - this.W / 2 - T.x, n = this.H / 2 - j * G - T.n, d = x * ux + n * un, o = Math.abs(x * un - n * ux); if (o > w + 8 || d < -30 || d > T.L + 20) continue; const f = clamp((d + 30) / S, 0, N - 0.001), q = f | 0, Y = lerp(y[q], y[q + 1], f - q), e = (1 - smooth(T.half + 3, w + 6, o)) * smooth(-30, 0, d) * (1 - smooth(T.L - 80, T.L + 20, d)), c = j * NX + i; z[c] = lerp(z[c], Y, e); if (d > -14) this.sdf[c] = Math.min(this.sdf[c], clamp(80 + 4 * (o - T.half - 1), 0, 255)); }
   }
+  // no snow here to leave a mark in: water, or a cushion
+  bare(x, n) { return !!((this.pond && this.pond.over(x, n)) || (this.bag && this.bag.over(x, n))); }
   inside(x, n, pad = 0) { return Math.abs(x) < this.W / 2 - pad && Math.abs(n) < this.H / 2 - pad; }
 
   // the survey, smoothed with a cubic B-spline so skis never feel its eight-metre squares. leaves the slope in this.gx, this.gn
@@ -77,7 +79,7 @@ export class Mountain {
       const crag = smooth(0.72, 1.25, st) * wild; if (crag > 0.01) { const e = noise2(x / 23, n / 23, 11), f = noise2(x / 8.3, n / 8.3, 12), r = 1.06 - Math.sqrt(e * e + 0.02), q = 1.1 - Math.sqrt(f * f + 0.06); /* ridges, but not so sharp that the drawn snow cuts their corners */ y += crag * (3.4 * r * r + 1.3 * q * q - 2.4); }
     }
     const Q = this.bank && this.bank.get(((x + 8192) >> 5) * 4096 + ((n + 8192) >> 5)); if (Q) for (const q of Q) { const a = this.heap(q, x, n, b); if (a > 0) y = Math.max(y, b + a); }
-    if (this.kicks) y += this.kicks.add(x, n); if (this.whales) y += this.whales.add(x, n); if (this.track) y += this.track.add(x, n); if (this.bag) y += this.bag.add(x, n); return this.park ? y + this.park.add(x, n) : y;
+    if (this.kicks) y += this.kicks.add(x, n); if (this.whales) y += this.whales.add(x, n); if (this.track) y += this.track.add(x, n); if (this.bag) y += this.bag.add(x, n); if (this.pond) y += this.pond.add(x, n); return this.park ? y + this.park.add(x, n) : y;
   }
 
   /* ---------- roofs: snow you can stand on ---------- */

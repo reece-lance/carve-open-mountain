@@ -8,6 +8,7 @@ export class Bag { // the shape of both, for the ground
   constructor() { this.hit = null; }
   at(a, o = 0) { return [BAG.x + ux * a + un * o, BAG.n + un * a - ux * o]; }
   to(x, n) { const dx = x - BAG.x, dn = n - BAG.n; return [dx * ux + dn * un, dx * un - dn * ux]; }
+  over(x, n) { const [a, o] = this.to(x, n); return a > B.a - 0.5 && a < B.b + B.front && Math.abs(o) < B.w + 1; }
   add(x, n) {
     const dx = x - BAG.x - ux * 112, dn = n - BAG.n - un * 112; if (dx * dx + dn * dn > 2700) return 0; const a = dx * ux + dn * un + 112, o = dx * un - dn * ux, w = Math.abs(o), q = a - K.a;
     if (q > 0 && q < K.R + K.T + K.E) { const e = 1 - smooth(K.w, K.w + 2.4, w); return e <= 0 ? 0 : e * (q < K.R ? K.H * Math.pow(q / K.R, 2) : q < K.R + K.T ? K.H : K.H * (1 - smooth(0, K.E, q - K.R - K.T))); }
