@@ -38,9 +38,15 @@ export const BOARDS = [
   ['b-guide', 'Mountain guide', 25000, 'What the guides ride. Good at all of it, piste, powder or park.', { drag: 0.96, soft: 0.65, wild: 0.65, turn: 1.04, edge: 1.06, grip: 1.05, pop: 1.05, spin: 1.05, flip: 1.05, push: 1.1 }, ['#17181c', '#ff7a14', '#c9ced6'], 6],
   ['b-speed', 'Speed', 40000, 'The fastest board on the mountain. Look well ahead.', { drag: 0.905, tuck: 1.02, grip: 1.08, turn: 0.95, edge: 0.95, soft: 1.1 }, ['#b8121f', '#f4f2ec', '#0f1013'], 7],
 ].map(gear('board'));
-export const ALL = new Map([...OUTFITS, ...HATS, ...GOGGLES, ...SKIS, ...BOARDS].map((g) => [g.kind === 'kit' ? 'k-' + g.id : g.id, g]));
+// paragliders. v: cruising speed, fast: with the stick pushed forward, sink: metres a second it loses in still air
+export const WINGS = [
+  { id: 'w-breeze', name: 'Breeze', price: 2500, kind: 'wing', c: ['#ff7a1f', '#fff4e2'], m: { v: 10.5, fast: 15.5, sink: 1.6, turn: 1 }, what: 'Slow, steady and forgiving. Goes about six metres forward for every one down.' },
+  { id: 'w-swift', name: 'Swift', price: 7000, kind: 'wing', c: ['#1f8fe0', '#eafcff'], m: { v: 12.5, fast: 21, sink: 1.6, turn: 1.35 }, what: 'Quick, and turns on a sixpence. The one for following a slope a few metres up.' },
+  { id: 'w-condor', name: 'Condor', price: 14000, kind: 'wing', c: ['#17181c', '#ffc21a'], m: { v: 12, fast: 18.5, sink: 1.15, turn: 1.05 }, what: 'Long and thin. Goes ten metres for every one down, and climbs on almost nothing.' },
+];
+export const ALL = new Map([...OUTFITS, ...HATS, ...GOGGLES, ...SKIS, ...BOARDS, ...WINGS].map((g) => [g.kind === 'kit' ? 'k-' + g.id : g.id, g]));
 export const keyOf = (g) => (g.kind === 'kit' ? 'k-' + g.id : g.id);
 // the numbers ride.js works with, for one pair of skis or board
 const made = new Map(); export function rideWith(base, id) { const g = ALL.get(id); if (!g || !g.m) return null; const k = id; let R = made.get(k); if (!R) { R = { ...base }; for (const q in g.m) R[q] *= g.m[q]; made.set(k, R); } return R; }
 // how good it is at four things, out of ten, for the bars in the shop
-export function stats(g) { const m = g.m || {}, q = (k) => (m[k] === undefined ? 1 : m[k]), c = (v) => Math.max(1, Math.min(10, v)); return [['Speed', c(5 + (1 - q('drag')) * 46 + (q('tuck') - 1) * 12)], ['Turning', c(5 + (q('turn') - 1) * 32 + (q('edge') - 1) * 8 + (q('grip') - 1) * 10)], ['Powder', c(5 + (1 - q('soft')) * 6 + (1 - q('wild')) * 2)], ['Tricks', c(5 + (q('pop') - 1) * 18 + (q('spin') - 1) * 14 + (q('flip') - 1) * 6)]]; }
+export function stats(g) { if (g.kind === 'wing') return [['Speed', g.m.fast / 2.3], ['Glide', (g.m.v / g.m.sink) * 0.88], ['Turning', g.m.turn * 6], ['Climbing', 15 - g.m.sink * 6.2]]; const m = g.m || {}, q = (k) => (m[k] === undefined ? 1 : m[k]), c = (v) => Math.max(1, Math.min(10, v)); return [['Speed', c(5 + (1 - q('drag')) * 46 + (q('tuck') - 1) * 12)], ['Turning', c(5 + (q('turn') - 1) * 32 + (q('edge') - 1) * 8 + (q('grip') - 1) * 10)], ['Powder', c(5 + (1 - q('soft')) * 6 + (1 - q('wild')) * 2)], ['Tricks', c(5 + (q('pop') - 1) * 18 + (q('spin') - 1) * 14 + (q('flip') - 1) * 6)]]; }

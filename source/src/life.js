@@ -1,6 +1,6 @@
 /* life.js: everything else that goes on up here. Machines that groom the pistes once it gets dark, paragliders when the sun is out,
    choughs looking for crumbs, and the sounds that go with it all. */
-import * as THREE from 'three';
+import * as THREE from 'three'; import { sail } from './wing.js';
 const G = window.G, { clamp, lerp, damp, smooth, wrap } = G, { Shape, M4 } = G, A = G.Audio, V = (x, y, z) => new THREE.Vector3(x, y, z), UP = V(0, 1, 0), R = Math.random;
 const GLIDERS = 5, FLOCK = 11, NIGHT = 3;
 
@@ -32,11 +32,7 @@ export class Life {
   off(q) { q.on = false; q.m.visible = q.l.visible = q.p.visible = false; q.wait = 2 + R() * 6; q.x = undefined; this.M.solid.drop(q.solid); }
   /* ---------- paragliders ---------- */
   wings() {
-    const P = [], N = [], C = [], n = 22, white = [1, 1, 1], tint = [0.94, 0.94, 0.94], at = (u, v, up) => { const a = (u - 0.5) * 2.1, ch = 2.5 * (1 - 0.55 * Math.abs(u * 2 - 1) ** 2.6), t = 0.2 * Math.sin(Math.PI * Math.min(1, v * 1.02) ** 0.6) * (1 - 0.5 * Math.abs(u * 2 - 1) ** 3); return [Math.sin(a) * 5.1, 7.1 + Math.cos(a) * 2.6 - 2.6 + (up ? t : -t * 0.25), (v - 0.32) * ch]; }, tri = (a, b, c, col) => { const x = V(...b).sub(V(...a)), y = V(...c).sub(V(...a)), z = x.cross(y).normalize(); for (const q of [a, b, c]) { P.push(...q); N.push(z.x, z.y, z.z); C.push(...col); } };
-    for (let i = 0; i < n; i++) for (let j = 0; j < 4; j++) for (const up of [1, 0]) { const a = at(i / n, j / 4, up), b = at((i + 1) / n, j / 4, up), c = at((i + 1) / n, (j + 1) / 4, up), d = at(i / n, (j + 1) / 4, up), k = (i > 8 && i < 13) || i < 2 || i > n - 3 ? white : tint; if (up) { tri(a, d, c, k); tri(a, c, b, k); } else { tri(a, c, d, k); tri(a, b, c, k); } }
-    const line = (a, b) => { const w = 0.012; tri([a[0] - w, a[1], a[2]], [a[0] + w, a[1], a[2]], b, [0.1, 0.1, 0.12]); tri(b, [a[0] + w, a[1], a[2]], [a[0] - w, a[1], a[2]], [0.1, 0.1, 0.12]); }; for (const u of [0.06, 0.18, 0.31, 0.43, 0.57, 0.69, 0.82, 0.94]) for (const v of [0.1, 0.55]) line([(u < 0.5 ? -1 : 1) * 0.22, 0.95, 0], at(u, v, 0));
-    const g = new Shape(); g.ball(0.3, '#2a2d35', 0, 0.35, 0.12, 0.85, 1.2, 1.1, 8); g.ball(0.14, '#e9ecf1', 0, 0.98, 0, 1, 1, 1, 8); for (const k of [-1, 1]) { g.rod(k * 0.12, 0.25, 0, k * 0.13, 0.12, -0.85, 0.075, '#23262d', 6); g.rod(k * 0.2, 0.7, 0, k * 0.3, 1.25, -0.05, 0.055, '#3a3e47', 6); } const q = g.geo(), a = q.attributes; for (let i = 0; i < a.position.count; i++) { P.push(a.position.getX(i), a.position.getY(i), a.position.getZ(i)); N.push(a.normal.getX(i), a.normal.getY(i), a.normal.getZ(i)); C.push(a.color.getX(i), a.color.getY(i), a.color.getZ(i)); }
-    const geo = new THREE.BufferGeometry(); geo.setAttribute('position', new THREE.Float32BufferAttribute(P, 3)); geo.setAttribute('normal', new THREE.Float32BufferAttribute(N, 3)); geo.setAttribute('color', new THREE.Float32BufferAttribute(C, 3)); const w = (this.sail = new THREE.InstancedMesh(geo, this.g.races.mat, GLIDERS)); w.frustumCulled = false; w.count = 0; this.sc.add(w); this.glide = []; const cols = ['#ff7a1f', '#1f8fe0', '#e2243b', '#8bd12e', '#b13fd0'];
+    const geo = sail([0.94, 0.94, 0.94], [1, 1, 1], true); const w = (this.sail = new THREE.InstancedMesh(geo, this.g.races.mat, GLIDERS)); w.frustumCulled = false; w.count = 0; this.sc.add(w); this.glide = []; const cols = ['#ff7a1f', '#1f8fe0', '#e2243b', '#8bd12e', '#b13fd0'];
     for (let i = 0; i < GLIDERS; i++) { w.setColorAt(i, new THREE.Color(cols[i])); this.glide.push({ on: false, wait: i * 5 * R() }); }
   }
   fly(dt, day) {

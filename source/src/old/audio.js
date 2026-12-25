@@ -88,6 +88,7 @@
 
     // continuous sounds follow the skier
     ride(speed, slip, air, brake, crowd, level) {
+      if (!Number.isFinite(speed + slip + brake)) return;
       const c = this.ctx; if (!c) return; const t = c.currentTime, v = clamp(speed / 34, 0, 1);
       const S = this.soft || 0, gust = (this.gust || 0) * (0.55 + 0.45 * Math.sin(t * 0.43) * Math.sin(t * 0.17 + 1)); this.wind.g.setTargetAtTime((0.02 + gust * 0.075 + v * v * 0.3) * (air ? 1.35 : 1), t, 0.1); this.wind.f.setTargetAtTime(320 + v * 900, t, 0.15);
       this.edge.g.setTargetAtTime(air ? 0 : clamp(slip * 1.5 + brake * 0.6, 0, 1) * clamp(speed / 12, 0, 1) * 0.3 * (1 - S * 0.45), t, 0.04); this.edge.f.setTargetAtTime((1700 + v * 1600) * (this.board ? 0.62 : 1) * (1 - S * 0.6), t, 0.1); // a board scrapes lower
