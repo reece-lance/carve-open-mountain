@@ -49,6 +49,7 @@ export const GOALS = [
   { id: 'glacier', t: 'Glacier to village', d: 'Descend 1,700 m without a lift or the map in La Plagne. The gondolas above Bellecôte go high enough', of: 1700, unit: 'm', now: (g) => (away ? Math.floor(g.run.drop) : 0) },
   { id: 'rows', t: 'Airline', d: 'Spend 80 m in the air on one jump line. They’re the yellow boards with three ramps on', of: 80, unit: 'm', now: (g, D) => Math.max(0, ...Object.entries(D.stunt || {}).filter(([k]) => k.startsWith('line/')).map(([, v]) => v)) },
   { id: 'marm3', t: 'The other family', d: 'Find 25 more golden marmots, in La Plagne', of: 25, now: (g) => g.finds.total(true) },
+  { id: 'men', t: 'Frosty reception', d: 'Ski through 50 snowmen. They’re beside the pistes and outside the houses, and somebody always builds them again', of: 50, now: (g, D) => D.seen.men || 0 },
   { id: 'suit', t: 'Flying squirrel', d: 'Fly 1,500 m in a wingsuit. There’s one in the shop, or jump out of the helicopter and they’ll lend you theirs', of: 1500, unit: 'm', now: (g, D) => D.seen.suited || 0 },
   { id: 'pond', t: 'Dry socks', d: 'Get all the way across the pond skim', of: 1, now: (g, D) => (Math.max((D.stunt || {})['pond/arcs'] || 0, (D.stunt || {})['pond/plagne'] || 0) >= 46 ? 1 : 0) },
   { id: 'luge', t: 'Old school', d: 'Win a race on a sledge. They’re in the shop, with the skis', of: 1, now: (g, D) => (D.seen.luge ? 1 : 0) },

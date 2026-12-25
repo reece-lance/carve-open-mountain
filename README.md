@@ -11,7 +11,7 @@ A skiing and snowboarding game for the browser, set on the real slopes of Les Ar
 - An airbag to throw yourself at, and a pond to skim across
 - Skis, snowboards, or a wooden sledge
 - An avalanche run on each mountain: how far down can you get?
-- A yeti
+- A yeti, and a couple of hundred snowmen to ski through
 - A snow park with jumps, rails, a halfpipe and a contest
 - Jumps, speed traps and landing targets all over the mountain, 49 challenges, and 25 golden marmots to find
 - Points are money: skis, boards, outfits, paragliders, a wingsuit, a snowmobile, a dog or a chalet
