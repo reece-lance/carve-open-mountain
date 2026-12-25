@@ -1,6 +1,6 @@
 /* forest.js: trees. Real shapes close by, little pictures of them out to a couple of kilometres, and beyond that the ground
    itself is painted as forest. The pictures are taken of the real trees when the game starts. */
-import * as THREE from 'three';
+import { boulder, stone } from './rocks.js'; import * as THREE from 'three';
 import { needles, fir } from './fir.js';
 const G = window.G, { hash2, smooth } = G;
 const NEAR = 7, FINE = 2.3, ONE = 980; // squares of 32 m either side drawn as real trees
@@ -14,8 +14,8 @@ export class Forest {
       #endif`, fColor: 'float cam_ = distance(vW, cameraPosition); if (cam_ < 7. && fract(sin(dot(floor(gl_FragCoord.xy * .5), vec2(12.9898, 78.233))) * 43758.5453) > smoothstep(2.2, 7., cam_)) discard;',
       // a bough is lit as a bough, whichever side of it you look at, and the low sun shines through the snow on it
       fNormal: 'normal = normalize(vNormal);', fLight: 'float sun_ = sunny(vW), thru_ = pow(max(dot(normalize(vW - cameraPosition), uSunDir), 0.), 2.); outgoingLight += diffuseColor.rgb * uSunCol * sun_ * (.10 + .34 * thru_);' });
-    this.rockMat = G.dress(new THREE.MeshLambertMaterial({ vertexColors: true }), { key: 'rock', fLight: 'outgoingLight *= 1.5;' });
-    this.hi = [fir(13, 8, 2, 4, 0.12), fir(12, 7, 2, 12, 0.6)]; this.lo = [fir(8, 6, 1, 4, 0.12), fir(7, 6, 1, 12, 0.6)]; this.rock = [L.rockGeo(3), L.rockGeo(8)];
+    this.rockMat = stone();
+    this.hi = [fir(13, 8, 2, 4, 0.12), fir(12, 7, 2, 12, 0.6)]; this.lo = [fir(8, 6, 1, 4, 0.12), fir(7, 6, 1, 12, 0.6)]; this.rock = [boulder(3), boulder(8)];
     const inst = (g, m, n, sh) => { const i = new THREE.InstancedMesh(g, m, n); i.frustumCulled = false; i.castShadow = sh; i.count = 0; i.receiveShadow = false; scene.add(i); return i; };
     this.a = this.hi.map((g) => inst(g, this.mat, 640, true)); this.b = this.lo.map((g) => inst(g, this.mat, 2600, false)); this.c = this.rock.map((g) => inst(g, this.rockMat, 260, true));
     for (const m of [...this.a, ...this.b]) m.setColorAt(0, new THREE.Color(1, 1, 1)); this.picture(renderer); this.cards(); this.far = new Map(); this.todo = [];
