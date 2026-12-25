@@ -26,7 +26,7 @@ function build(c, c2) {
 
 export class Sled {
   constructor(game) {
-    const g = (this.g = game), M = g.M; this.now = null; this.left = null; this.kits = { hire: build('#e2241c', '#f4f2ec'), 'm-trail': build('#16181d', '#8bd12e') }; this.mesh = this.make(); this.e = new THREE.Matrix4(); this.q = new THREE.Quaternion(); this.posts = []; this.place(); this.im = new THREE.InstancedMesh(this.kits.hire, g.races.mat, Math.max(1, this.posts.length)); this.im.frustumCulled = false; this.im.castShadow = true; this.im.count = 0; g.scene.add(this.im); $('sledb').addEventListener('click', () => { A.fx('tap'); this.call(); });
+    const g = (this.g = game), M = g.M; this.now = null; this.left = null; this.kits = { hire: build('#e2241c', '#f4f2ec'), 'm-trail': build('#16181d', '#8bd12e') }; this.mesh = this.make(); this.e = new THREE.Matrix4(); this.q = new THREE.Quaternion(); this.posts = []; this.place(); this.im = new THREE.InstancedMesh(this.kits.hire, g.races.mat, this.posts.length + 4 /* one outside every chalet you could buy */); this.im.frustumCulled = false; this.im.castShadow = true; this.im.count = 0; g.scene.add(this.im); $('sledb').addEventListener('click', () => { A.fx('tap'); this.call(); });
   }
   make() { const m = new THREE.Mesh(this.kits.hire, this.g.races.mat); m.matrixAutoUpdate = false; m.visible = false; m.castShadow = true; m.frustumCulled = false; this.g.scene.add(m); return m; }
   get mine() { return Purse.owns('m-trail'); }
@@ -40,7 +40,7 @@ export class Sled {
   slope(x, n, d = 1.1) { const [gx, gn] = this.g.M.slope(x, n, d); return V(-gx, 1, gn).normalize(); }
   // the one you could get on here
   near(s) {
-    if (this.now || Math.hypot(s.vx, s.vn) > 5 || this.g.jobs.now) return null; const L = this.left; if (L && Math.hypot(L.x - s.x, L.n - s.n) < 4.6) return { k: 'sled', t: 'Get back on', p: L }; for (const p of this.posts) if (!p.out && Math.hypot(p.x - s.x, p.n - s.n) < 5.4) return this.mine ? { k: 'sled', t: 'Take the snowmobile', p } : { k: 'sled', t: 'Hire snowmobile', fee: HIRE, dear: true, p }; return null;
+    if (this.now || Math.hypot(s.vx, s.vn) > 5 || this.g.jobs.now) return null; const L = this.left; if (L && Math.hypot(L.x - s.x, L.n - s.n) < 4.6) return { k: 'sled', t: 'Get back on', p: L }; for (const p of this.posts) if (!p.out && Math.hypot(p.x - s.x, p.n - s.n) < 5.4) return this.mine || p.own ? { k: 'sled', t: p.own ? 'Take your snowmobile' : 'Take the snowmobile', p } : { k: 'sled', t: 'Hire snowmobile', fee: HIRE, dear: true, p }; return null;
   }
   take(o) {
     const g = this.g, p = o.p; if (o.fee) { if (!Purse.pay(o.fee)) { A.fx('miss'); g.say('Not enough', `Hiring one costs ${HIRE}`); return; } A.fx('coin'); } if (p === this.left) { g.M.solid.drop(p.solid); this.left = null; } else { p.out = true; g.M.solid.drop(p.solid); this.from = p; if (this.left) this.lose(); } this.start(p.x, p.n, p.yaw, p.kit || (this.mine ? 'm-trail' : 'hire'));

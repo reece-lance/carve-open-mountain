@@ -2,7 +2,7 @@
    chain is yours once a few seconds pass without another, and a crash loses all of it. In the snow park everything counts double. */
 import { Save } from './save.js';
 import { Purse } from './purse.js';
-const A = window.G.Audio, { clamp } = window.G, $ = (i) => document.getElementById(i), HOLD = 4.5, STEPS = [1.6, 4, 8, 14] /* how much variety x2, x3, x4 and x5 take */, WORTH = 0.035, STALE = 75, mult = (up) => 1 + STEPS.filter((q) => up >= q).length, num = (v) => Math.round(v).toLocaleString('en-GB');
+const A = window.G.Audio, { clamp } = window.G, $ = (i) => document.getElementById(i), HOLD = 4.5, STEPS = [1.6, 4, 8, 14] /* how much variety x2, x3, x4 and x5 take */, WORTH = 0.045, STALE = 75, mult = (up) => 1 + STEPS.filter((q) => up >= q).length, num = (v) => Math.round(v).toLocaleString('en-GB');
 
 // skills you hold: when it counts, how long before it does, points a second, and how much it pushes the multiplier
 const HELD = [

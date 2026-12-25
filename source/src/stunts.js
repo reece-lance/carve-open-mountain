@@ -2,7 +2,7 @@
    to three stars, pays the first time you earn each star, and remembers your best. */
 import * as THREE from 'three'; import { Save } from './save.js'; import { Purse } from './purse.js'; import { Net } from './net.js'; import { SPOTS } from './spots.js'; import { Kicks } from './kicks.js';
 const G = window.G, { clamp } = G, { Shape, M4 } = G, A = G.Audio, $ = (i) => document.getElementById(i), YEL = '#ffc21a', INK = '#17181c', FACE = '"Barlow Condensed","Arial Narrow",sans-serif';
-const PAY = [40, 80, 200], KIND = { speed: { name: 'Speed trap', unit: 'km/h' }, jump: { name: 'Big jump', unit: 'm' }, carve: { name: 'Carve zone', unit: 'points' }, land: { name: 'Landing target', unit: 'points' } }, SEE = 950;
+const PAY = [50, 100, 250], KIND = { speed: { name: 'Speed trap', unit: 'km/h' }, jump: { name: 'Big jump', unit: 'm' }, carve: { name: 'Carve zone', unit: 'points' }, land: { name: 'Landing target', unit: 'points' } }, SEE = 950;
 export const SHAPES = SPOTS.filter((q) => q[0] === 'jump').map(([, , [x, n, ux, un]]) => ({ x, n, ux, un, H: 2.8, R: 14, T: 1.4, E: 4.5, w: 3.4 }));
 export const kickers = () => new Kicks(SHAPES);
 

@@ -53,4 +53,4 @@ export const GOALS = [
   { id: 'slide', t: 'White thunder', d: 'Outrun an avalanche', of: 1, now: (g, D) => (D.tot.slides ? 1 : 0) },
 ];
 // what each is worth when it is done; the hard ones pay properly
-export const REWARD = { expert: 700, chain: 700, skill: 1350, line: 450, long: 350, fast: 350, pistes: 250, rails: 250, spin: 250, pipe: 250, win: 200, slide: 200, job2: 900, fly1: 250, fly2: 700, fly3: 700, torch: 250, cup1: 700, cup2: 1800, sled2: 700, sled3: 350, marm2: 2700, star2: 700, star3: 2250, far: 350 }, ELSE = 100;
+export const REWARD = { expert: 700, chain: 700, skill: 1350, line: 450, long: 350, fast: 350, pistes: 250, rails: 250, spin: 250, pipe: 250, win: 200, slide: 200, job2: 900, fly1: 250, fly2: 700, fly3: 700, torch: 250, cup1: 700, cup2: 1800, sled2: 700, sled3: 350, marm2: 2700, star2: 700, star3: 2250, far: 350 }, ELSE = 150;
