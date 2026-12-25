@@ -26,6 +26,7 @@ export class Compass {
     const F = []; for (const f of g.friends.mates) if (f.v && f.v.x !== undefined) { const p = f.at || f.v, dx = p.x - P.x, dn = p.n - P.n; if (Math.hypot(dx, dn) < 1.5) continue; F.push({ a: Math.atan2(dx, dn), c: f.hue, t: (f.name[0] || '?').toUpperCase() }); sig = (sig * 31 + Math.round(F[F.length - 1].a * 500) + 7) | 0; }
     this.do = null; if (this.go) { const q = this.go, a = Math.atan2(q.x - P.x, q.n - P.n); this.do = { a, kind: q.kind }; sig = (sig * 31 + Math.round(a * 500) + q.kind.length) | 0; }
     { const q = g.finds && g.finds.call; if (q) { const a = Math.atan2(q.f.x - P.x, q.f.n - P.n); F.push({ a, c: '#c07f00', t: '♪' }); sig = (sig * 31 + Math.round(a * 500) + 11) | 0; } }
+    { const q = g.festive && g.festive.mark(me); if (q) { const a = Math.atan2(q.x - P.x, q.n - P.n); F.push({ a, c: '#c4202c', t: '★' }); sig = (sig * 31 + Math.round(a * 500) + 17) | 0; } }
     { const t = g.guide && g.guide.heading; if (t && Math.hypot(t[0] - P.x, t[1] - P.n) > 2) { const a = Math.atan2(t[0] - P.x, t[1] - P.n); F.push({ a, c: '#00a08c', t: '•' }); sig = (sig * 31 + Math.round(a * 500) + 3) | 0; } }
     if (sig !== this.old) { this.old = sig; this.draw(yaw, F); }
   }
