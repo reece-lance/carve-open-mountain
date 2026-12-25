@@ -23,7 +23,7 @@
   const U = {
     uTop: { value: RAW('#000') }, uMid: { value: RAW('#000') }, uHor: { value: RAW('#000') }, uFog: { value: RAW('#000') }, uGlow: { value: RAW('#000') },
     uSunDir: { value: new THREE.Vector3(0, 1, 0) }, uSunCol: { value: C('#fff') }, uFogD: { value: 0.001 }, uTime: { value: 0 }, uCloud: { value: 0 }, uStars: { value: 0 },
-    uSea: { value: 0 }, uFlood: { value: 0 }, uSpec: { value: 0 }, uDisc: { value: 1 }, uNoise: { value: null }, uSnow: { value: 0 }, uFresh: { value: 0 }, uFocus: { value: new THREE.Vector3() }, uWind: { value: new THREE.Vector3() }, uNear: { value: 50 }, uHaze: { value: 0.86 },
+    uSea: { value: 0 }, uFlood: { value: 0 }, uSpec: { value: 0 }, uDisc: { value: 1 }, uNoise: { value: null }, uSnow: { value: 0 }, uFresh: { value: 0 }, uFocus: { value: new THREE.Vector3() }, uWind: { value: new THREE.Vector3() }, uNear: { value: 50 }, uSee: { value: 0 }, uHaze: { value: 0.86 },
     uAir: { value: new THREE.Color() }, uNight: { value: 0 }, // light from the whole sky, and how far into the night it is, whatever the weather
   };
 
@@ -74,6 +74,9 @@
         float l = w0.x * w0.y * texture(tShade, vec3(b + o0, p.z)) + w1.x * w0.y * texture(tShade, vec3(b + vec2(o1.x, o0.y), p.z)) + w0.x * w1.y * texture(tShade, vec3(b + vec2(o0.x, o1.y), p.z)) + w1.x * w1.y * texture(tShade, vec3(b + o1, p.z));
         vec2 e = smoothstep(vec2(.5), vec2(.44), abs(p.xy - .5)); return mix(1., l / 16., power * e.x * e.y); } // and it fades out towards the edge of the picture, so shadows do not pop in
     #endif`, LIT_ = THREE.ShaderChunk.lights_fragment_begin.replace('getShadow( directionalShadowMap[ i ], ', 'shade_( ');
+  // a sign, a post or a hut between you and the camera, or right up against the camera, is thinned out in an even pattern so that you can always see where you are going
+  const SEEN = new Set(['town', 'banner', 'banner2', 'gate2', 'ink']), SEE = `if (uSee > .5) { float cam_ = distance(vW, cameraPosition); if (cam_ < 20.) { vec3 l_ = uFocus + vec3(0., 1., 0.) - cameraPosition; float len_ = max(length(l_), .1); l_ /= len_; float a_ = dot(vW - cameraPosition, l_), e_ = length(vW - cameraPosition - l_ * a_), in_ = step(0., a_) * smoothstep(len_ - 1.4, len_ - 2.4, a_) * smoothstep(1.5, .7, e_) * step(len_, 17.), keep_ = min(smoothstep(1.2, 3.6, cam_), 1. - .85 * in_);
+        if (keep_ < .99) { ivec2 q_ = ivec2(gl_FragCoord.xy) & 3; int m_ = (q_.x ^ q_.y); float b_ = float(((m_ & 1) << 3) | ((q_.y & 1) << 2) | (m_ & 2) | ((q_.y & 2) >> 1)); if ((b_ + .5) / 16. > keep_) discard; } } }`;
   function dress(mat, opt = {}) {
     mat.onBeforeCompile = (sh) => {
       Object.assign(sh.uniforms, U, opt.uniforms || {});
@@ -89,9 +92,9 @@
           vW = (modelMatrix * wp_).xyz; vWN = normalize(mat3(modelMatrix) * wn_);\n${opt.vEnd || ''}`);
       sh.fragmentShader = sh.fragmentShader
         .replace('#include <shadowmap_pars_fragment>', SHADE).replace('#include <lights_fragment_begin>', LIT_)
-        .replace('#include <common>', `#include <common>\n${FOG_FN}\n${FLOOD_FN}\nvarying vec3 vWN; uniform float uTime, uSpec; uniform vec3 uSunCol, uFocus; uniform float uNear; uniform sampler2D uNoise;\n${U.tSun ? SUN : ''}\n${G.LAMP}\n${opt.fHead || ''}`)
+        .replace('#include <common>', `#include <common>\n${FOG_FN}\n${FLOOD_FN}\nvarying vec3 vWN; uniform float uTime, uSpec; uniform vec3 uSunCol, uFocus; uniform float uNear, uSee; uniform sampler2D uNoise;\n${U.tSun ? SUN : ''}\n${G.LAMP}\n${opt.fHead || ''}`)
         .replace('#include <lights_fragment_end>', `#include <lights_fragment_end>\n${U.tSun && opt.key !== 'ground' && opt.key !== 'far' ? 'reflectedLight.directDiffuse *= sunny(vW);' : ''}`)
-        .replace('#include <color_fragment>', `#include <color_fragment>\n${opt.fColor || ''}`)
+        .replace('#include <color_fragment>', `#include <color_fragment>\n${SEEN.has(opt.key) ? SEE : ''}\n${opt.fColor || ''}`)
         .replace('#include <normal_fragment_maps>', `#include <normal_fragment_maps>\n${opt.fNormal || ''}`)
         .replace('#include <opaque_fragment>', `
           ${opt.fLight === undefined ? 'outgoingLight += diffuseColor.rgb * vec3(1., .74, .45) * uFlood * .8 * pool(-vW.z, vW.x - uFocus.x) * (1. - smoothstep(3., 15., vW.y - uFocus.y)) * (.55 + .45 * vWN.y);' : opt.fLight}
