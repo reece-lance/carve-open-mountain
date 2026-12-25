@@ -37,7 +37,7 @@ export class Sky {
       fragmentShader: 'varying float vA; varying vec3 vL; void main() { float a = smoothstep(.5, .12, length(gl_PointCoord - .5)) * vA; if (a < .01) discard; gl_FragColor = linearToOutputTexel(vec4(min(vec3(1.), vL), a)); }' })); this.fall.frustumCulled = false; this.fall.renderOrder = 20; scene.add(this.fall);
   }
   update(dt, cam, focus, ground, back = 0) {
-    U.uTime.value += dt; this.hour = (this.hour + dt * this.rate * (this.el < -7 ? 3.5 : 1)) % 24; // nights go quicker
+    U.uTime.value += dt; this.hour = (this.hour + (this.real ? dt / 3600 : dt * this.rate * (this.el < -7 ? 3.5 : 1))) % 24; // nights go quicker
     if (this.auto !== false) { this.next -= dt; if (this.next < 0) { this.next = 150 + Math.random() * 330; const q = Math.random(); this.want = q < 0.55 ? 0 : q < 0.8 ? 0.42 : 0.7 + Math.random() * 0.3; } } this.wet += clamp(this.want - this.wet, -dt / 40, dt / 40);
     this.place(); this.light(); const w = U.uWind.value, blow = 1 + this.snowing * 5; w.x += dt * blow * 0.9; w.y -= dt * (1.7 + this.snowing * 2.6); w.z += dt * blow * 0.4;
     if (!this.last || (!ground.busy && this.last.distanceTo(this.dir) > 0.012)) { ground.shade(this.dir, !this.last); this.last = this.dir.clone(); } ground.work(dt);
