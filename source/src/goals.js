@@ -28,6 +28,7 @@ export const GOALS = [
   { id: 'tiles', t: 'On the tiles', d: 'Ski over 3 different roofs. Look for snow banked up behind a chalet', of: 3, now: (g, D) => D.seen.roofs || 0 },
   { id: 'marm1', t: 'What was that?', d: (g) => 'Find 3 of the golden marmots hidden off the pistes. They whistle when you’re near. ' + g.finds.clue(), of: 3, now: (g) => g.finds.count },
   { id: 'marm2', t: 'Marmot whisperer', d: 'Find 25 golden marmots. Ten of them win you a hat', of: 25, now: (g) => g.finds.count },
+  { id: 'torch', t: 'By torchlight', d: 'After dark, ski down to a village in the torchlit descent', of: 1, now: (g, D) => (D.seen.torch ? 1 : 0) },
   { id: 'job1', t: 'First day at work', d: 'Finish a job. There’s a green noticeboard at the top of every big lift', of: 1, now: (g, D) => (D.tot.jobs ? 1 : 0) },
   { id: 'job2', t: 'On the payroll', d: 'Finish 20 jobs', of: 20, now: (g, D) => D.tot.jobs || 0 },
   { id: 'star1', t: 'Have a go', d: 'Earn 5 stars at speed traps, big jumps and carve zones. They’re the yellow discs on the map', of: 5, now: (g) => g.stunts.total },
@@ -37,4 +38,4 @@ export const GOALS = [
   { id: 'slide', t: 'White thunder', d: 'Outrun an avalanche', of: 1, now: (g, D) => (D.tot.slides ? 1 : 0) },
 ];
 // what each is worth when it is done; the hard ones pay properly
-export const REWARD = { expert: 1500, chain: 1500, skill: 3000, line: 1000, long: 800, fast: 800, pistes: 600, rails: 600, spin: 600, pipe: 600, win: 500, slide: 500, job2: 2000, fly1: 600, fly2: 1500, fly3: 1500, marm2: 6000, star2: 1500, star3: 5000, far: 800 }, ELSE = 300;
+export const REWARD = { expert: 1500, chain: 1500, skill: 3000, line: 1000, long: 800, fast: 800, pistes: 600, rails: 600, spin: 600, pipe: 600, win: 500, slide: 500, job2: 2000, fly1: 600, fly2: 1500, fly3: 1500, torch: 600, marm2: 6000, star2: 1500, star3: 5000, far: 800 }, ELSE = 300;
