@@ -3,7 +3,7 @@
 import { boulder, stone } from './rocks.js'; import * as THREE from 'three';
 import { needles, fir } from './fir.js';
 const G = window.G, { hash2, smooth } = G;
-const NEAR = 7, FINE = 2.3, ONE = 980; // squares of 32 m either side drawn as real trees
+const NEAR = 7, FINE = 2.3, CLOSE = 1.1, ONE = 980; // squares of 32 m either side drawn as real trees
 
 export class Forest {
   constructor(M, scene, renderer) {
@@ -15,10 +15,10 @@ export class Forest {
       // a bough is lit as a bough, whichever side of it you look at, and the low sun shines through the snow on it
       fNormal: 'normal = normalize(vNormal);', fLight: 'float sun_ = sunny(vW), thru_ = pow(max(dot(normalize(vW - cameraPosition), uSunDir), 0.), 2.); outgoingLight += diffuseColor.rgb * uSunCol * sun_ * (.10 + .34 * thru_);' });
     this.rockMat = stone();
-    this.hi = [fir(13, 8, 2, 4, 0.12), fir(12, 7, 2, 12, 0.6)]; this.lo = [fir(8, 6, 1, 4, 0.12), fir(7, 6, 1, 12, 0.6)]; this.rock = [boulder(3), boulder(8)];
+    this.top = [fir(19, 9, 3, 4, 0.1, true), fir(18, 8, 3, 12, 0.45, true)]; this.hi = [fir(19, 9, 1, 4, 0.1), fir(18, 8, 1, 12, 0.45)]; this.lo = [fir(11, 6, 1, 4, 0.1), fir(10, 6, 1, 12, 0.45)]; this.rock = [boulder(3), boulder(8)];
     const inst = (g, m, n, sh) => { const i = new THREE.InstancedMesh(g, m, n); i.frustumCulled = false; i.castShadow = sh; i.count = 0; i.receiveShadow = false; scene.add(i); return i; };
-    this.a = this.hi.map((g) => inst(g, this.mat, 640, true)); this.b = this.lo.map((g) => inst(g, this.mat, 2600, false)); this.c = this.rock.map((g) => inst(g, this.rockMat, 260, true));
-    for (const m of [...this.a, ...this.b]) m.setColorAt(0, new THREE.Color(1, 1, 1)); this.picture(renderer); this.cards(); this.far = new Map(); this.todo = [];
+    this.z = this.top.map((g) => inst(g, this.mat, 260, true)); this.a = this.hi.map((g) => inst(g, this.mat, 640, true)); this.b = this.lo.map((g) => inst(g, this.mat, 2600, false)); this.c = this.rock.map((g) => inst(g, this.rockMat, 260, true));
+    for (const m of [...this.z, ...this.a, ...this.b]) m.setColorAt(0, new THREE.Color(1, 1, 1)); this.picture(renderer); this.cards(); this.far = new Map(); this.todo = [];
   }
   // photograph both kinds of tree, alone and in a clump, onto one sheet
   picture(r) {
@@ -65,10 +65,10 @@ export class Forest {
     return only && this.todo.length && this.todo[this.todo.length - 1][0] > only ? 0 : this.todo.length;
   }
   close(ci, cj) {
-    const n = [0, 0], m = [0, 0], r = [0, 0], o = this.obj, col = new THREE.Color(), put = (im, i, t, dy, sx, sy, k) => { if (t.m) { im.instanceMatrix.array.set(t.m, i * 16); return; } /* worked out once for each tree */ o.position.set(t.x, t.y - dy, -t.n); o.rotation.set((k - 0.5) * 0.09, k * 40, (((k * 7) % 1) - 0.5) * 0.09); o.scale.set(sx, sy, sx); o.updateMatrix(); t.m = new Float32Array(o.matrix.elements); im.setMatrixAt(i, o.matrix); };
+    const w = [0, 0], n = [0, 0], m = [0, 0], r = [0, 0], o = this.obj, col = new THREE.Color(), put = (im, i, t, dy, sx, sy, k) => { if (t.m) { im.instanceMatrix.array.set(t.m, i * 16); return; } /* worked out once for each tree */ o.position.set(t.x, t.y - dy, -t.n); o.rotation.set((k - 0.5) * 0.09, k * 40, (((k * 7) % 1) - 0.5) * 0.09); o.scale.set(sx, sy, sx); o.updateMatrix(); t.m = new Float32Array(o.matrix.elements); im.setMatrixAt(i, o.matrix); };
     for (let a = -NEAR; a <= NEAR; a++) for (let b = -NEAR; b <= NEAR; b++) { const d = Math.hypot(a, b); if (d > NEAR + 0.2) continue; for (const t of this.M.cell(ci + a, cj + b)) {
       if (!t.tree) { const v = t.k > 0.5 ? 0 : 1; if (r[v] < 260 && t.m) this.c[v].instanceMatrix.array.set(t.m, r[v]++ * 16); else if (r[v] < 260) { o.position.set(t.x, t.y - t.s * 0.2, -t.n); o.rotation.set(t.k * 0.5, t.k * 30, t.k * 0.4); o.scale.set(t.s * 1.1, t.s * (0.95 + t.k * 0.55), t.s * 1.05); o.updateMatrix(); t.m = new Float32Array(o.matrix.elements); this.c[v].setMatrixAt(r[v]++, o.matrix); } continue; }
-      const v = t.k > 0.45 ? 0 : 1, hi = d < FINE, L = hi ? this.a : this.b, q = hi ? n : m; if (q[v] >= L[v].instanceMatrix.count) continue; put(L[v], q[v], t, 0.25, t.s * (0.92 + ((t.k * 13) % 1) * 0.2), t.s * (0.86 + ((t.k * 29) % 1) * 0.34), t.k); const c = 0.86 + ((t.k * 53) % 1) * 0.16; L[v].setColorAt(q[v]++, col.setRGB(c, c, c * 1.01)); } }
-    for (const [L, q] of [[this.a, n], [this.b, m], [this.c, r]]) L.forEach((im, v) => { im.count = q[v]; G.sent(im); G.refill && G.refill(im, q[v]); });
+      const v = t.k > 0.45 ? 0 : 1, L = d < CLOSE && w[v] < 260 ? this.z : d < FINE ? this.a : this.b, q = L === this.z ? w : L === this.a ? n : m; if (q[v] >= L[v].instanceMatrix.count) continue; put(L[v], q[v], t, 0.25, t.s * (0.92 + ((t.k * 13) % 1) * 0.2), t.s * (0.86 + ((t.k * 29) % 1) * 0.34), t.k); const c = 0.86 + ((t.k * 53) % 1) * 0.16; L[v].setColorAt(q[v]++, col.setRGB(c, c, c * 1.01)); } }
+    for (const [L, q] of [[this.z, w], [this.a, n], [this.b, m], [this.c, r]]) L.forEach((im, v) => { im.count = q[v]; G.sent(im); G.refill && G.refill(im, q[v]); });
   }
 }
