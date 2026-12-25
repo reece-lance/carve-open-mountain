@@ -66,7 +66,7 @@ export class Friends {
 
   /* ---------- where everybody is ---------- */
   tell() { // my own news
-    const g = this.g, s = g.me.s, b = this.buf, r = g.me.ride; let f = 0; for (const k in BIT) if (k === 'away' ? document.hidden : k === 'caught' ? g.me.caught : k === 'wing' ? !!g.wing.now : k === 'hail' ? g.chat.up > 0 : k === 'sled' ? !!g.sled.now : k === 'down' ? s.down > 0 : k === 'rise' ? s.rise > 0 : k === 'rail' ? !!s.rail : s[k]) f |= BIT[k];
+    const g = this.g, s = g.me.s, b = this.buf, r = g.me.ride; let f = 0; for (const k in BIT) if (k === 'away' ? document.hidden : k === 'caught' ? g.me.caught : k === 'wing' ? !!g.wing.now : k === 'hail' ? g.chat.up > 0 || g.apres.dancing > 0 : k === 'sled' ? !!g.sled.now : k === 'down' ? s.down > 0 : k === 'rise' ? s.rise > 0 : k === 'rail' ? !!s.rail : s[k]) f |= BIT[k];
     b.set([(performance.now() / 1000) % 512, s.x, s.y, s.n, r ? 0 : s.vx, r ? 0 : s.vy, r ? 0 : s.vn, s.yaw, s.lean, s.pitch || 0, s.spin, s.flip + (s.tip || 0), s.slip || 0, f, (s.foot | 0) + (s.grabK | 0) * 8, s.stride || 0, s.po || 0, s.flap || 0, r && r.l ? r.l.id : -1, r && r.m ? r.m.d : 0, r ? r.seat | 0 : 0, r && r.m ? r.m.v : 0, s.land || 0, s.airT || 0]); Net.send(b, this.ids);
   }
   heardAt(m, d) {

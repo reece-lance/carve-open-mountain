@@ -11,7 +11,9 @@ export class Forest {
     this.leaf = needles(); this.mat = G.dress(new THREE.MeshLambertMaterial({ vertexColors: true, map: this.leaf, alphaTest: 0.4, alphaToCoverage: true, side: THREE.DoubleSide }), { key: 'tree', vBegin: `
       #ifdef USE_INSTANCING
         float sw_ = sin(uTime * 1.3 + instanceMatrix[3].x * .3 + instanceMatrix[3].z * .21) * .002 * position.y * position.y; transformed.x += sw_; transformed.z += sw_ * .6;
-      #endif`, fColor: 'float cam_ = distance(vW, cameraPosition); if (cam_ < 7. && fract(sin(dot(floor(gl_FragCoord.xy * .5), vec2(12.9898, 78.233))) * 43758.5453) > smoothstep(2.2, 7., cam_)) discard;',
+      #endif`, fColor: `float cam_ = distance(vW, cameraPosition); { // anything between you and the camera is thinned out, in an even pattern, so that you can always see yourself
+        vec3 l_ = uFocus + vec3(0., 1., 0.) - cameraPosition; float len_ = max(length(l_), .1); l_ /= len_; float a_ = dot(vW - cameraPosition, l_), e_ = length(vW - cameraPosition - l_ * a_), in_ = step(0., a_) * smoothstep(len_ + .8, len_ - .4, a_) * smoothstep(2.6, 1.0, e_) * step(len_, 17.), keep_ = min(smoothstep(.6, 5., cam_), 1. - .93 * in_);
+        if (keep_ < .99) { ivec2 q_ = ivec2(gl_FragCoord.xy) & 3; int m_ = (q_.x ^ q_.y); float b_ = float(((m_ & 1) << 3) | ((q_.y & 1) << 2) | (m_ & 2) | ((q_.y & 2) >> 1)); if ((b_ + .5) / 16. > keep_) discard; } }`,
       // a bough is lit as a bough, whichever side of it you look at, and the low sun shines through the snow on it
       fNormal: 'normal = normalize(vNormal);', fLight: 'float sun_ = sunny(vW), thru_ = pow(max(dot(normalize(vW - cameraPosition), uSunDir), 0.), 2.); outgoingLight += diffuseColor.rgb * uSunCol * sun_ * (.10 + .34 * thru_);' });
     this.rockMat = stone();
