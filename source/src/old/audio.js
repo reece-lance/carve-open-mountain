@@ -114,6 +114,7 @@
       else if (name === 'beep') this.voice('triangle', k ? 81 : 69, t, k ? 0.6 : 0.22, 0.26, 6000, [this.sfx]);
       else if (name === 'tap') this.voice('triangle', 78, t, 0.08, 0.1, 5000, [this.sfx]);
       else if (name === 'star') this.bell([79 + k * 4, 86 + k * 4], 0.08, 0.17);
+      else if (name === 'marmot') { const p = c.createStereoPanner ? c.createStereoPanner() : c.createGain(); if (p.pan) p.pan.value = clamp(k.p, -1, 1); p.connect(this.sfx); for (const [d, f, l] of [[0, 2950, 0.11], [0.17, 2850, 0.1], [0.32, 2780, 0.19]]) { const o = c.createOscillator(), g = c.createGain(), at = t + d; o.type = 'sine'; o.frequency.setValueAtTime(f * 0.86, at); o.frequency.exponentialRampToValueAtTime(f, at + 0.03); o.frequency.exponentialRampToValueAtTime(f * 0.78, at + l); g.gain.setValueAtTime(0.0001, at); g.gain.exponentialRampToValueAtTime(0.16 * k.v, at + 0.015); g.gain.exponentialRampToValueAtTime(0.0008, at + l); o.connect(g); g.connect(p); g.connect(this.hall); o.start(at); o.stop(at + l + 0.02); } }
       else if (name === 'coin') this.bell([88, 95], 0.06, 0.09);
       else if (name === 'buy') { this.bell([76, 83, 88, 95], 0.06, 0.15); this.hit(t, 'highpass', 5200, 0.12, 0.12, this.sfx); }
       else if (name === 'win') this.bell([67, 72, 76, 79, 84], 0.11, 0.2);
