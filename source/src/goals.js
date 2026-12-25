@@ -29,6 +29,7 @@ export const GOALS = [
   { id: 'marm1', t: 'What was that?', d: (g) => 'Find 3 of the golden marmots hidden off the pistes. They whistle when you’re near. ' + g.finds.clue(), of: 3, now: (g) => g.finds.count },
   { id: 'marm2', t: 'Marmot whisperer', d: 'Find 25 golden marmots. Ten of them win you a hat', of: 25, now: (g) => g.finds.count },
   { id: 'apres', t: 'Après', d: 'Dance at all four snow bars. Music from half past two. They’re the purple discs on the map', of: 4, now: (g, D) => Object.keys(D.seen.danced || {}).length },
+  { id: 'home', t: 'Chez toi', d: 'Buy a chalet. There are four for sale, marked on the map', of: 1, now: (g, D) => (g.homes && g.homes.any ? 1 : 0) },
   { id: 'dog1', t: 'Good dog', d: 'Make a fuss of your dog 10 times. Stop, and she comes and sits by you. The shop has three', of: 10, now: (g, D) => D.seen.pats || 0 },
   { id: 'day1', t: 'Early bird', d: 'Finish the race of the day. It’s under Races in the pause menu, and there’s a new one every morning', of: 1, now: (g, D) => Math.min(1, (D.daily || {}).n || 0) },
   { id: 'day7', t: 'Regular', d: 'Finish the race of the day seven days in a row', of: 7, unit: 'days', now: (g, D) => (D.daily || {}).most || 0 },
