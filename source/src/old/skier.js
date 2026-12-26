@@ -313,7 +313,7 @@
     remove() { this.scene.remove(this.root, this.mesh); this.mesh.skeleton.dispose(); }
     wear() { if (this.ghost) return; this.mesh.material = this.best && !this.away ? cloth(this.id, this.own) : this.own ? MINE : MAT; }
     // a long way off, the simple body does
-    distance(d) { this.far = d; const a = false, n = this.own ? 0 : d > (this.less === 2 ? 34 : 38) ? 2 : d > (this.less >= 1 ? 11 : 13) ? 1 : 0; if (a !== !!this.away || n !== (this.less || 0)) { this.away = a; this.less = n; this.setKit(this.id, '', this.board); } if (!this.ghost && !this.own) this.mesh.castShadow = d < 42; }
+    distance(d) { this.far = d; const a = false, L = this.less || 0, n = this.own ? 0 : d > (L > 2 ? 54 : 60) ? 3 : d > (L > 1 ? 23 : 26) ? 2 : d > (L ? 9 : 10.5) ? 1 : 0; if (a !== !!this.away || n !== (this.less || 0)) { this.away = a; this.less = n; this.setKit(this.id, '', this.board); } if (!this.ghost && !this.own) this.mesh.castShadow = d < 42; }
     mine() { this.own = true; this.wear(); } // never blocks your own view, even when you look back over your shoulder
     show(v) { this.mesh.visible = v; }
 
@@ -372,7 +372,7 @@
     // a pole never goes through the person holding it. their clothed shape is a few dozen balls fixed to their bones (G.balls); if the pole would touch one, the nearest free way round is found, and it swings across to it
     clear(d) {
       const Q = this.Q, J = this.J, H = J[13 + d], C = this.aside || (this.aside = [new THREE.Quaternion(), new THREE.Quaternion()]), p0 = this.w5 || (this.w5 = V(0, 0, 0)), p = this.w4 || (this.w4 = V(0, 0, 0)), best = this.w9 || (this.w9 = V(0, 0, 0)), n = this.w6 || (this.w6 = V(0, 0, 0)), A = this.w7 || (this.w7 = V(0, 0, 0)), D = this.w8 || (this.w8 = V(0, 0, 0)), me = KITS[this.id] || KITS.pepper, L = G.balls && G.balls[me.fem ? 1 : 0]; p0.set(0, -1, 0).applyQuaternion(Q[18 + d]);
-      const q0_ = this.qz || (this.qz = new THREE.Quaternion()), rate = 1 - Math.exp(-(this.dt || 0.016) * 15); if (!L || (this.less === 2 && !this.own)) return;
+      const q0_ = this.qz || (this.qz = new THREE.Quaternion()), rate = 1 - Math.exp(-(this.dt || 0.016) * 15); if (!L || (this.less > 1 && !this.own)) return;
       const O = this.near_ || (this.near_ = new Float32Array(L.length * 5)), bag = !!me.bag; let m = 0; for (const [b, x, y, z, r, pack, b2, w] of L) { if (pack && !bag) continue; n.set(x - REST[b].x, y - REST[b].y, z - REST[b].z).applyQuaternion(Q[b]).add(J[b]); if (w > 0.02) n.multiplyScalar(1 - w).addScaledVector(p.set(x - REST[b2].x, y - REST[b2].y, z - REST[b2].z).applyQuaternion(Q[b2]).add(J[b2]), w); n.sub(H); const l = n.length(); if (l - r > 1.06) continue; O[m] = n.x; O[m + 1] = n.y; O[m + 2] = n.z; O[m + 3] = l * l; O[m + 4] = r + 0.015; m += 5; }
       const deep = (q) => { let w = 0; for (let i = 0; i < m; i += 5) { let s = q.x * O[i] + q.y * O[i + 1] + q.z * O[i + 2]; const g = s; s = s < 0.085 ? 0.085 : s > 1.02 ? 1.02 : s; const R = O[i + 4] + (s > 0.9 ? 0.024 : 0), k = O[i + 3] - 2 * s * g + s * s; if (k < R * R) { const e = R - Math.sqrt(k); if (e > w) w = e; } } return w; };
       const cost = (q) => { const w = deep(q); return (w > 0.002 ? 2 + w * 40 : 0) + Math.acos(clamp(q.dot(p0), -1, 1)) + Math.max(0, q.y + 0.12) * 1.5 + Math.max(0, -q.z - 0.1) * 0.6; };
