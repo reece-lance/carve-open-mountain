@@ -155,6 +155,8 @@
       const got = new Map(); let k = o, sf = 0; for (let i = 0; i < ix.length; i++) { const a = ix[i], c = color(v.fromArray(P, a * 3), nn.fromArray(Q, a * 3), i); if (i % 3 === 0) sf = sfOf(c); const key = a + '|' + c.r.toFixed(4) + c.g.toFixed(4) + c.b.toFixed(4) + '|' + sf; let q = got.get(key); if (q === undefined) { got.set(key, (q = k++)); push(a, c, sf); } this.i.push(q); }
       return this;
     }
+    // one corner of a triangle put in by hand; three of these make a triangle
+    pt(v, nx, ny, nz, c) { this.i.push(this.p.length / 3); this.p.push(v[0], v[1], v[2]); this.n.push(nx, ny, nz); this.c.push(c.r, c.g, c.b); this.s.push(0); this.e.push(0, 0, 0, 0); return this; }
     merge(o, m) { nm3.getNormalMatrix(m); const v = new THREE.Vector3(), b = this.p.length / 3; for (let i = 0; i < o.p.length; i += 3) { v.fromArray(o.p, i).applyMatrix4(m); this.p.push(v.x, v.y, v.z); v.fromArray(o.n, i).applyNormalMatrix(nm3); this.n.push(v.x, v.y, v.z); this.c.push(o.c[i], o.c[i + 1], o.c[i + 2]); this.s.push(o.s[i / 3]); const e = (i / 3) * 4; this.e.push(o.e[e], o.e[e + 1], o.e[e + 2], o.e[e + 3]); } for (const i of o.i) this.i.push(b + i); return this; }
     box(w, h, d, color, x = 0, y = 0, z = 0, rx = 0, ry = 0, rz = 0) { return this.add(new THREE.BoxGeometry(w, h, d), color, M(x, y, z, rx, ry, rz)); }
     cyl(r0, r1, h, seg, color, x = 0, y = 0, z = 0, rx = 0, ry = 0, rz = 0) { return this.add(new THREE.CylinderGeometry(r0, r1, h, seg), color, M(x, y, z, rx, ry, rz)); }
@@ -180,7 +182,7 @@
       for (let i = 0; i < N - 1; i++) for (let j = 0; j < seg; j++) { const a = i * seg + j, b = i * seg + ((j + 1) % seg), c = a + seg, d = b + seg; ix.push(a, b, c, b, d, c); q.push([i, (j + 0.5) / seg], [i, (j + 0.5) / seg]); } const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(p, 3)); g.setIndex(ix); g.computeVertexNormals(); { const a = g.attributes.normal, k = seg * (N >> 1), i = N >> 1; if ((p[k * 3] - path[i][0]) * a.getX(k) + (p[k * 3 + 1] - path[i][1]) * a.getY(k) + p[k * 3 + 2] * a.getZ(k) < 0) { for (let t = 0; t < ix.length; t += 3) { const z = ix[t + 1]; ix[t + 1] = ix[t + 2]; ix[t + 2] = z; } g.setIndex(ix); g.computeVertexNormals(); } }
       return this.add(g, typeof color === 'function' ? (v, nn, i) => { const [k, u] = q[(i / 3) | 0], c = color(k, u); return c.isColor ? c : C(c); } : color, m);
     }
-    geo() { return G.pack(this.p, this.n, this.c, this.s, this.e, this.i); }
+    geo() { if (this.s.length * 3 !== this.p.length || this.e.length * 3 !== this.p.length * 4) console.error('a shape was filled in by hand, not with pt()'); return G.pack(this.p, this.n, this.c, this.s, this.e, this.i); }
   }
   const eul = new THREE.Euler(), qq = new THREE.Quaternion();
   function M(x, y, z, rx = 0, ry = 0, rz = 0, sx = 1, sy = 1, sz = 1) {
