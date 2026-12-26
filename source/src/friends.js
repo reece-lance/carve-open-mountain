@@ -17,7 +17,7 @@ export class Friends {
   get mates() { return [...this.all.values()].filter((m) => m.ok); }
   get on() { for (const m of this.all.values()) if (m.ok) return true; return false; }
   name() { return word(this.me.name, 14) || 'Skier'; }
-  look() { const D = Save.d; return { at: HERE.id, kit: D.kit, wool: WOOL.has(D.hat) ? 1 : 0, hat: D.hat, gog: D.gog, ski: this.g.lent || D.ski, brd: D.brd, hair: D.hair | 0, pony: D.pony | 0, bare: D.bare | 0, skin: D.skin | 0, board: this.g.lent ? 0 : D.board | 0, wing: D.wing || '', dog: D.dog || '' }; }
+  look() { const D = Save.d; return { at: HERE.id, kit: D.kit, wool: WOOL.has(D.hat) ? 1 : 0, hat: D.hat, gog: D.gog, ski: this.g.lent || D.ski, brd: D.brd, hair: D.hair | 0, pony: D.pony | 0, fem: D.fem | 0, bare: D.bare | 0, skin: D.skin | 0, board: this.g.lent ? 0 : D.board | 0, wing: D.wing || '', dog: D.dog || '' }; }
 
   // the other mountain is another world: you are still together, but out of each other's sight
   apart2(m) { return !!m.look && m.look.at !== HERE.id; }
@@ -70,7 +70,7 @@ export class Friends {
   leave() { if (this.st === 'ask') { this.stop(); return this.show(); } Net.tell('bye', {}, this.ids); this.trust.clear(); for (const m of this.all.values()) this.part(m); this.asks = []; this.st = 'wait'; const old = this.group; this.group = this.me.code; if (old !== this.group) setTimeout(() => { if (this.group !== old && this.wanted !== old) Net.quit(old); }, 400); this.banner(); this.show(); this.g.say('On your own again', ''); }
   // the phone has been asleep or in another app: if everybody has gone quiet, ring round again
   back() { if (this.st === 'off') return; clearTimeout(this.bt); this.bt = setTimeout(() => { if (document.hidden) return; const quiet = this.mates.length ? this.mates.every((m) => performance.now() / 1000 - (m.heard || 0) > 4) : !Net.reachable() || this.trust.size > 0 && !this.on; if (quiet) Net.renew(); }, 3500); }
-  dress(o) { o = o || {}; const K = G.KITS[word(o.kit, 20)] && !/^(p\d|me-)/.test(o.kit) ? o.kit : 'pepper'; const pick = (v, kind, or) => { const g = ALL.get(word(v, 20)); return g && g.kind === kind ? g.id : or; }; return { at: o.at === 'plagne' ? 'plagne' : 'arcs', kit: K, wool: o.wool ? 1 : 0, hat: pick(o.hat, 'hat', o.wool ? 'h-beanie' : 'h-helmet'), gog: pick(o.gog, 'gog', 'g-kit'), ski: pick(o.ski, 'ski', 's-hire'), brd: pick(o.brd, 'board', 'b-hire'), hair: clamp(o.hair | 0, 0, 5), pony: o.pony ? 1 : 0, bare: o.bare ? 1 : 0, skin: clamp(o.skin | 0, 0, 5), board: o.board ? 1 : 0, wing: pick(o.wing, 'wing', 'w-breeze'), dog: pick(o.dog, 'dog', '') }; }
+  dress(o) { o = o || {}; const K = G.KITS[word(o.kit, 20)] && !/^(p\d|me-)/.test(o.kit) ? o.kit : 'pepper'; const pick = (v, kind, or) => { const g = ALL.get(word(v, 20)); return g && g.kind === kind ? g.id : or; }; return { at: o.at === 'plagne' ? 'plagne' : 'arcs', kit: K, wool: o.wool ? 1 : 0, hat: pick(o.hat, 'hat', o.wool ? 'h-beanie' : 'h-helmet'), gog: pick(o.gog, 'gog', 'g-kit'), ski: pick(o.ski, 'ski', 's-hire'), brd: pick(o.brd, 'board', 'b-hire'), hair: clamp(o.hair | 0, 0, 5), pony: o.pony ? 1 : 0, fem: o.fem ? 1 : 0, bare: o.bare ? 1 : 0, skin: clamp(o.skin | 0, 0, 5), board: o.board ? 1 : 0, wing: pick(o.wing, 'wing', 'w-breeze'), dog: pick(o.dog, 'dog', '') }; }
 
   /* ---------- where everybody is ---------- */
   tell() { // my own news

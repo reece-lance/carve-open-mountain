@@ -44,6 +44,7 @@ The game is `index.html`, `game.js`, `plagne.js` and `fonts/`. The code it is bu
 - Forests: © ESA WorldCover project 2021, contains modified Copernicus Sentinel data, [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/).
 - Live weather, if you turn it on: [Open-Meteo](https://open-meteo.com), [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/).
 - Rock, masonry and cliff textures are made from public-domain (CC0) photographs by [ambientCG](https://ambientcg.com) and [Poly Haven](https://polyhaven.com). The other textures were made for the game.
+- The people start from the public-domain (CC0) human body of [MakeHuman](http://www.makehumancommunity.org). Their clothes, boots, helmets, packs, skis and bindings were made for the game: the scripts are in `source/body`.
 - [three.js](https://threejs.org) and [Trystero](https://github.com/dmotz/trystero), MIT licence. Barlow typeface, SIL Open Font License.
 
 A game made for fun, with no link to the resort. Not for navigation or avalanche safety.
