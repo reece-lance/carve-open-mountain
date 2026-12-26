@@ -12,7 +12,7 @@ const VIEWS = ['Close', 'Far', 'Through your goggles', 'Film'], LEVEL = ['Relaxe
 const GRABS = [['safety grab', 'mute grab', 'japan grab', 'truck driver', 'tail grab'], ['indy grab', 'method', 'stalefish', 'nose grab', 'tail grab']];
 const TIERS = [{ sh: 2048, det: 1.5, far: 3800, ppl: 24 }, { sh: 2048, det: 1.3, far: 3200, ppl: 22 }, { sh: 1024, det: 1, far: 2500, ppl: 18 }, { sh: 1024, det: 0.8, far: 1900, ppl: 14 }, { sh: 1024, det: 0.65, far: 1400, ppl: 10 }], HIGH = { px: 2.5, sh: 4096, det: 1.9, far: 4600, ppl: 28 };
 // how sharp the picture is, and how much is in it, in small steps. it finds its own step, up as well as down
-const STEPS = [[2.5, 0], [2.2, 0], [1.95, 0], [1.7, 1], [1.5, 1], [1.3, 2], [1.15, 3], [1, 3], [0.85, 4]].map(([px, t]) => ({ ...TIERS[t], px }));
+/* past 2.2 dots to a point nobody can see the difference, but the phone gets hot, and a hot phone slows down */ const STEPS = [[2.2, 0], [1.95, 0], [1.7, 1], [1.5, 1], [1.3, 2], [1.15, 3], [1, 3], [0.85, 4]].map(([px, t]) => ({ ...TIERS[t], px }));
 
 const game = {
   mode: 'load', acc: 0, run: { drop: 0, clean: 0 }, cam: { yaw: 0, pos: null, look: null, shake: 0, roll: 0, t: 0 }, tier: 0, slow: 0, fcount: 0, said: 0,
@@ -48,9 +48,9 @@ const game = {
     try { this.r.render(this.scene, C); } catch (e) { console.warn(e); } for (const f of undo) f(); /* everybody's clothes, one at a time while the title is up */ let i = 0; const dress = () => { if (i < 48) far.setKit('p' + (i >> 1), '', i & 1); else far.setKit('esf' + (i - 48), '', 0); if (++i < 52) setTimeout(dress, 40); else far.remove(); }; far.mesh.visible = false; setTimeout(dress, 700);
   },
   // the picture setting that suited this phone last time, so it is not worked out all over again
-  known() { try { const t = JSON.parse(localStorage.getItem('carve.open.sharp') || 'null'); if (t && Date.now() - t.at < 6e8) return clamp(t.tier | 0, 0, STEPS.length - 1); } catch (e) {} return 2; },
+  known() { try { const t = JSON.parse(localStorage.getItem('carve.open.sharp') || 'null'); if (t && Date.now() - t.at < 6e8) return clamp(t.tier | 0, 0, STEPS.length - 1); } catch (e) {} return 1; },
   /* ---------- settings ---------- */
-  settings() { const s = Save.d.set; this.q = s.quality === 'high' ? HIGH : s.quality === 'low' ? STEPS[6] : STEPS[this.tier]; this.ratio = Math.min(devicePixelRatio || 1, this.q.px); this.sky.shades(this.q.sh); this.ground.wood.value.set(this.q.far * 0.62, this.q.far * 0.94); this.people.max = this.q.ppl; this.slides.thin = this.q.px < 1.3 ? 0.55 : 1; this.vw = 0; A.setOn({ music: s.music, sfx: s.sfx }); },
+  settings() { const s = Save.d.set; this.q = s.quality === 'high' ? HIGH : s.quality === 'low' ? STEPS[5] : STEPS[this.tier]; this.ratio = Math.min(devicePixelRatio || 1, this.q.px); this.sky.shades(this.q.sh); this.ground.wood.value.set(this.q.far * 0.62, this.q.far * 0.94); this.people.max = this.q.ppl; this.slides.thin = this.q.px < 1.3 ? 0.55 : 1; this.vw = 0; A.setOn({ music: s.music, sfx: s.sfx }); },
   weather() { const w = Save.d.set.weather, S = this.sky; S.auto = w === 'auto'; if (w === 'clear') S.want = 0; else if (w === 'cloud') S.want = 0.42; else if (w === 'snow') S.want = 0.9; else S.next = Math.min(S.next, 200); if (w !== 'auto') S.wet = S.want; },
   resize() { const a = $('app'), w = a.clientWidth, h = a.clientHeight; if (!w || !h) return; if (this.vw !== w || this.vh !== h) { const tall = h > w; if (tall !== this.tall) { Input.clear(); this.cam.pos = null; } this.tall = tall; this.vw = w; this.vh = h; this.r.setPixelRatio(this.ratio); this.r.setSize(w, h, false); this.camera.aspect = w / h; this.camera.updateProjectionMatrix(); if (this.map && this.map.shown) { this.map.size(); this.map.draw(); } } },
   // your own outfit: the colours you picked, with your choice of headgear, hair and pack
