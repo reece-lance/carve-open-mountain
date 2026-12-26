@@ -19,7 +19,7 @@ export class Mountain {
     const { NX, NY } = this, z = (this.z = new Float32Array(NX * NY)), lo = C.hlo, hi = C.hhi; let row = 0;
     for (let j = 0, q = 0; j < NY; j++) { let v = 0; for (let i = 0; i < NX; i++, q++) { let d = lo[q] | (hi[q] << 8); if (d > 32767) d -= 65536; if (i === 0) { row += d; v = row; } else v += d; v &= 65535; z[q] = v / 20 + 600; } row &= 65535; }
     this.sdf = C.sdf; this.wood = C.wood;
-    this.far = { n: H.far[0], g: H.far[1], z: Float32Array.from(C.far, (v) => v / 10) };
+    this.far = { n: H.far[0], g: H.far[1], z: Float32Array.from(C.far, (v) => v / 10) }; this.net = { rb: C.rb, rl: C.rl, rh: C.rh };
     const line = (A, o, n) => { const p = []; for (let i = 0; i < n; i++) p.push([A[(o + i) * 2] / 2, A[(o + i) * 2 + 1] / 2]); return p; };
     let o = 0; const GR = ['green', 'blue', 'red', 'black', 'black'];
     this.runs = H.runs.map(([name, d, n], id) => { const r = { id, name: name || ['Green', 'Blue', 'Red', 'Black', 'Black'][d] + ' piste', known: !!name, title: plain(name || '') || ['Green', 'Blue', 'Red', 'Black', 'Black'][d] + ' piste', d, grade: GR[d], p: line(C.runp, o, n), w: Array.from(C.runw.subarray(o, o + n), (v) => v / 5) }; o += n; r.s = [0]; for (let i = 1; i < n; i++) r.s.push(r.s[i - 1] + Math.hypot(r.p[i][0] - r.p[i - 1][0], r.p[i][1] - r.p[i - 1][1])); r.len = r.s[n - 1]; return r; });
