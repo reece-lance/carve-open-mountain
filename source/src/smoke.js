@@ -13,7 +13,7 @@ export class Smoke {
     this.pts.frustumCulled = false; this.pts.renderOrder = 11; this.pts.visible = false; game.scene.add(this.pts);
   }
   update(dt) {
-    const g = this.g; this.pts.material.uniforms.uPx.value = g.r.domElement.height / Math.tan((g.camera.fov * Math.PI) / 360) / 2; if ((this.t -= dt) > 0) return; this.t = 1.1; const c = g.camera.position, L = []; for (const f of g.M.flues || []) { const d = Math.hypot(f[0] - c.x, f[2] + c.z); if (d < SEE) L.push([d, f]); }
+    const g = this.g; this.pts.material.uniforms.uPx.value = G.view.height / Math.tan((g.camera.fov * Math.PI) / 360) / 2; if ((this.t -= dt) > 0) return; this.t = 1.1; const c = g.camera.position, L = []; for (const f of g.M.flues || []) { const d = Math.hypot(f[0] - c.x, f[2] + c.z); if (d < SEE) L.push([d, f]); }
     L.sort((a, b) => a[0] - b[0]); this.pts.visible = L.length > 0; for (let i = 0; i < MANY; i++) { const f = L[i] && L[i][1]; for (let j = 0; j < PUFFS; j++) { const o = (i * PUFFS + j) * 4; if (!f) { this.at[o + 3] = 0; continue; } this.at[o] = f[0]; this.at[o + 1] = f[1]; this.at[o + 2] = -f[2]; this.at[o + 3] = f[3]; } } this.a.needsUpdate = true;
   }
 }

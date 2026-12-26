@@ -13,7 +13,7 @@ export class Spare {
     const k = o.isInstancedMesh ? (o.instanceColor ? 2 : 1) : o.isSkinnedMesh ? 3 : 0, home = m.userData.home || m, tins = home.tins || (home.tins = []); if (!tins[k]) { if (!tins.some(Boolean)) tins[k] = home; else { const c = (tins[k] = home.clone()); c.onBeforeCompile = home.onBeforeCompile; c.customProgramCacheKey = home.customProgramCacheKey; c.userData = { home }; } } if (tins[k] !== m) o.material = tins[k];
   }
   run(scene, camera, r) {
-    const f = r.domElement.height / 2 / Math.tan((camera.fov * Math.PI) / 360), k = 1.5 / f; small = k * k; at.setFromMatrixPosition(camera.matrixWorld);
+    const f = window.G.view.height / 2 / Math.tan((camera.fov * Math.PI) / 360), k = 1.5 / f; small = k * k; at.setFromMatrixPosition(camera.matrixWorld);
     if (--this.next < 0) { this.next = 150; this.lists.length = 0; scene.traverse((o) => { if (o.isInstancedMesh) this.lists.push(o); const m = o.material; /* see-through things with two sides are drawn twice and set up afresh each time, which none of these need: they are flat */ if (m && m.transparent && m.side === THREE.DoubleSide && m.forceSinglePass === false) { m.forceSinglePass = true; m.needsUpdate = true; } if (m && m.isMeshLambertMaterial) this.sort(o, m); }); } for (const o of this.lists) o.layers.mask = o.count ? 1 : 0;
   }
 }

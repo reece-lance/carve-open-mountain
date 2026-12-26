@@ -1,0 +1,46 @@
+/* screen.js: how the picture gets to the glass. The mountain is drawn to one side, at whatever sharpness the phone can manage at that moment, and then laid over the whole screen
+   with its edges crisped up. Changing the sharpness is only a matter of using more or less of the same canvas, so it can happen on any frame and nobody sees it: there is never a pause
+   while something is made afresh, and the snow, the shadows and the distance keep all their detail. */
+import * as THREE from 'three';
+const G = window.G, clamp = (v, a, b) => Math.max(a, Math.min(b, v));
+export class Screen {
+  constructor(r) {
+    this.r = r; this.px = 1; this.out = 1; this.w = this.h = 1; this.off = false; G.view = this.view = { width: 1, height: 1 }; const gl = r.getContext();
+    this.mat = new THREE.ShaderMaterial({ depthTest: false, depthWrite: false, uniforms: { t: { value: null }, k: { value: new THREE.Vector4(1, 1, 1, 1) }, s: { value: 0.5 } }, vertexShader: 'varying vec2 u; uniform vec4 k; void main() { u = (position.xy * .5 + .5) * k.xy; gl_Position = vec4(position.xy, 0., 1.); }',
+      // sharpen, but only as far as the light and dark round each dot allow, so that nothing gets a halo
+      fragmentShader: 'varying vec2 u; uniform sampler2D t; uniform vec4 k; uniform float s; void main() { vec2 m = k.xy - k.zw * .5, z = k.zw * .5; vec3 c = texture2D(t, clamp(u, z, m)).rgb, a = texture2D(t, clamp(u + vec2(0., k.w), z, m)).rgb, b = texture2D(t, clamp(u - vec2(0., k.w), z, m)).rgb, d = texture2D(t, clamp(u + vec2(k.z, 0.), z, m)).rgb, e = texture2D(t, clamp(u - vec2(k.z, 0.), z, m)).rgb; vec3 lo = min(c, min(min(a, b), min(d, e))), hi = max(c, max(max(a, b), max(d, e))); float g = dot(sqrt(clamp(min(lo, 1. - hi) / max(hi, .004), 0., 1.)), vec3(.25, .6, .15)) * -s; gl_FragColor = vec4(clamp((c + (a + b + d + e) * g) / (1. + 4. * g), 0., 1.), 1.); }' });
+    this.quad = new THREE.Mesh(new THREE.BufferGeometry().setAttribute('position', new THREE.Float32BufferAttribute([-1, -1, 0, 3, -1, 0, -1, 3, 0], 3)), this.mat); this.quad.frustumCulled = false; this.stage = new THREE.Scene(); this.stage.matrixWorldAutoUpdate = false; this.stage.add(this.quad); this.eye = new THREE.Camera();
+    // nothing but the finished colours is wanted afterwards. saying so saves a phone from writing out four depths for every dot, sixty times a second
+    if (gl.blitFramebuffer && gl.invalidateFramebuffer) { const blit = gl.blitFramebuffer.bind(gl); gl.blitFramebuffer = (...a) => { const mine = this.busy; if (mine) gl.invalidateFramebuffer(gl.READ_FRAMEBUFFER, [gl.DEPTH_ATTACHMENT]); blit(...a); if (mine) gl.invalidateFramebuffer(gl.READ_FRAMEBUFFER, [gl.COLOR_ATTACHMENT0]); }; }
+  }
+  // w, h: the size of the page. out: how many dots to a point the finished picture has
+  size(w, h, out) {
+    const r = this.r; this.out = out; this.w = w; this.h = h; r.setPixelRatio(out); r.setSize(w, h, false); const W = Math.max(1, Math.floor(w * out)), H = Math.max(1, Math.floor(h * out)); if (!this.rt || this.W !== W || this.H !== H) { if (this.rt) this.rt.dispose(); this.W = W; this.H = H; const t = (this.rt = new THREE.WebGLRenderTarget(W, H, { samples: 4, depthBuffer: true, stencilBuffer: false, generateMipmaps: false, minFilter: THREE.LinearFilter, magFilter: THREE.LinearFilter, colorSpace: THREE.SRGBColorSpace, resolveDepthBuffer: false, resolveStencilBuffer: false })); t.texture.internalFormat = 'RGBA8'; t.isXRRenderTarget = true; /* three.js then treats it as it would the screen itself */ this.mat.uniforms.t.value = t.texture; r.initRenderTarget(t); /* made whole now, before only a part of it is used */ } this.at(this.px);
+  }
+  at(px) { this.px = clamp(px, 0.5, this.out); const k = this.px / this.out, v = this.view; v.width = Math.max(1, Math.round(this.W * k)); v.height = Math.max(1, Math.round(this.H * k)); }
+  draw(scene, camera) {
+    const { r, rt, view, W, H } = this; if (this.off || !rt) { this.view.width = r.domElement.width; this.view.height = r.domElement.height; return r.render(scene, camera); }
+    rt.width = view.width; rt.height = view.height; rt.viewport.set(0, 0, view.width, view.height); rt.scissor.set(0, 0, view.width, view.height); this.busy = true; try { r.setRenderTarget(rt); r.render(scene, camera); } finally { this.busy = false; rt.width = W; rt.height = H; r.setRenderTarget(null); }
+    const U = this.mat.uniforms, a = r.autoClear, sh = r.shadowMap.enabled; U.k.value.set(view.width / W, view.height / H, 1 / W, 1 / H); U.s.value = 0.09 + 0.09 * clamp((this.out - this.px) / 0.9, 0, 1); r.autoClear = false; r.shadowMap.enabled = false; r.render(this.stage, this.eye); r.autoClear = a; r.shadowMap.enabled = sh;
+  }
+}
+// what the clock said between one picture and the next, tidied up. a screen shows pictures at an even beat, but a browser rounds the time it gives, and passing that on makes everything you ski past shiver
+export class Beat {
+  constructor() { this.P = 1 / 60; this.L = []; this.log = new Float32Array(1800); this.own = new Float32Array(1800); this.n = 0; }
+  step(raw) { const L = this.L; if (raw < 0.12) { L.push(raw); if (L.length > 45) { const s = L.slice().sort((a, b) => a - b), m = s[s.length >> 2]; L.length = 0; const best = [1 / 120, 1 / 90, 1 / 60, 1 / 30].find((p) => Math.abs(m - p) < p * 0.12); if (best) this.P = best; } } const P = this.P, k = Math.max(1, Math.round(raw / P)); return k < 5 && Math.abs(raw - k * P) < P * 0.3 ? k * P : raw; }
+  note(raw, own) { const i = this.n++ % this.log.length; this.log[i] = raw * 1000; this.own[i] = own; }
+  // how it has been running: the last half minute or so
+  report() { const n = Math.min(this.n, this.log.length); if (n < 60) return null; const a = Array.from(this.log.subarray(0, n)), b = Array.from(this.own.subarray(0, n)), P = this.P * 1000, S = (x) => x.slice().sort((p, q) => p - q), sa = S(a), sb = S(b), late = a.filter((v) => v > P * 1.45).length, ours = a.filter((v, i) => v > P * 1.45 && b[i] > P * 0.8).length; return { n, P, mean: a.reduce((p, q) => p + q, 0) / n, late: late / n, ours, bad: a.filter((v) => v > 50).length, most: sa[n - 1], own: sb[n >> 1], own95: sb[Math.floor(n * 0.95)], ownMost: sb[n - 1] }; }
+}
+// keeps the phone on the beat. a frame that comes late, and not because of our own sums, means there was too much to draw: ease off at once. creep back up only while there is nothing late at all
+export class Pace {
+  constructor(screen) { this.s = screen; this.lo = 1; this.hi = 2; this.reset(); }
+  reset() { this.t = this.late = this.n = 0; this.calm = 0; this.top = 9; this.hold = 0; this.wait = 25; this.stuck = 0; }
+  range(lo, hi, from) { this.lo = Math.min(lo, hi); this.hi = hi; this.s.at(clamp(from || this.s.px, this.lo, hi)); }
+  // true when it has moved
+  frame(raw, own, P) {
+    if (raw > 0.25) { this.t = this.late = this.n = 0; return false; } this.n++; this.t += raw; this.hold -= raw; if (raw > P * 1.45 && own < P * 700) this.late++; if (this.t < 0.5) return false; const bad = this.late, n = this.n, s = this.s, was = s.px; this.t = this.late = this.n = 0;
+    if (bad >= 2 && bad > n * 0.05) { this.calm = 0; if (was <= this.lo + 0.01) { this.stuck++; return false; } this.top = was * 0.97; this.hold = this.wait; this.wait = Math.min(240, this.wait * 1.6); s.at(Math.max(this.lo, was * (bad > n * 0.35 ? 0.8 : bad > n * 0.15 ? 0.88 : 0.94))); return true; }
+    this.stuck = Math.max(0, this.stuck - 0.25); if (bad) { this.calm = 0; return false; } if (this.hold <= 0) this.top = 9; if (++this.calm < 6) return false; const up = Math.min(this.hi, this.top, was * 1.025); if (up > was + 0.003) { this.calm = 4; s.at(up); return true; } return false;
+  }
+}

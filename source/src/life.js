@@ -84,6 +84,6 @@ export class Life {
     for (const a of g.people.all) { const d = Math.hypot(a.x - s.x, a.n - s.n), w = this.heard.get(a); if (d < 4.2 && !w) { const v = Math.hypot(Math.sin(a.yaw) * (a.v || 0) - s.vx, Math.cos(a.yaw) * (a.v || 0) - s.vn); if (v > 5) { this.heard.set(a, 1); A.fx('swish', { v: clamp(v / 18, 0.2, 1), p: this.side(a.x, a.n) }); } } else if (w && d > 12) this.heard.delete(a); }
   }
   update(dt, play) {
-    const g = this.g, S = g.sky, px = g.r.domElement.height / Math.tan((g.camera.fov * Math.PI) / 360) / 2; this.lamp.uniforms.uPx.value = px; this.fresh = g.settle > 0; const day = (1 - smooth(0.2, 0.45, S.dark)) * (1 - smooth(0.55, 0.75, S.wet)); this.groom(dt, S.dark); this.fly(dt, day); this.peck(dt, day); if (!play) return; if ((this.t -= dt) < 0) { this.listen(0.1 - Math.max(-0.1, this.t)); this.t = 0.1; }
+    const g = this.g, S = g.sky, px = G.view.height / Math.tan((g.camera.fov * Math.PI) / 360) / 2; this.lamp.uniforms.uPx.value = px; this.fresh = g.settle > 0; const day = (1 - smooth(0.2, 0.45, S.dark)) * (1 - smooth(0.55, 0.75, S.wet)); this.groom(dt, S.dark); this.fly(dt, day); this.peck(dt, day); if (!play) return; if ((this.t -= dt) < 0) { this.listen(0.1 - Math.max(-0.1, this.t)); this.t = 0.1; }
   }
 }
