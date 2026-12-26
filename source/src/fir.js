@@ -6,7 +6,7 @@ export function needles() {
   const c = document.createElement('canvas'); c.width = W; c.height = H; const k = c.getContext('2d', { willReadFrequently: true }), r = G.rng(12); k.lineCap = 'round'; k.lineJoin = 'round';
   // strokes are gathered up by colour and drawn in one go, which is a great deal quicker
   const pens = new Map(), line = (col, w, x0, y0, x1, y1) => { const id = col + w; let p = pens.get(id); if (!p) pens.set(id, (p = { col, w, p: new Path2D() })); p.p.moveTo(x0, y0); p.p.lineTo(x1, y1); }, flush = () => { for (const p of pens.values()) { k.strokeStyle = p.col; k.lineWidth = p.w; k.stroke(p.p); } pens.clear(); }, pick = (L) => L[(r() * L.length) | 0];
-  const DARK = ['#0f2620', '#133029', '#0c2019'], MID = ['#1a4234', '#20503d', '#17392e'], LIT = ['#2b6249', '#377256', '#24563f'];
+  const DARK = ['#10231a', '#152d21', '#0d1c15'], MID = ['#1f3d2b', '#294a33', '#1b3526'], LIT = ['#38593a', '#466a44', '#2f5036'];
   const bough = (col, snow) => {
     const cx = B * (col + 0.5), y0 = H - 6, top = 16, twigs = []; k.save(); k.beginPath(); k.rect(B * col + 2, 0, B - 4, H); k.clip();
     const stem = (t) => [cx + Math.sin(t * 2.3 + col) * 7 * t, lerp(y0, top, t)];

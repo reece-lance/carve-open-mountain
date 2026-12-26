@@ -41,7 +41,7 @@
     // the sky is never the same all round: brighter towards the sun, darker behind you, and a shadow keeps some of the sky out too. this is what gives things a shape in the shade
     float open_(vec3 n) { return (1. + .34 * dot(n.xz, normalize(uSunDir.xz + 1e-4))) * (.82 + .18 * sh_); }`;
   // how much bare rock shows at a spot: the same sum the snow does (ground.js), for things that lie on the snow and must not lie on rock
-  G.STONE = `uniform mediump sampler2DArray tSurf; float stone_(vec3 n, vec3 w) { vec2 c = abs(n.x) > abs(n.z) ? w.zy : w.xy; vec4 d = texture2D(uNoise, w.xz * .0021), a = texture2D(uNoise, c * vec2(.011, .019)), b = texture2D(uNoise, c * vec2(.06, .11)), cr = texture(tSurf, vec3(c / 41. + d.gb * .12, 11.)), rk = texture(tSurf, vec3(c / vec2(6.4, 5.2), 9.));
+  G.STONE = `uniform mediump sampler2DArray tSurf; float stone_(vec3 n, vec3 w) { vec2 c = abs(n.x) > abs(n.z) ? w.zy : w.xy; vec4 d = texture2D(uNoise, w.xz * .0021), a = texture2D(uNoise, c * vec2(.011, .019)), b = texture2D(uNoise, c * vec2(.06, .11)), cr = texture(tSurf, vec3(c / 41. + (texture2D(uNoise, w.xz * .012).gb - .5) * .1, 11.)), rk = texture(tSurf, vec3(c / vec2(6.4, 5.2), 9.));
     float bare = n.y + (b.r - .5) * .16 + (a.r - .5) * .34 + (d.r - .5) * .18, lie = cr.a * .8 + (rk.a - .5) * .35 + (b.r - .5) * .5 + .08; return smoothstep(.80, .70, bare + (cr.a - .45) * .12) * (1. - smoothstep(.40, .56, lie + (n.y - .60) * 1.1)); }`;
   G.GRADE = `vec3 grade_(vec3 c) { float l = dot(c, vec3(.3, .55, .15)); c = max(mix(vec3(l), c, 1.1), 0.); return mix(c, c * c * (3. - 2. * c), .16); }`;
   const FLOOD_FN = `
@@ -103,7 +103,7 @@
       sh.fragmentShader = sh.fragmentShader
         .replace('#include <shadowmap_pars_fragment>', SHADE).replace('#include <lights_fragment_begin>', LIT_)
         .replace('#include <common>', `#include <common>\n${FOG_FN.replace('#GRADE#', G.GRADE)}\n${FLOOD_FN}\nvarying vec3 vWN; uniform float uTime, uSpec; uniform vec3 uSunCol, uFocus; uniform float uNear, uSee; uniform sampler2D uNoise;\n${U.tSun ? SUN : ''}\n${G.LAMP}\n${opt.fHead || ''}`)
-        .replace('#include <lights_fragment_end>', `#include <lights_fragment_end>\n${U.tSun && opt.key !== 'ground' && opt.key !== 'far' ? 'reflectedLight.directDiffuse *= sunny(vW); reflectedLight.indirectDiffuse *= open_(normalize(vWN))' + (opt.shut ? ' * shut_' : '') + ';' : ''}`)
+        .replace('#include <lights_fragment_end>', `#include <lights_fragment_end>\n${U.tSun && opt.key !== 'ground' && opt.key !== 'far' ? 'float sun0_ = sunny(vW); vec3 wn0_ = normalize(vWN); reflectedLight.directDiffuse *= sun0_; reflectedLight.indirectDiffuse *= open_(wn0_)' + (opt.shut ? ' * shut_' : '') + '; reflectedLight.indirectDiffuse += diffuseColor.rgb * uSunCol * max(uSunDir.y, 0.) * .72 * (.5 - .5 * wn0_.y) * sun0_; /* sunlight thrown back up by the snow */' : ''}`)
         .replace('#include <color_fragment>', `#include <color_fragment>\n${SEEN.has(opt.key) ? SEE : ''}\n${opt.fColor || ''}`)
         .replace('#include <normal_fragment_maps>', `#include <normal_fragment_maps>\n${opt.fNormal || ''}`)
         .replace('#include <opaque_fragment>', `
@@ -174,7 +174,7 @@
       d[i * 4] = clamp(h[i] * 160 + 128, 0, 255); d[i * 4 + 1] = clamp(gx * 900 + 128, 0, 255); d[i * 4 + 2] = clamp(gy * 900 + 128, 0, 255); d[i * 4 + 3] = r() * 255;
     }
     const t = new THREE.DataTexture(d, S, S, THREE.RGBAFormat);
-    t.wrapS = t.wrapT = THREE.RepeatWrapping; t.minFilter = THREE.LinearMipmapLinearFilter; t.magFilter = THREE.LinearFilter; t.generateMipmaps = true; t.anisotropy = 4; t.needsUpdate = true;
+    t.wrapS = t.wrapT = THREE.RepeatWrapping; t.minFilter = THREE.LinearMipmapLinearFilter; t.magFilter = THREE.LinearFilter; t.generateMipmaps = true; t.needsUpdate = true; // no extra sharpness at an angle: these are soft shapes that do not need it, and it is the dearest thing a graphics chip can be asked for
     return t;
   }
 
