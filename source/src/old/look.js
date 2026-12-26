@@ -41,7 +41,7 @@
     // the sky is never the same all round: brighter towards the sun, darker behind you, and a shadow keeps some of the sky out too. this is what gives things a shape in the shade
     float open_(vec3 n) { return (1. + .34 * dot(n.xz, normalize(uSunDir.xz + 1e-4))) * (.82 + .18 * sh_); }`;
   // how much bare rock shows at a spot: the same sum the snow does (ground.js), for things that lie on the snow and must not lie on rock
-  G.STONE = `uniform mediump sampler2DArray tSurf; float stone_(vec3 n, vec3 w) { vec2 c = abs(n.x) > abs(n.z) ? w.zy : w.xy; vec4 d = texture2D(uNoise, w.xz * .0021), a = texture2D(uNoise, c * vec2(.011, .019)), b = texture2D(uNoise, c * vec2(.06, .11)), cr = texture(tSurf, vec3(c / 41. + (texture2D(uNoise, w.xz * .012).gb - .5) * .1, 11.)), rk = texture(tSurf, vec3(c / vec2(6.4, 5.2), 9.));
+  G.STONE = `uniform mediump sampler2DArray tSurf; float stone_(vec3 n, vec3 w) { vec4 e = texture2D(uNoise, w.xz * .012); vec2 c = n.y + (e.r - .5) * .16 > .74 ? w.xz : abs(n.x) > abs(n.z) ? w.zy : w.xy; vec4 d = texture2D(uNoise, w.xz * .0021), a = texture2D(uNoise, c * vec2(.011, .019)), b = texture2D(uNoise, c * vec2(.06, .11)), cr = texture(tSurf, vec3(c / 41. + (d.r - .5) * .3, 11.)), rk = texture(tSurf, vec3(c / vec2(6.4, 5.2), 9.));
     float bare = n.y + (b.r - .5) * .16 + (a.r - .5) * .34 + (d.r - .5) * .18, lie = cr.a * .8 + (rk.a - .5) * .35 + (b.r - .5) * .5 + .08; return smoothstep(.80, .70, bare + (cr.a - .45) * .12) * (1. - smoothstep(.40, .56, lie + (n.y - .60) * 1.1)); }`;
   G.GRADE = `vec3 grade_(vec3 c) { float l = dot(c, vec3(.3, .55, .15)); c = max(mix(vec3(l), c, 1.1), 0.); return mix(c, c * c * (3. - 2. * c), .16); }`;
   const FLOOD_FN = `
