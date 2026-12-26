@@ -4,7 +4,7 @@ import * as THREE from 'three'; import { Save } from './save.js'; import { away 
 const G = window.G, { hash2, clamp } = G, A = G.Audio, WIND = 15, LEAP = 7, EACH = 2, LOT = 40, SEE = 300, STEP = 7.6, TUNE = [0, 2, 4, 7, 9], MOST = 170;
 export class Coins {
   constructor(game) {
-    this.g = game; this.all = []; this.live = []; this.t = 0; this.a = 0; this.up = []; this.run = 0; this.rest = 0; this.day = 0; this.seed = null; const s = new G.Shape(), q = Math.PI / 2, gold = '#f0b429', pale = '#ffd45e', dark = '#c98a12'; s.cyl(0.46, 0.46, 0.09, 26, gold, 0, 0, 0, q); s.cyl(0.37, 0.37, 0.105, 24, dark, 0, 0, 0, q); s.cyl(0.345, 0.345, 0.115, 24, pale, 0, 0, 0, q);
+    this.g = game; this.all = []; this.live = []; this.t = 0; this.a = 0; this.up = []; this.run = 0; this.rest = 0; this.day = 0; this.seed = null; const s = new G.Shape().neat(), q = Math.PI / 2, gold = '#f0b429', pale = '#ffd45e', dark = '#c98a12'; s.cyl(0.46, 0.46, 0.09, 26, gold, 0, 0, 0, q); s.cyl(0.37, 0.37, 0.105, 24, dark, 0, 0, 0, q); s.cyl(0.345, 0.345, 0.115, 24, pale, 0, 0, 0, q);
     for (const e of [-1, 1]) { const z = e * 0.06; s.rod(-0.22, -0.13, z, -0.03, 0.17, z, 0.026, dark, 4); s.rod(-0.03, 0.17, z, 0.08, 0, z, 0.026, dark, 4); s.rod(0.02, -0.02, z, 0.11, 0.09, z, 0.026, dark, 4); s.rod(0.11, 0.09, z, 0.23, -0.13, z, 0.026, dark, 4); s.rod(-0.22, -0.13, z, 0.23, -0.13, z, 0.026, dark, 4); }
     this.m = new THREE.InstancedMesh(s.geo(), game.finds.mat, MOST); this.m.count = 0; this.m.visible = false; this.m.frustumCulled = false; this.m.castShadow = true; game.scene.add(this.m); this.m4 = new THREE.Matrix4(); this.sc = new THREE.Vector3();
   }

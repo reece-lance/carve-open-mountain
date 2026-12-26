@@ -30,7 +30,7 @@ function hanger(s, to, z) { // out round the wheels of the pylons, down, and bac
   s.box(0.13, 0.15, 0.36, DARK, 0.02, 0.0, 0); s.box(0.09, 0.1, 0.16, STEEL, 0.1, 0.05, 0); s.cyl(0.035, 0.035, 0.42, 8, DARK, 0.02, 0.07, 0, Math.PI / 2, 0, 0);
 }
 function chair(n, bubble) {
-  const s = new Shape(), W = width(n), B = W / 2 + 0.1, T = B - 0.13, H = bubble ? -1.12 : HOOP, A = W / 2 + 0.03; hanger(s, H, 0.13);
+  const s = new Shape().neat(), W = width(n), B = W / 2 + 0.1, T = B - 0.13, H = bubble ? -1.12 : HOOP, A = W / 2 + 0.03; hanger(s, H, 0.13);
   // the hoop: under one end of the seat, up its back, over the top and down the other side
   pipe(s, [[-B + 0.02, -2.87, -0.2], [-B, -2.9, 0.42], [-B, -2.0, 0.5], [-T, H, 0.13], [T, H, 0.13], [B, -2.0, 0.5], [B, -2.9, 0.42], [B - 0.02, -2.87, -0.2]], 0.034, STEEL, [0.2, 0.3, 0.3, 0.3, 0.3, 0.2], 8, 5);
   s.box(0.24, 0.2, 0.13, STEEL, 0, H, 0.13).box(0.09, 0.09, 0.012, '#1f3f7a', 0, H + 0.01, 0.2).box(0.09, 0.09, 0.012, '#1f3f7a', 0, H + 0.01, 0.06); for (const k of [-1, 1]) s.box(0.34, 0.05, 0.02, STEEL, k * 0.28, H - 0.045, 0.13); // the clamp, its number plate, and two stiffening fins
@@ -45,33 +45,33 @@ function chair(n, bubble) {
 }
 // the safety bar, drawn as it lies across your lap, from the point it turns about. Raised, it stops just under the hoop
 function safety(n) {
-  const s = new Shape(), C = width(n) / 2 + 0.065; pipe(s, [[-C, 0.0, 0.0], [-C, -0.09, -0.4], [-C + 0.03, -0.17, -0.79], [C - 0.03, -0.17, -0.79], [C, -0.09, -0.4], [C, 0, 0]], 0.017, STEEL, [0.12, 0.13, 0.13, 0.12], 7, 4);
+  const s = new Shape().neat(), C = width(n) / 2 + 0.065; pipe(s, [[-C, 0.0, 0.0], [-C, -0.09, -0.4], [-C + 0.03, -0.17, -0.79], [C - 0.03, -0.17, -0.79], [C, -0.09, -0.4], [C, 0, 0]], 0.017, STEEL, [0.12, 0.13, 0.13, 0.12], 7, 4);
   for (const k of [-1, 1]) s.cyl(0.036, 0.036, 0.06, 8, DARK, k * C, 0, 0, 0, 0, Math.PI / 2); const h = Math.max(2, Math.round(n / 2)); for (let i = 0; i < h; i++) s.box(0.045, 0.028, 0.17, BLACK, (i - (h - 1) / 2) * (n > 4 ? 1.04 : 0.86) + 0.0, -0.145, -0.72, 0.28); return s.geo();
 }
 // the bubble: part of a drum that turns about the same place, so it swings up under the hoop and away behind
 const DOME = { y: -2.08, z: 0.22, r: 0.88, a: -0.28, b: 1.72 };
 function dome(n, solid) {
   const W = width(n) / 2 + 0.03, N = 14, { r, a, b } = DOME, at = (i, x, e = 0) => { const q = lerp(a, b, i / N); return [x, Math.sin(q) * (r + e), -Math.cos(q) * (r + e)]; };
-  if (solid) { const s = new Shape(); for (const x of [-W, 0, W]) { const P = []; for (let i = 0; i <= N; i++) P.push(at(i, x)); s.add(tube(P, 0.014, 5), DARK); } for (const i of [0, N]) s.rod(...at(i, -W), ...at(i, W), 0.016, DARK, 5); for (const x of [-W, W]) s.rod(x, 0, 0, ...at(4, x), 0.015, DARK, 5); return s.geo(); }
+  if (solid) { const s = new Shape().neat(); for (const x of [-W, 0, W]) { const P = []; for (let i = 0; i <= N; i++) P.push(at(i, x)); s.add(tube(P, 0.014, 5), DARK); } for (const i of [0, N]) s.rod(...at(i, -W), ...at(i, W), 0.016, DARK, 5); for (const x of [-W, W]) s.rod(x, 0, 0, ...at(4, x), 0.015, DARK, 5); return s.geo(); }
   const p = [], m = [], ix = []; for (let i = 0; i <= N; i++) for (const x of [-W, W]) { p.push(...at(i, x)); const q = at(i, 0); m.push(0, q[1] / r, q[2] / r); } for (let i = 0; i < N; i++) ix.push(i * 2, i * 2 + 1, i * 2 + 2, i * 2 + 1, i * 2 + 3, i * 2 + 2); const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(p, 3)); g.setAttribute('normal', new THREE.Float32BufferAttribute(m, 3)); g.setIndex(ix); return g;
 }
 // a chair too far off to see properly: four seats wide, stretched to fit
-function plain() { const s = new Shape(), W = width(4), B = W / 2 + 0.08; s.box(0.07, 1.3, 0.07, STEEL, 0.3, -0.75, 0.04); s.box(B * 2 - 0.2, 0.07, 0.07, STEEL, 0, HOOP, 0.13); for (const k of [-1, 1]) s.box(0.07, 1.5, 0.07, STEEL, k * B, -2.12, 0.34); s.box(W, 0.1, 0.5, BLACK, 0, SEAT - 0.05, 0.1); s.box(W, 0.42, 0.04, '#2c3038', 0, -2.34, 0.45); return s.geo(); }
-function passenger() { const s = new Shape(); s.box(0.4, 0.56, 0.28, '#ffffff', 0, -2.36, 0.1); s.box(0.23, 0.26, 0.25, '#d9d9d9', 0, -1.92, 0.04); s.box(0.34, 0.16, 0.5, '#33353b', 0, -2.6, -0.18); s.box(0.3, 0.5, 0.16, '#33353b', 0, -2.86, -0.42); s.box(0.26, 0.04, 1.5, '#cfd3da', 0, -3.17, -0.48); return s.geo(); }
+function plain() { const s = new Shape().neat(), W = width(4), B = W / 2 + 0.08; s.box(0.07, 1.3, 0.07, STEEL, 0.3, -0.75, 0.04); s.box(B * 2 - 0.2, 0.07, 0.07, STEEL, 0, HOOP, 0.13); for (const k of [-1, 1]) s.box(0.07, 1.5, 0.07, STEEL, k * B, -2.12, 0.34); s.box(W, 0.1, 0.5, BLACK, 0, SEAT - 0.05, 0.1); s.box(W, 0.42, 0.04, '#2c3038', 0, -2.34, 0.45); return s.geo(); }
+function passenger() { const s = new Shape().neat(); s.box(0.4, 0.56, 0.28, '#ffffff', 0, -2.36, 0.1); s.box(0.23, 0.26, 0.25, '#d9d9d9', 0, -1.92, 0.04); s.box(0.34, 0.16, 0.5, '#33353b', 0, -2.6, -0.18); s.box(0.3, 0.5, 0.16, '#33353b', 0, -2.86, -0.42); s.box(0.26, 0.04, 1.5, '#cfd3da', 0, -3.17, -0.48); return s.geo(); }
 
 /* ---------- cabins ---------- */
 // a rounded cabin. bands: where the windows run, as parts of its height from -0.5 to 0.5
 function pod(W, H, D, c, dy, c2, o = {}) {
   const bands = o.bands || [[-0.127, 0.29]], A = [[-0.5, 0.5], [-0.47, 0.74], [-0.36, 0.92], [-0.13, 1], [0.29, 0.965], [0.4, 0.9], [0.47, 0.7], [0.5, 0.3]], wide = (y) => { let i = 1; while (i < A.length - 1 && A[i][0] < y) i++; const a = A[i - 1], b = A[i]; return lerp(a[1], b[1], clamp((y - a[0]) / (b[0] - a[0]), 0, 1)); };
   const E = 0.003, Y = [...new Set([...A.map((q) => q[0]), ...bands.flatMap(([a, b]) => [a - E, a + E, b - E, b + E])])].sort((a, b) => a - b), N = 32, inside = (y) => bands.some(([a, b]) => y > a && y < b), pt = (y, a) => { const e = o.e || 0.42, x = Math.cos(a), z = Math.sin(a), k = wide(y) * (inside(y) ? 0.985 : 1); return [Math.sign(x) * Math.abs(x) ** e * W * 0.5 * k, dy + y * H, Math.sign(z) * Math.abs(z) ** e * D * 0.5 * k]; };
-  const s = new Shape(), P = []; for (let i = 0; i < Y.length - 1; i++) for (let j = 0; j < N; j++) { const a = (j / N) * TAU, b = ((j + 1) / N) * TAU, q = [pt(Y[i], a), pt(Y[i + 1], a), pt(Y[i + 1], b), pt(Y[i], b)]; for (const t of [0, 1, 2, 0, 2, 3]) P.push(...q[t]); } const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(P, 3)); g.computeVertexNormals();
+  const s = new Shape().neat(), P = []; for (let i = 0; i < Y.length - 1; i++) for (let j = 0; j < N; j++) { const a = (j / N) * TAU, b = ((j + 1) / N) * TAU, q = [pt(Y[i], a), pt(Y[i + 1], a), pt(Y[i + 1], b), pt(Y[i], b)]; for (const t of [0, 1, 2, 0, 2, 3]) P.push(...q[t]); } const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(P, 3)); g.computeVertexNormals();
   const C = new THREE.Color(c), C2 = new THREE.Color(c2 || c), glass = new THREE.Color('#1d3047'), trim = new THREE.Color('#23262c'), top = bands[bands.length - 1][1]; s.add(g, (v) => { const y = (v.y - dy) / H; return bands.some(([a, b]) => y > a && y < b) ? glass : y >= top ? C2 : y < -0.4 ? trim : C; });
   for (const [a, b] of bands) { const m = (a + b) / 2, h = (b - a) * H; const cr = 0.492 * 0.7071 ** (o.e || 0.42); if (o.posts !== false) for (const [x, z] of [[-1, -1], [1, -1], [1, 1], [-1, 1]]) s.box(0.09, h, 0.09, c, x * W * cr, dy + m * H, z * D * cr); for (let i = 1; i < (o.panes || 2); i++) for (const x of [-1, 1]) s.box(0.03, h, 0.05, c, x * W * 0.49, dy + m * H, D * (i / (o.panes || 2) - 0.5) * 0.86); }
   for (const x of [-1, 1]) { if (o.posts !== false) s.box(0.02, H * 0.8, 0.025, trim, x * W * 0.502, dy - 0.02 * H, 0); if (o.skis) { s.box(0.09, 0.3, D * 0.34, '#33373f', x * (W * 0.5 + 0.06), dy - H * 0.26, D * 0.22); for (let i = 0; i < 3; i++) s.box(0.02, 1.55, 0.07, [RED, '#f0b429', '#1c62d1'][i], x * (W * 0.5 + 0.12), dy - H * 0.02, D * (0.12 + i * 0.09)); } }
   return s;
 }
 function gondola() { const H = 2.25, dy = -3.4, s = pod(2.05, H, 2.25, '#e8e2d4', dy, RED, { skis: true }), roof = dy + H / 2; hanger(s, roof + 0.32, 0); s.box(0.16, 0.36, 0.3, STEEL, 0.02, roof + 0.18, 0); s.box(0.9, 0.07, 1.3, DARK, 0, roof + 0.02, 0); for (const z of [-0.55, 0.55]) s.rod(0, roof + 0.3, 0, 0, roof, z, 0.03, STEEL, 6); return s.geo(); }
-const cabin = (W, H, D, c, dy) => { const s = new Shape(); s.rod(0.1, 0.1, 0, 0.1, dy + H / 2, 0, 0.07, STEEL); s.box(W, H * 0.4, D, c, 0, dy - H * 0.3, 0); s.box(W * 0.98, H * 0.46, D * 0.98, '#27405c', 0, dy + H * 0.12, 0); s.box(W * 1.02, H * 0.14, D * 1.02, RED, 0, dy + H * 0.42, 0); return s.geo(); };
+const cabin = (W, H, D, c, dy) => { const s = new Shape().neat(); s.rod(0.1, 0.1, 0, 0.1, dy + H / 2, 0, 0.07, STEEL); s.box(W, H * 0.4, D, c, 0, dy - H * 0.3, 0); s.box(W * 0.98, H * 0.46, D * 0.98, '#27405c', 0, dy + H * 0.12, 0); s.box(W * 1.02, H * 0.14, D * 1.02, RED, 0, dy + H * 0.42, 0); return s.geo(); };
 function tram(W, H, D, dy, c, c2, o) { // a cable car: a long carriage of wheels riding on top of the cable, two arms, and the cabin
   const s = pod(W, H, D, c, dy, c2, { ...o, e: 0.3 }), roof = dy + H / 2; for (const x of [-0.26, 0.26]) { s.box(0.07, 0.34, D * 0.72, DARK, x, 0.16, 0); for (let i = 0; i < 8; i++) s.cyl(0.17, 0.17, 0.08, 10, BLACK, x * 0.55, 0.14, (i - 3.5) * D * 0.088, 0, 0, Math.PI / 2); }
   s.box(0.62, 0.24, 0.5, RED, 0, 0.3, 0); for (const x of [-0.36, 0.36]) pipe(s, [[x, 0.2, 0], [x, roof + 1.5, 0], [x * 1.6, roof + 0.1, 0]], 0.085, STEEL, 0.5, 8); for (const y of [-0.8, -1.9, -3.0]) if (y > roof + 0.8) s.box(0.7, 0.07, 0.07, STEEL, 0, y, 0); s.box(W * 0.5, 0.16, D * 0.56, DARK, 0, roof + 0.05, 0); for (const z of [-1, 1]) s.rod(0, roof + 1.5, 0, 0, roof + 0.05, z * D * 0.26, 0.05, STEEL, 6); return s.geo();
@@ -180,9 +180,9 @@ export const LIFTS = {
     // the big wheels, turning
     const wheel = new Shape(); wheel.add(new THREE.TorusGeometry(2.86, 0.1, 8, 36).rotateX(Math.PI / 2), RED); wheel.cyl(2.9, 2.9, 0.09, 36, '#22252b', 0, -0.02, 0); for (let i = 0; i < 6; i++) wheel.box(5.6, 0.16, 0.2, RED, 0, 0.0, 0, 0, (i * Math.PI) / 6, 0); wheel.cyl(0.55, 0.55, 0.3, 14, DARK, 0, 0.02, 0); C.wheel = inst(wheel.geo(), 60);
     // drag lifts come in three pieces: the spring box on the cable, a pole that stretches, and the seat that goes between your legs (or the bar of a T-bar)
-    const reel = new Shape(); reel.box(0.16, 0.3, 0.34, RED, 0, -0.2, 0); reel.rod(0, 0.08, 0, 0, -0.1, 0, 0.035, '#33373f'); const tow = new Shape(); tow.rod(0, 0, 0, 0, -1, 0, 0.017, '#8d939e', 7);
-    const seat = new Shape(); { const p = [[0, 0, 0], [0, -0.1, 0.035], [0, -0.17, 0.12], [0, -0.17, 0.25], [0, -0.1, 0.33]]; for (let i = 1; i < p.length; i++) seat.rod(...p[i - 1], ...p[i], 0.017, '#8d939e', 7); seat.add(new THREE.CylinderGeometry(0.155, 0.155, 0.045, 18), '#17181c', M4(0, -0.05, 0.345, 1.2, 0, 0)); }
-    const tee = new Shape(); { tee.rod(0, 0, 0, 0, -0.16, 0.3, 0.02, '#8d939e', 7); tee.rod(-0.52, -0.16, 0.32, 0.52, -0.16, 0.32, 0.034, '#8a5a36', 8); for (const k of [-1, 1]) tee.ball(0.045, '#17181c', k * 0.52, -0.16, 0.32); }
+    const reel = new Shape().neat(); reel.box(0.16, 0.3, 0.34, RED, 0, -0.2, 0); reel.rod(0, 0.08, 0, 0, -0.1, 0, 0.035, '#33373f'); const tow = new Shape().neat(); tow.rod(0, 0, 0, 0, -1, 0, 0.017, '#8d939e', 7);
+    const seat = new Shape().neat(); { const p = [[0, 0, 0], [0, -0.1, 0.035], [0, -0.17, 0.12], [0, -0.17, 0.25], [0, -0.1, 0.33]]; for (let i = 1; i < p.length; i++) seat.rod(...p[i - 1], ...p[i], 0.017, '#8d939e', 7); seat.add(new THREE.CylinderGeometry(0.155, 0.155, 0.045, 18), '#17181c', M4(0, -0.05, 0.345, 1.2, 0, 0)); }
+    const tee = new Shape().neat(); { tee.rod(0, 0, 0, 0, -0.16, 0.3, 0.02, '#8d939e', 7); tee.rod(-0.52, -0.16, 0.32, 0.52, -0.16, 0.32, 0.034, '#8a5a36', 8); for (const k of [-1, 1]) tee.ball(0.045, '#17181c', k * 0.52, -0.16, 0.32); }
     C.reel = inst(reel.geo(), 90, this.lit); C.tow = inst(tow.geo(), 90, this.lit); C.seat = inst(seat.geo(), 90, this.lit); C.tee = inst(tee.geo(), 90, this.lit);
   },
   // a point d metres along the cable of lift l; side 1 goes up, -1 comes down

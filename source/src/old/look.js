@@ -118,25 +118,44 @@
   }
 
   /* ---------- a small helper that merges coloured shapes into one mesh ---------- */
+  // how far each point of a box or a cylinder is from the nearest corner of it, so that its edges can be drawn slightly rounded and catch the light, without a single extra triangle.
+  // four small numbers: where across the face (two), and how far it is from the middle to the edge each way (0: that way has no edge)
+  const wide = (h) => Math.max(1, Math.min(252, Math.round(20 * Math.log2(Math.max(h, 0.0104) / 0.01)))), ea = new THREE.Vector3(), eb = new THREE.Vector3(), ec = new THREE.Vector3();
+  G.WIDE = wide;
+  // geo: as it was made. P: its points where they have ended up. ix: which point each corner of each triangle is
+  function edges(geo, P, ix, E) {
+    const uv = geo.attributes.uv, n = ix.length, q = geo.parameters || {}, box = geo.type === 'BoxGeometry' && uv && n === 36, rod = /^(Cylinder|Cone)Geometry$/.test(geo.type) && uv && Math.abs(q.thetaLength - Math.PI * 2) < 1e-6; if (!box && !rod) return;
+    const U = (i) => uv.getX(ix[i]), W = (i) => uv.getY(ix[i]), at = (v, i) => v.fromArray(P, ix[i] * 3), set = (i, a, b, c, d) => { const o = ix[i] * 4; E[o] = a; E[o + 1] = b; E[o + 2] = c; E[o + 3] = d; };
+    if (box) { for (let i = 0; i < n; i += 6) { at(ea, i); let w = 0, h = 0; for (let k = 1; k < 3; k++) { const du = Math.abs(U(i + k) - U(i)), dv = Math.abs(W(i + k) - W(i)), l = at(eb, i + k).distanceTo(ea); if (du > 0.5 && dv < 0.5) w = l; else if (dv > 0.5 && du < 0.5) h = l; } if (!w || !h) { const l = at(eb, i + 1).distanceTo(at(ec, i + 2)), u = Math.abs(U(i + 1) - U(i + 2)) > 0.5; if (!w && u) w = l; else if (!h && !u) h = l; } const a = wide((w || 1e3) / 2), b = wide((h || 1e3) / 2); for (let k = 0; k < 6; k++) set(i + k, U(i + k) > 0.5 ? 255 : 0, W(i + k) > 0.5 ? 255 : 0, a, b); } return; }
+    const caps = q.openEnded ? 0 : ((q.radiusTop > 0 ? 1 : 0) + (q.radiusBottom > 0 ? 1 : 0)) * q.radialSegments * 3, side = n - caps; at(ea, 0); let H = 0; for (let k = 1; k < 3; k++) if (Math.abs(W(k) - W(0)) > 1e-4) H = Math.max(H, at(eb, k).distanceTo(ea) / Math.abs(W(k) - W(0))); const hc = wide(H / 2 || 1e3);
+    for (let i = 0; i < side; i++) set(i, 0, Math.round(W(i) * 255), 0, hc); for (let i = side; i < n; i += 3) { const r = wide(at(ec, i + 2).distanceTo(at(ea, i))); set(i, 255, 0, r, 0); set(i + 1, 255, 0, r, 0); set(i + 2, 128, 0, r, 0); }
+  }
+  const nm3 = new THREE.Matrix3(), drop = function () { this.array = null; };
+  // points are shared between triangles and packed small, and once the graphics chip has them the copy here is let go
+  G.pack = (p, n, c, s, e, ix) => {
+    const g = new THREE.BufferGeometry(), N = p.length / 3, put = (name, a) => { a.onUpload(drop); g.setAttribute(name, a); return a; }; put('position', new THREE.BufferAttribute(p instanceof Float32Array ? p : new Float32Array(p), 3)); if (N) g.computeBoundingSphere();
+    const nb = new Int8Array(N * 4), cs = new Uint16Array(N * 4); for (let i = 0; i < N; i++) { for (let k = 0; k < 3; k++) { nb[i * 4 + k] = Math.round(n[i * 3 + k] * 127); cs[i * 4 + k] = Math.round(Math.max(0, Math.min(1, c[i * 3 + k])) * 65535); } cs[i * 4 + 3] = s ? Math.round(s[i] * 256) : 0; }
+    const nd = new THREE.InterleavedBuffer(nb, 4), cd = new THREE.InterleavedBuffer(cs, 4); nd.onUpload(drop); cd.onUpload(drop); g.setAttribute('normal', new THREE.InterleavedBufferAttribute(nd, 3, 0, true)); g.setAttribute('color', new THREE.InterleavedBufferAttribute(cd, 3, 0, true)); if (s) g.setAttribute('sf', new THREE.InterleavedBufferAttribute(cd, 1, 3, false)); if (e) put('eg', new THREE.BufferAttribute(e instanceof Uint8Array ? e : new Uint8Array(e), 4, true));
+    if (ix) { const a = new THREE.BufferAttribute(N > 65535 ? new Uint32Array(ix) : new Uint16Array(ix), 1); a.onUpload(drop); g.setIndex(a); } return g;
+  };
+  // loose triangles, a list of [numbers, how many to a point]: points that are the same in every way, and near each other in the list, become one
+  G.weld = (L) => { const N = L[0][0].length / L[0][1], ix = new Uint32Array(N), keep = []; let k = 0; for (let i = 0; i < N; i++) { let f = -1; for (let b = keep.length - 1; b >= 0 && b >= keep.length - 12 && f < 0; b--) { const j = keep[b]; let same = true; for (const [a, z] of L) { for (let c = 0; c < z; c++) if (a[i * z + c] !== a[j * z + c]) { same = false; break; } if (!same) break; } if (same) f = b; } if (f < 0) { f = k++; keep.push(i); } ix[i] = f; } return { ix, out: L.map(([a, z]) => { const o = new Float32Array(k * z); for (let i = 0; i < k; i++) for (let c = 0; c < z; c++) o[i * z + c] = a[keep[i] * z + c]; return o; }) }; };
   class Shape {
-    constructor(stuff) { this.p = []; this.n = []; this.c = []; this.s = []; this.stuff = stuff; } // stuff: what it is made of, or nothing to go by the colour
+    constructor(stuff) { this.p = []; this.n = []; this.c = []; this.s = []; this.e = []; this.i = []; this.stuff = stuff; } // stuff: what it is made of, or nothing to go by the colour
     as(stuff) { this.stuff = stuff; return this; }
+    neat() { this.tidy = 64; return this; } // no snow lies on it: it moves about, or somebody keeps it brushed
     add(geo, color, m) {
-      const g = geo.index ? geo.toNonIndexed() : geo;
-      if (m) g.applyMatrix4(m);
-      const pos = g.attributes.position, nor = g.attributes.normal;
-      const col = typeof color === 'function' ? null : C(color), v = new THREE.Vector3(), nn = new THREE.Vector3();
+      const pos = geo.attributes.position, nor = geo.attributes.normal, N = pos.count, P = new Float32Array(N * 3), Q = new Float32Array(N * 3), v = new THREE.Vector3(), nn = new THREE.Vector3(), col = typeof color === 'function' ? null : C(color); if (m) nm3.getNormalMatrix(m);
+      for (let i = 0; i < N; i++) { v.fromBufferAttribute(pos, i); nn.fromBufferAttribute(nor, i); if (m) { v.applyMatrix4(m); nn.applyNormalMatrix(nm3); } v.toArray(P, i * 3); nn.toArray(Q, i * 3); }
       // the grain runs along the longest way
-      const lo = [1e9, 1e9, 1e9], hi = [-1e9, -1e9, -1e9]; for (let i = 0; i < pos.count; i++) for (let a = 0; a < 3; a++) { const q = pos.array[i * 3 + a]; if (q < lo[a]) lo[a] = q; if (q > hi[a]) hi[a] = q; } const e = [hi[0] - lo[0], hi[1] - lo[1], hi[2] - lo[2]], way = e[0] > e[1] * 1.15 && e[0] >= e[2] ? 0 : e[2] > e[1] * 1.15 ? 2 : 1, sfOf = (c) => { const m = G.STUFF ? G.STUFF(c, this.stuff) : -1; return m < 0 ? 0 : (m + 1) * 4 + way; }; let sf = col ? sfOf(col) : 0;
-      for (let i = 0; i < pos.count; i++) {
-        v.fromBufferAttribute(pos, i); nn.fromBufferAttribute(nor, i); if (!col && i % 3 === 0) sf = sfOf(color(v, nn, i)); this.s.push(sf);
-        this.p.push(v.x, v.y, v.z); this.n.push(nn.x, nn.y, nn.z);
-        const c = col || color(v, nn, i);
-        this.c.push(c.r, c.g, c.b);
-      }
+      const lo = [1e9, 1e9, 1e9], hi = [-1e9, -1e9, -1e9]; for (let i = 0; i < N; i++) for (let a = 0; a < 3; a++) { const q = P[i * 3 + a]; if (q < lo[a]) lo[a] = q; if (q > hi[a]) hi[a] = q; } const e = [hi[0] - lo[0], hi[1] - lo[1], hi[2] - lo[2]], way = e[0] > e[1] * 1.15 && e[0] >= e[2] ? 0 : e[2] > e[1] * 1.15 ? 2 : 1, sfOf = (c) => { const k = G.STUFF ? G.STUFF(c, this.stuff) : -1; return k < 0 ? 0 : (k + 1) * 4 + way + (this.tidy || 0); };
+      let ix = geo.index ? geo.index.array : null; if (!ix) { ix = new Uint32Array(N); for (let i = 0; i < N; i++) ix[i] = i; } const E = new Uint8Array(N * 4); edges(geo, P, ix, E); const o = this.p.length / 3, push = (i, c, sf) => { this.p.push(P[i * 3], P[i * 3 + 1], P[i * 3 + 2]); this.n.push(Q[i * 3], Q[i * 3 + 1], Q[i * 3 + 2]); this.c.push(c.r, c.g, c.b); this.s.push(sf); this.e.push(E[i * 4], E[i * 4 + 1], E[i * 4 + 2], E[i * 4 + 3]); };
+      if (col) { const sf = sfOf(col); for (let i = 0; i < N; i++) push(i, col, sf); for (let i = 0; i < ix.length; i++) this.i.push(o + ix[i]); return this; }
+      // a colour for each corner: a point is only shared where the colours agree
+      const got = new Map(); let k = o, sf = 0; for (let i = 0; i < ix.length; i++) { const a = ix[i], c = color(v.fromArray(P, a * 3), nn.fromArray(Q, a * 3), i); if (i % 3 === 0) sf = sfOf(c); const key = a + '|' + c.r.toFixed(4) + c.g.toFixed(4) + c.b.toFixed(4) + '|' + sf; let q = got.get(key); if (q === undefined) { got.set(key, (q = k++)); push(a, c, sf); } this.i.push(q); }
       return this;
     }
-    merge(o, m) { const nm = new THREE.Matrix3().getNormalMatrix(m), v = new THREE.Vector3(); for (let i = 0; i < o.p.length; i += 3) { v.fromArray(o.p, i).applyMatrix4(m); this.p.push(v.x, v.y, v.z); v.fromArray(o.n, i).applyMatrix3(nm).normalize(); this.n.push(v.x, v.y, v.z); this.c.push(o.c[i], o.c[i + 1], o.c[i + 2]); this.s.push(o.s[i / 3] || 0); } return this; }
+    merge(o, m) { nm3.getNormalMatrix(m); const v = new THREE.Vector3(), b = this.p.length / 3; for (let i = 0; i < o.p.length; i += 3) { v.fromArray(o.p, i).applyMatrix4(m); this.p.push(v.x, v.y, v.z); v.fromArray(o.n, i).applyNormalMatrix(nm3); this.n.push(v.x, v.y, v.z); this.c.push(o.c[i], o.c[i + 1], o.c[i + 2]); this.s.push(o.s[i / 3]); const e = (i / 3) * 4; this.e.push(o.e[e], o.e[e + 1], o.e[e + 2], o.e[e + 3]); } for (const i of o.i) this.i.push(b + i); return this; }
     box(w, h, d, color, x = 0, y = 0, z = 0, rx = 0, ry = 0, rz = 0) { return this.add(new THREE.BoxGeometry(w, h, d), color, M(x, y, z, rx, ry, rz)); }
     cyl(r0, r1, h, seg, color, x = 0, y = 0, z = 0, rx = 0, ry = 0, rz = 0) { return this.add(new THREE.CylinderGeometry(r0, r1, h, seg), color, M(x, y, z, rx, ry, rz)); }
     ball(r, color, x = 0, y = 0, z = 0, sx = 1, sy = 1, sz = 1, seg = 10) { return this.add(new THREE.SphereGeometry(r, seg, Math.ceil(seg * 0.7)), color, M(x, y, z, 0, 0, 0, sx, sy, sz)); }
@@ -145,13 +164,17 @@
       const q = new THREE.Quaternion().setFromUnitVectors(new THREE.Vector3(0, 1, 0), d.normalize());
       return this.add(new THREE.CylinderGeometry(r, r, l, seg), color, new THREE.Matrix4().compose(a.add(b).multiplyScalar(0.5), q, new THREE.Vector3(1, 1, 1)));
     }
-    geo() {
-      const g = new THREE.BufferGeometry();
-      g.setAttribute('position', new THREE.Float32BufferAttribute(this.p, 3));
-      g.setAttribute('normal', new THREE.Float32BufferAttribute(this.n, 3));
-      g.setAttribute('color', new THREE.Float32BufferAttribute(this.c, 3)); if (this.s.length * 3 === this.p.length) g.setAttribute('sf', new THREE.Float32BufferAttribute(this.s, 1));
-      return g;
+    // a smooth skin over a row of rounded frames, like the hull of a boat. each frame: z along it, y and x of its middle, w half its width, t and b how far it goes up and down from the middle, n how square it is (2 is an oval).
+    // color can be a function of how far along (frame number), how far round (0 at the right-hand side, a quarter at the top) and gives a colour for each panel
+    loft(R, color, seg = 16, m) {
+      const p = [], ix = [], q = [], N = R.length, ring = (r) => { const e = 2 / (r.n || 2.6); for (let j = 0; j < seg; j++) { const a = (j / seg) * Math.PI * 2, c = Math.cos(a), s = Math.sin(a), y = Math.sign(s) * Math.abs(s) ** e; p.push((r.x || 0) + Math.sign(c) * Math.abs(c) ** e * r.w, (r.y || 0) + y * (y > 0 ? r.t : r.b === undefined ? r.t : r.b), r.z); } }; R.forEach(ring);
+      const tri = (a, b, c, k, j) => { ix.push(a, b, c); q.push([k, j]); }; for (let k = 0; k < N - 1; k++) for (let j = 0; j < seg; j++) { const a = k * seg + j, b = k * seg + ((j + 1) % seg), c = a + seg, d = b + seg, u = (j + 0.5) / seg; tri(a, c, b, k, u); tri(b, c, d, k, u); }
+      if (R[N - 1].z < R[0].z) for (let i = 0; i < ix.length; i += 3) { const t = ix[i + 1]; ix[i + 1] = ix[i + 2]; ix[i + 2] = t; }
+      for (const e of [0, N - 1]) { const o = p.length / 3, r = R[e], up = (e === 0) === (R[0].z < R[N - 1].z); p.push(r.x || 0, r.y || 0, r.z); for (let j = 0; j < seg; j++) { const a = e * seg + j, b = e * seg + ((j + 1) % seg); if (up) tri(o, a, b, e, -1); else tri(o, b, a, e, -1); } }
+      const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(p, 3)); g.setIndex(ix); { /* which way is out: whatever the order of the frames, the skin must face away from the middle */ const A = new THREE.Vector3().fromArray(p, ix[0] * 3), B = new THREE.Vector3().fromArray(p, ix[1] * 3), D = new THREE.Vector3().fromArray(p, ix[2] * 3), n = B.clone().sub(A).cross(D.clone().sub(A)), mid = new THREE.Vector3(R[0].x || 0, R[0].y || 0, R[0].z); if (n.dot(A.sub(mid)) < 0) for (let i = 0; i < ix.length; i += 3) { const t = ix[i + 1]; ix[i + 1] = ix[i + 2]; ix[i + 2] = t; } g.setIndex(ix); }
+      g.computeVertexNormals(); return this.add(g, typeof color === 'function' ? (v, n, i) => { const [k, u] = q[(i / 3) | 0], c = color(k, u); return c.isColor ? c : C(c); } : color, m);
     }
+    geo() { return G.pack(this.p, this.n, this.c, this.s, this.e, this.i); }
   }
   const eul = new THREE.Euler(), qq = new THREE.Quaternion();
   function M(x, y, z, rx = 0, ry = 0, rz = 0, sx = 1, sy = 1, sz = 1) {

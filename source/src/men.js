@@ -15,12 +15,12 @@ export class Men {
   }
   // looking along -z, a metre and three quarters tall
   make(L) {
-    const s = new G.Shape(), hat = new G.Shape(), D = '#1b1d22', W = '#5a3b26'; L.hat(hat);
+    const s = new G.Shape().neat(), hat = new G.Shape().neat(), D = '#1b1d22', W = '#5a3b26'; L.hat(hat);
     s.ball(0.62, SNOW, 0, -0.03, 0, 1.2, 0.2, 1.2, 16); s.ball(0.5, SNOW, 0, 0.4, 0, 1, 0.9, 1, 16); s.ball(0.375, SNOW, 0, 1.0, 0, 1, 0.92, 1, 14); s.ball(0.27, SNOW, 0, 1.47, 0, 1, 1, 1, 14);
     s.cyl(0.255, 0.285, 0.12, 14, L.scarf, 0, 1.265, 0); s.box(0.13, 0.4, 0.05, L.scarf, 0.15, 1.05, -0.345, 0.1, -0.35, 0.1); s.box(0.135, 0.05, 0.055, SNOW, 0.17, 0.875, -0.365, 0.1, -0.35, 0.1);
     s.add(new THREE.ConeGeometry(0.045, 0.3, 8), '#f07f1a', G.M4(0, 1.46, -0.38, -Math.PI / 2, 0, 0)); for (const e of [-1, 1]) { s.ball(0.034, D, e * 0.098, 1.545, -0.236, 1, 1.1, 0.7, 7); s.rod(e * 0.32, 1.06, -0.02, e * 0.78, 1.3, -0.14, 0.019, W, 5); s.rod(e * 0.63, 1.225, -0.1, e * 0.7, 1.42, -0.12, 0.012, W, 4); s.rod(e * 0.68, 1.25, -0.11, e * 0.86, 1.22, -0.2, 0.012, W, 4); }
     for (let i = -2; i <= 2; i++) s.ball(0.02, D, i * 0.05, 1.372 + i * i * 0.0095, -0.243 + i * i * 0.004, 1, 1, 0.7, 5); for (const [y, z] of [[1.13, -0.352], [0.99, -0.374], [0.84, -0.342]]) s.ball(0.032, D, 0, y, z, 1, 1, 0.7, 6);
-    const full = new G.Shape(); full.merge(s, new THREE.Matrix4()); full.merge(hat, G.M4(0.015, 1.68, 0.02, 0.05, 0, -0.07)); return { full: full.geo(), hat: hat.geo() };
+    const full = new G.Shape().neat(); full.merge(s, new THREE.Matrix4()); full.merge(hat, G.M4(0.015, 1.68, 0.02, 0.05, 0, -0.07)); return { full: full.geo(), hat: hat.geo() };
   }
   // where they stand: at the edge of a piste, looking up it. worked out one at a time, while you ski
   *sow() {
