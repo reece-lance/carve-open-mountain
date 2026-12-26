@@ -6,7 +6,7 @@ const NAMES = [['N', 0], ['NE', 45], ['E', 90], ['SE', 135], ['S', 180], ['SW', 
 export class Compass {
   constructor(game) {
     this.g = game; this.el = document.getElementById('compass'); this.k = this.el.getContext('2d'); this.marks = []; this.t = 0; this.yaw = 0; this.old = null; this.wide = new Map(); this.down = new Map();
-    const fit = () => { const r = Math.min(3, window.devicePixelRatio || 1), w = this.el.clientWidth, h = this.el.clientHeight; if (!w) return; this.w = w; this.h = h; this.el.width = Math.round(w * r); this.el.height = Math.round(h * r); this.r = r; this.old = null; }; this.fit = fit; if (window.ResizeObserver) new ResizeObserver(fit).observe(this.el); else addEventListener('resize', fit); if (document.fonts) document.fonts.ready.then(() => { this.wide.clear(); this.old = null; });
+    const fit = () => { const r = Math.min(3, window.devicePixelRatio || 1), w = this.el.clientWidth, h = this.el.clientHeight; if (!w) return; this.w = w; this.h = h; this.el.width = Math.round(w * r); this.el.height = Math.round(h * r); this.r = r; this.old = null; this.at = undefined; }; this.fit = fit; if (window.ResizeObserver) new ResizeObserver(fit).observe(this.el); else addEventListener('resize', fit); if (document.fonts) document.fonts.ready.then(() => { this.wide.clear(); this.old = null; this.at = undefined; });
   }
   // the nearest few pistes. a bit further away but downhill beats close by and up the hill
   look(x, n, y) {
@@ -22,7 +22,7 @@ export class Compass {
   size(t, px) { const key = px + t; let w = this.wide.get(key); if (w === undefined) { this.k.font = `700 ${px}px ${FACE}`; w = this.k.measureText(t).width; if (this.wide.size > 400) this.wide.clear(); this.wide.set(key, w); } return w; }
   update(dt) {
     const g = this.g; if (!this.w) { this.fit(); if (!this.w) return; } g.camera.getWorldDirection(D); if (Math.hypot(D.x, D.z) > 0.08) this.yaw = Math.atan2(D.x, -D.z); const yaw = this.yaw, P = g.me.view, me = g.me.s; if ((this.t -= dt) < 0) { this.t = 0.4; this.look(me.x, me.n, me.y); this.go = g.stunts && !g.races.now ? g.stunts.nearest(me) : null; }
-    let sig = Math.round(yaw * 900); const ease = Math.min(1, dt * 6); for (const m of this.marks) { const b = Math.atan2(m.x - P.x, m.n - P.n); m.a = m.a === undefined ? b : wrap(m.a + wrap(b - m.a) * ease); m.d = Math.hypot(m.x - P.x, m.n - P.n); sig = (sig * 31 + Math.round(m.a * 500) + Math.round(m.d / 10) + m.name.length) | 0; }
+    let sig = 0; const ease = Math.min(1, dt * 6); for (const m of this.marks) { const b = Math.atan2(m.x - P.x, m.n - P.n); m.a = m.a === undefined ? b : wrap(m.a + wrap(b - m.a) * ease); m.d = Math.hypot(m.x - P.x, m.n - P.n); sig = (sig * 31 + Math.round(m.a * 500) + Math.round(m.d / 10) + m.name.length) | 0; }
     const F = []; for (const f of g.friends.mates) if (f.v && f.v.x !== undefined) { const p = f.at || f.v, dx = p.x - P.x, dn = p.n - P.n; if (Math.hypot(dx, dn) < 1.5) continue; F.push({ a: Math.atan2(dx, dn), c: f.hue, t: (f.name[0] || '?').toUpperCase() }); sig = (sig * 31 + Math.round(F[F.length - 1].a * 500) + 7) | 0; }
     this.do = null; if (this.go) { const q = this.go, a = Math.atan2(q.x - P.x, q.n - P.n); this.do = { a, kind: q.kind }; sig = (sig * 31 + Math.round(a * 500) + q.kind.length) | 0; }
     { const q = g.finds && g.finds.call; if (q) { const a = Math.atan2(q.f.x - P.x, q.f.n - P.n); F.push({ a, c: '#c07f00', t: '♪' }); sig = (sig * 31 + Math.round(a * 500) + 11) | 0; } }
@@ -30,7 +30,8 @@ export class Compass {
     { const q = g.torches && g.torches.mark(me); if (q) { const a = Math.atan2(q.x - P.x, q.n - P.n); F.push({ a, c: '#e0301e', t: '' }); sig = (sig * 31 + Math.round(a * 500) + 23) | 0; } }
     { const q = g.festive && g.festive.mark(me); if (q) { const a = Math.atan2(q.x - P.x, q.n - P.n); F.push({ a, c: '#c4202c', t: '★' }); sig = (sig * 31 + Math.round(a * 500) + 17) | 0; } }
     { const t = g.guide && g.guide.heading; if (t && Math.hypot(t[0] - P.x, t[1] - P.n) > 2) { const a = Math.atan2(t[0] - P.x, t[1] - P.n); F.push({ a, c: '#00a08c', t: '•' }); sig = (sig * 31 + Math.round(a * 500) + 3) | 0; } }
-    if (sig !== this.old) { this.old = sig; this.draw(yaw, F); }
+    // drawn afresh only now and then. in between, the strip simply slides along, which costs a phone next to nothing
+    const slide = this.at === undefined ? 99 : wrap(this.at - yaw) * (this.w / 2 / (82 * DEG)); this.since = (this.since || 0) + dt; if (Math.abs(slide) > 13 || (sig !== this.old && this.since > 0.14)) { this.old = sig; this.at = yaw; this.since = 0; this.draw(yaw, F); if (this.moved) { this.moved = 0; this.el.style.transform = ''; } } else if (Math.abs(slide - (this.moved || 0)) > 0.15) { this.moved = slide; this.el.style.transform = `translate3d(${slide.toFixed(2)}px,0,0)`; }
   }
   draw(yaw, F) {
     const k = this.k, w = this.w, h = this.h, mid = w / 2, half = 82 * DEG, px = mid / half, at = (a) => mid + wrap(a - yaw) * px, top = 15, low = h - 12.5; k.setTransform(this.r, 0, 0, this.r, 0, 0); k.clearRect(0, 0, w, h); k.textAlign = 'center'; k.textBaseline = 'middle';
@@ -49,7 +50,5 @@ export class Compass {
     k.globalCompositeOperation = 'destination-in'; const s = k.createLinearGradient(0, 0, w, 0); s.addColorStop(0, '#0000'); s.addColorStop(0.07, '#000'); s.addColorStop(0.93, '#000'); s.addColorStop(1, '#0000'); k.fillStyle = s; k.fillRect(0, 0, w, h); k.globalCompositeOperation = 'source-over';
     // friends: a pointer in their own colour with their initial, held at the end of the strip when they are behind you
     for (const f of pins) { k.save(); k.translate(f.x, low); const turn = f.out ? (f.o < 0 ? -Math.PI / 2 : Math.PI / 2) : 0; k.beginPath(); k.arc(0, 0, 9, turn - Math.PI / 2 + 0.62, turn - Math.PI / 2 - 0.62 + Math.PI * 2); k.lineTo(Math.sin(turn) * 13.5, -Math.cos(turn) * 13.5); k.closePath(); k.fillStyle = f.c; k.fill(); k.lineWidth = 1.5; k.strokeStyle = '#fff'; k.lineJoin = 'round'; k.stroke(); k.fillStyle = '#fff'; k.font = `700 14px ${FACE}`; k.fillText(f.t, 0, 0.8); k.restore(); }
-    // straight ahead
-    k.fillStyle = '#fff'; k.beginPath(); k.moveTo(mid - 5, 0); k.lineTo(mid + 5, 0); k.lineTo(mid, 4.5); k.closePath(); k.fill();
   }
 }
