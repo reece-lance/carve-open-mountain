@@ -86,7 +86,7 @@ export function figure(scene, kit, board, how) {
   const point = (i) => { if (to[i] >= 0) return to[i]; a.set(0, 0, 0); b.set(0, 0, 0); for (let k = 0; k < 4; k++) { const w = sw.getComponent(i, k); if (!w) continue; const m = B[si.getComponent(i, k)]; a.addScaledVector(v.fromBufferAttribute(p, i).applyMatrix4(m), w); b.addScaledVector(v.fromBufferAttribute(nn, i).transformDirection(m), w); } b.normalize(); o3.position.push(a.x, a.y, a.z); o3.normal.push(b.x, b.y, b.z); o3.rest.push(p.getX(i), p.getY(i), p.getZ(i)); o3.uv.push(uv.getX(i), uv.getY(i)); return (to[i] = o3.uv.length / 2 - 1); };
   for (let i = 0; i < ix.length; i += 3) { if (ix[i] === ix[i + 1] || (how.bare && si.getX(ix[i]) > 14)) continue; I.push(point(ix[i]), point(ix[i + 1]), point(ix[i + 2])); }
   if (how.carry) for (const [q, name] of how.carry) { const e = q.index ? q.toNonIndexed() : q, n0 = o3.uv.length / 2, c = G.swatch(name), P = e.attributes.position, N = e.attributes.normal; for (let i = 0; i < P.count; i++) { o3.position.push(P.getX(i), P.getY(i), P.getZ(i)); o3.normal.push(N.getX(i), N.getY(i), N.getZ(i)); o3.rest.push(0, 2.5, 0); o3.uv.push(...c); I.push(n0 + i); } }
-  const out = new THREE.BufferGeometry(); for (const k in o3) out.setAttribute(k, new THREE.BufferAttribute(new Float32Array(o3[k]), k === 'uv' ? 2 : 3)); out.setIndex(I); sk.remove(); return out;
+  const out = new THREE.BufferGeometry(); for (const k in o3) out.setAttribute(k, new THREE.BufferAttribute(new Float32Array(o3[k]), k === 'uv' ? 2 : 3)); for (const k in out.attributes) out.attributes[k].onUpload(function () { this.array = null; }); out.computeBoundingSphere(); out.setIndex(I); sk.remove(); return out;
 }
 
 /* ---------- stations ---------- */
