@@ -43,6 +43,7 @@ The game is `index.html`, `game.js`, `plagne.js` and `fonts/`. The code it is bu
 - Heights: NASA Shuttle Radar Topography Mission.
 - Forests: © ESA WorldCover project 2021, contains modified Copernicus Sentinel data, [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/).
 - Live weather, if you turn it on: [Open-Meteo](https://open-meteo.com), [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/).
+- Rock, masonry and cliff textures are made from public-domain (CC0) photographs by [ambientCG](https://ambientcg.com) and [Poly Haven](https://polyhaven.com). The other textures were made for the game.
 - [three.js](https://threejs.org) and [Trystero](https://github.com/dmotz/trystero), MIT licence. Barlow typeface, SIL Open Font License.
 
 A game made for fun, with no link to the resort. Not for navigation or avalanche safety.
