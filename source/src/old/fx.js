@@ -94,12 +94,12 @@
             vec2 p = gl_PointCoord - .5; float r = length(p) * 2., a;
             float back = pow(max(dot(vV, uSunDir), 0.), 6.); vec3 sun = uSunCol * vL, amb = uAir + vLamp * .8;
             if (vK > 2.5) { a = smoothstep(1., .15, r) * vA; if (a < .01) discard; gl_FragColor = vec4(vC * pow(min(vec3(1.), amb + sun * .8), vec3(.4545)), a); return; }
-            if (vK > 1.5) { a = smoothstep(1., .55, r) * vA; if (a < .01) discard; gl_FragColor = linearToOutputTexel(vec4(min(vec3(1.), amb * 1.1 + sun * (.7 + back)), a)); return; }
+            if (vK > 1.5) { a = smoothstep(1., .55, r) * vA; if (a < .01) discard; gl_FragColor = linearToOutputTexel(vec4(1. - exp(-(amb * .95 + sun * (.6 + back)) * 1.5), a * .85)); return; }
             // a torn handful of snow: thick in the middle, ragged at the edge, and as it thins out it breaks into wisps instead of fading like smoke
-            float cs = cos(vR * 6.283), sn = sin(vR * 6.283); vec2 q = mat2(cs, sn, -sn, cs) * p; vec4 t = texture2D(uNoise, q * .2 + vR * 7.31), f = texture2D(uNoise, q * .62 + vR * 3.7), h = texture2D(uNoise, q * 1.7 + vR * 1.9);
-            float shape = (1. - r) * .95 + (t.r - .5) * 1.7 + (f.r - .5) * 1.5 + (h.r - .5) * .9, gone = mix(.5, .02, min(1., vA * 1.2)); a = smoothstep(gone, gone + .62, shape) * smoothstep(1., .45, r) * min(1., vA * mix(1.0, 1.35, vK)); if (a < .008) discard;
+            float cs = cos(vR * 6.283), sn = sin(vR * 6.283); vec2 q = mat2(cs, sn, -sn, cs) * p; vec4 t = texture2D(uNoise, q * .2 + vR * 7.31), f = texture2D(uNoise, q * .62 + vR * 3.7), h = texture2D(uNoise, q * 1.9 + vR * 1.9), i = texture2D(uNoise, q * 5.3 + vR * 4.1);
+            float shape = (1. - r) * .95 + (t.r - .5) * 1.5 + (f.r - .5) * 1.3 + (h.r - .5) * 1.25 + (i.r - .5) * 1.3, gone = mix(.5, .02, min(1., vA * 1.2)); a = smoothstep(gone, gone + .7, shape) * smoothstep(1., .45, r) * min(1., vA * mix(1.0, 1.35, vK)); if (a < .008) discard;
             float up = clamp(.62 - p.y * .75 + (t.r - .5) * .7 + (f.g - .5) * .9, 0., 1.); // lit from above and from the side, a little darker underneath
-            vec3 c = amb * (1.06 + .42 * up) + sun * (.42 + .62 * up + back * .8); gl_FragColor = linearToOutputTexel(vec4(min(vec3(1.), mix(c, vec3(dot(c, vec3(.3, .5, .2))), .25)) * (1. + .3 * uNight), min(1., a)));
+            float grit = .86 + .34 * (h.g - .5) + .5 * (i.g - .5); vec3 c = (amb * (.74 + .62 * up) + sun * (.06 + .80 * up + back * .8)) * grit; c = mix(c, vec3(dot(c, vec3(.3, .5, .2))), .25); c = mix(c, 1. - exp(-c * 1.35), smoothstep(.4, 1., c)); gl_FragColor = linearToOutputTexel(vec4(min(vec3(1.), c) * (1. + .3 * uNight), min(1., a)));
           }`,
       }));
       this.pts.frustumCulled = false; this.pts.renderOrder = 12; scene.add(this.pts);

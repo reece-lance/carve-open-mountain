@@ -77,9 +77,11 @@
       struct DirectionalLightShadow { float shadowIntensity; float shadowBias; float shadowNormalBias; float shadowRadius; vec2 shadowMapSize; };
       uniform DirectionalLightShadow directionalLightShadows[ NUM_DIR_LIGHT_SHADOWS ]; uniform highp sampler2DShadow tShade;
       float shade_(vec2 size, float power, float bias, float r_, vec4 c) {
-        vec3 p = c.xyz / c.w; p.z += bias; if (p.x < 0. || p.x > 1. || p.y < 0. || p.y > 1. || p.z > 1.) return 1.;
-        vec2 t = 1. / size, u = p.xy * size, b = floor(u + .5), s = u + .5 - b, w0 = 3. - 2. * s, w1 = 1. + 2. * s, o0 = (2. - s) / w0 - 1., o1 = s / w1 + 1.; b = (b - .5) * t; o0 *= t; o1 *= t;
-        float l = w0.x * w0.y * texture(tShade, vec3(b + o0, p.z)) + w1.x * w0.y * texture(tShade, vec3(b + vec2(o1.x, o0.y), p.z)) + w0.x * w1.y * texture(tShade, vec3(b + vec2(o0.x, o1.y), p.z)) + w1.x * w1.y * texture(tShade, vec3(b + o1, p.z));
+        vec3 p = c.xyz / c.w; vec2 dx_ = dFdx(p.xy), dy_ = dFdy(p.xy), m_ = dot(dx_, dx_) > dot(dy_, dy_) ? dx_ : dy_; float far_ = smoothstep(1.3, 2.1, length(m_ * size)), l = 0.; p.z += bias; if (p.x < 0. || p.x > 1. || p.y < 0. || p.y > 1. || p.z > 1.) return 1.;
+        if (far_ < 1.) { vec2 t = 1. / size, u = p.xy * size, b = floor(u + .5), s = u + .5 - b, w0 = 3. - 2. * s, w1 = 1. + 2. * s, o0 = (2. - s) / w0 - 1., o1 = s / w1 + 1.; b = (b - .5) * t; o0 *= t; o1 *= t;
+        l = w0.x * w0.y * texture(tShade, vec3(b + o0, p.z)) + w1.x * w0.y * texture(tShade, vec3(b + vec2(o1.x, o0.y), p.z)) + w0.x * w1.y * texture(tShade, vec3(b + vec2(o0.x, o1.y), p.z)) + w1.x * w1.y * texture(tShade, vec3(b + o1, p.z)); }
+        // far off and seen from low down, one dot of the screen covers a long strip of the shadow picture: look all the way along it, or thin shadows break up into dashes
+        if (far_ > 0.) { float a_ = 0.; for (int i = 0; i < 6; i++) a_ += texture(tShade, vec3(p.xy + m_ * (float(i) / 5. - .5) * .95, p.z)); l = mix(l, a_ * 2.6667, far_); }
         vec2 e = smoothstep(vec2(.5), vec2(.44), abs(p.xy - .5)); return mix(1., l / 16., power * e.x * e.y); } // and it fades out towards the edge of the picture, so shadows do not pop in
     #endif`, LIT_ = THREE.ShaderChunk.lights_fragment_begin.replace('getShadow( directionalShadowMap[ i ], ', 'sh_ = shade_( ');
   // a sign, a post or a hut between you and the camera, or right up against the camera, is thinned out in an even pattern so that you can always see where you are going
