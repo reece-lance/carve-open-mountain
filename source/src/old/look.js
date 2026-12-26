@@ -62,7 +62,7 @@
       ivec2 s = textureSize(tLamp, 0); if (i.x < 0 || i.y < 0 || i.x >= s.x || i.y >= s.y) return vec3(0.); vec4 t = floor(texelFetch(tLamp, i, 0) * 255. + .5); if (t.a < .5) return vec3(0.);
       vec2 c = (vec2(i) + .5) * uLampAt.x - uLampAt.yz + (t.rg - 128.) * .5; vec3 l = vec3(c.x - p.x, mod(t.b * .5 - p.y + 64., 128.) - 64., c.y - p.z);
       float big = t.a < 1.5 ? 1. : 0., R = mix(${STREET.reach}., ${BIG.reach}., big), d2 = dot(l, l), a = max(0., 1. - d2 / (R * R)); l /= sqrt(d2) + .001;
-      return mix(vec3(.80, .54, .29), vec3(.86, .83, .76), big) * a * a * (.22 + .78 * max(dot(n, l), 0.)) * smoothstep(-.03, .1, l.y); }
+      return mix(vec3(.80, .54, .29), vec3(.79, .84, .91), big) * a * a * (.22 + .78 * max(dot(n, l), 0.)) * smoothstep(-.03, .1, l.y); }
     ivec2 lampCell(vec3 p) { return ivec2(floor((p.xz + uLampAt.yz) / uLampAt.x)); }
     vec3 lampAt(vec3 p, vec3 n) { return uLampK < .01 ? vec3(0.) : lampOf(lampCell(p), p, n) * uLampK * .74 + torch(p, n); }
     vec3 lampSoft(vec3 p, vec3 n) { // for the ground, where the join between two pools would show: ask the four squares around
