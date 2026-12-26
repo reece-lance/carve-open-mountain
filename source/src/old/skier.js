@@ -13,13 +13,13 @@
 
   // kits: jacket top, jacket bottom, trim, trousers, helmet, goggle lens, skis, boots
   const KITS = {
-    pepper: { puff: false, legx: '#c9b592', bag: '#c23a2e', name: 'White pepper', top: '#efe3cd', low: '#17171a', trim: '#c9b592', leg: '#141417', hat: '#19191c', lens: '#e8a33a', ski: '#c23a2e', edge: '#17171a', boot: '#26262b' },
-    frost: { bag: '#27406b', name: 'Frost blue', top: '#9ccbe8', low: '#8fbfdd', trim: '#f4f7fa', leg: '#17181c', hat: '#f1f3f5', lens: '#2f6fd0', ski: '#e9f2f8', edge: '#2f6fd0', boot: '#24262c' },
+    pepper: { puff: false, legx: '#c9b592', bag: '#c23a2e', name: 'White pepper', top: '#efe3cd', low: '#17171a', trim: '#c9b592', leg: '#333842', hat: '#19191c', lens: '#e8a33a', ski: '#c23a2e', edge: '#17171a', boot: '#26262b' },
+    frost: { bag: '#27406b', name: 'Frost blue', top: '#9ccbe8', low: '#8fbfdd', trim: '#f4f7fa', leg: '#2a3040', hat: '#f1f3f5', lens: '#2f6fd0', ski: '#e9f2f8', edge: '#2f6fd0', boot: '#24262c' },
     slate: { bag: '#c98a2b', name: 'Slate', top: '#2c3a52', low: '#6d7480', trim: '#d8dce2', leg: '#15161a', hat: '#20262f', lens: '#58c4b8', ski: '#2c3a52', edge: '#d8dce2', boot: '#1c1e23' },
-    ember: { bag: '#2b2d33', name: 'Ember', top: '#e4572e', low: '#17171a', trim: '#ffd9b0', leg: '#1a1a1d', hat: '#e4572e', lens: '#ffd23f', ski: '#17171a', edge: '#e4572e', boot: '#222' },
+    ember: { bag: '#2b2d33', name: 'Ember', top: '#e4572e', low: '#17171a', trim: '#ffd9b0', leg: '#36332f', hat: '#e4572e', lens: '#ffd23f', ski: '#17171a', edge: '#e4572e', boot: '#222' },
     larch: { bag: '#3d5a4a', name: 'Larch', top: '#d7a83a', low: '#5a4a2c', trim: '#fff1cf', leg: '#2b2a26', hat: '#efe7d6', lens: '#7a3b8f', ski: '#fff1cf', edge: '#b9791f', boot: '#2b2a26' },
     gold: { bag: '#7a3b2e', name: 'Aiguille gold', top: '#f6d674', low: '#d8a531', trim: '#fffaf0', leg: '#f4eee0', hat: '#f6d674', lens: '#1a1a1d', ski: '#f6d674', edge: '#fffaf0', boot: '#efe6d2' },
-    patrol: { bag: '#d3202f', legx: '#f4f2ec', name: 'Ski patrol', top: '#d3202f', low: '#17181c', trim: '#f4f2ec', leg: '#17181c', hat: '#f4f2ec', lens: '#2b2f38', ski: '#d3202f', edge: '#f4f2ec', boot: '#26262b', glove: '#17181c' },
+    patrol: { bag: '#d3202f', legx: '#f4f2ec', name: 'Ski patrol', top: '#d3202f', low: '#17181c', trim: '#f4f2ec', leg: '#2b2e35', hat: '#f4f2ec', lens: '#2b2f38', ski: '#d3202f', edge: '#f4f2ec', boot: '#26262b', glove: '#17181c' },
     neon: { bag: '#19d3c5', legx: '#ffe14a', puff: true, name: 'Neon 88', top: '#ff3fa4', low: '#5b2bd6', trim: '#ffe14a', leg: '#1ecbe1', hat: '#ffe14a', lens: '#ff3fa4', ski: '#19d3c5', edge: '#ff3fa4', boot: '#f4f2ec', glove: '#5b2bd6', neck: '#19d3c5' },
     summit: { bag: '#c9a227', legx: '#c9a227', name: 'Black and gold', top: '#16171b', low: '#0f1013', trim: '#c9a227', leg: '#131418', hat: '#16171b', lens: '#f0b429', ski: '#0f1013', edge: '#c9a227', boot: '#1a1b1f', glove: '#0f1013' },
     // the rivals
@@ -80,21 +80,20 @@
     V(-0.22, 1.46, 0), V(0.22, 1.46, 0), V(-0.22, 1.16, 0), V(0.22, 1.16, 0), V(-0.22, 0.87, 0), V(0.22, 0.87, 0), V(0, 0, 0), V(-0.11, 0.04, 0), V(0.11, 0.04, 0), V(-0.22, 0.87, 0), V(0.22, 0.87, 0),
   ];
 
-  function skiGeo(edgeOut) {
-    // a parabolic ski: wide tip, narrow waist, turned-up tip and tail
-    const L = 1.68, N = 18, pos = [], idx = [];
+  function skiGeo(rough) {
+    // a parabolic ski: wide tip, narrow waist, turned-up tip and tail, thick under the boot and thin at the ends, with sides that slope in above a steel edge
+    const L = 1.68, N = rough ? 9 : 24, pos = [], idx = [], R = rough ? 4 : 8;
     const half = (k) => 0.041 + 0.026 * Math.pow(Math.abs(k * 2 - 1), 2.2) * (k > 0.5 ? 1 : 0.8) * (1 - smooth(0.955, 1, k)) - 0.03 * smooth(0.93, 1, k) - 0.012 * smooth(0.06, 0, k);
     for (let i = 0; i <= N; i++) {
-      const k = i / N, z = L * 0.44 - k * L, w = Math.max(0.008, half(k));
-      const y = 0.17 * Math.pow(smooth(0.84, 1.04, k), 1.4) + 0.05 * Math.pow(smooth(0.09, -0.05, k), 1.5);
-      const th = 0.016;
-      pos.push(-w, y, z, w, y, z, w, y + th, z, -w, y + th, z);
-      if (i) { const a = (i - 1) * 4, b = i * 4; for (let j = 0; j < 4; j++) { const j2 = (j + 1) % 4; idx.push(a + j, b + j, a + j2, a + j2, b + j, b + j2); } }
+      const u = i / N, k = u < 0.75 ? u * 1.08 : 0.81 + (u - 0.75) * 0.76, z = L * 0.44 - k * L, w = Math.max(0.008, half(k));
+      const y = 0.17 * Math.pow(smooth(0.84, 1.04, k), 1.4) + 0.05 * Math.pow(smooth(0.09, -0.05, k), 1.5), th = 0.009 + 0.012 * Math.pow(Math.max(0, 1 - Math.pow(Math.abs(k - 0.46) * 2.05, 2)), 1.2), in_ = Math.min(w * 0.4, 0.007);
+      if (rough) pos.push(-w, y, z, w, y, z, w - in_, y + th, z, in_ - w, y + th, z); else pos.push(-w, y, z, w, y, z, w, y + 0.004, z, w - in_ * 0.45, y + th * 0.8, z, w - in_ * 1.6, y + th, z, -(w - in_ * 1.6), y + th, z, -(w - in_ * 0.45), y + th * 0.8, z, -w, y + 0.004, z);
+      if (i) { const a = (i - 1) * R, b = i * R; for (let j = 0; j < R; j++) { const j2 = (j + 1) % R; idx.push(a + j, b + j, a + j2, a + j2, b + j, b + j2); } }
     }
     const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); g.setIndex(idx);
     const f = g.toNonIndexed(); f.computeVertexNormals(); return f;
   }
-  const SKI = { g: null, b: null };
+  const SKI = { g: null, b: null }; G.skiRough = () => (SKI.r = SKI.r || skiGeo(true));
   // a wooden sledge, 1.15 m long: two runners that curl up at the front, slats across the top. c: 0 slats, 1 runners, 2 steel. it hangs off the deck bone
   const PARTS = []; const sledge = () => { if (PARTS.length) return PARTS; const add = (w, h, d, x, y, z, c, rx = 0, rz = 0) => PARTS.push([new THREE.BoxGeometry(w, h, d).rotateX(rx).rotateZ(rz).translate(x, y, z).toNonIndexed(), c]); for (const s of [-1, 1]) { const x = s * 0.2, line = [[0.55, 0.012], [0.2, 0.012], [-0.3, 0.012], [-0.47, 0.03], [-0.6, 0.085], [-0.68, 0.17], [-0.7, 0.26], [-0.66, 0.32]]; for (let i = 1; i < line.length; i++) { const [z0, y0] = line[i - 1], [z1, y1] = line[i], l = Math.hypot(z1 - z0, y1 - y0), a = Math.atan2(y1 - y0, -(z1 - z0)); add(0.042, 0.034, l + 0.012, x, (y0 + y1) / 2 + 0.012, (z0 + z1) / 2, 1, a); add(0.046, 0.008, l + 0.01, x, (y0 + y1) / 2 - 0.008, (z0 + z1) / 2, 2, a); } for (const z of [0.4, 0.02, -0.34]) add(0.034, 0.2, 0.045, x * 0.96, 0.12, z, 1, 0, s * 0.1); add(0.036, 0.034, 1.08, x * 0.9, 0.225, -0.04, 1); }
     for (const z of [0.4, 0.02, -0.34]) add(0.4, 0.03, 0.04, 0, 0.2, z, 1); for (let i = 0; i < 5; i++) add(0.062, 0.018, 1.1, (i - 2) * 0.078, 0.252, -0.03, 0); add(0.44, 0.03, 0.035, 0, 0.3, -0.665, 1); return PARTS; };
