@@ -41,7 +41,7 @@
           normal = normalize((viewMatrix * vec4(wn2_, 0.)).xyz);`,
         fLight: `
           vec3 direct_ = reflectedLight.directDiffuse; float ind_ = dot(reflectedLight.indirectDiffuse, vec3(.3, .5, .2)); // lit the same way as the snow around it
-          outgoingLight = direct_ * 1.62 + mix(reflectedLight.indirectDiffuse, vec3(ind_), .2) * 1.16 * (1. + dot(wn2_.xz, vec2(.55, .62)) * .55) * (1. - (floor_ * .04 + wall_ * .07) * deep_) + diffuseColor.rgb * lampSoft(vW, wn2_) * 1.05; outgoingLight = mix(outgoingLight, 1. - exp(-outgoingLight * 1.35), smoothstep(.45, 1.1, outgoingLight));
+          outgoingLight = direct_ * 1.62 + mix(reflectedLight.indirectDiffuse, vec3(ind_), .2) * 1.16 * clamp(1. + dot(flat_.xz, vec2(.55, .62)) * .5 + dot(wn2_.xz - flat_.xz, normalize(uSunDir.xz + 1e-4)) * mix(.62, .5, clamp(dot(direct_, vec3(.4)) * 1.6, 0., 1.)), .55, 1.2) * (1. - (floor_ * .04 + wall_ * .07) * deep_) + diffuseColor.rgb * lampSoft(vW, wn2_) * 1.05; outgoingLight = mix(outgoingLight, 1. - exp(-outgoingLight * 1.35), smoothstep(.45, 1.1, outgoingLight));
           diffuseColor.a = mask_ * smoothstep(0., .22, vA) * .96;`,
       });
       this.mesh = new THREE.Mesh(g, mat); this.mesh.receiveShadow = true;
@@ -94,6 +94,7 @@
             vec2 p = gl_PointCoord - .5; float r = length(p) * 2., a;
             float back = pow(max(dot(vV, uSunDir), 0.), 6.); vec3 sun = uSunCol * vL, amb = uAir + vLamp * .8;
             if (vK > 2.5) { a = smoothstep(1., .15, r) * vA; if (a < .01) discard; gl_FragColor = vec4(vC * pow(min(vec3(1.), amb + sun * .8), vec3(.4545)), a); return; }
+            if (vK < -.5) { float m_ = texture2D(uNoise, p * .35 + vR * 5.7).r; a = pow(max(0., 1. - r), 1.3) * smoothstep(.25, .7, m_ + .25 * (1. - r)) * vA; if (a < .01) discard; gl_FragColor = linearToOutputTexel(vec4(1. - exp(-(amb + sun * (.55 + back)) * 1.35), a)); return; }
             if (vK > 1.5) { a = smoothstep(1., .55, r) * vA; if (a < .01) discard; gl_FragColor = linearToOutputTexel(vec4(1. - exp(-(amb * .95 + sun * (.6 + back)) * 1.5), a * .85)); return; }
             // a torn handful of snow: thick in the middle, ragged at the edge, and as it thins out it breaks into wisps instead of fading like smoke
             float cs = cos(vR * 6.283), sn = sin(vR * 6.283); vec2 q = mat2(cs, sn, -sn, cs) * p; vec4 t = texture2D(uNoise, q * .2 + vR * 7.31), f = texture2D(uNoise, q * .62 + vR * 3.7), h = texture2D(uNoise, q * 1.9 + vR * 1.9), i = texture2D(uNoise, q * 5.3 + vR * 4.1);
@@ -106,11 +107,13 @@
     }
     put(kind, x, y, z, vx, vy, vz, size, life) {
       const i = this.i, a = i * 3, d = this.d; this.i = (i + 1) % this.n; this.busy = true;
-      this.p[a] = x; this.p[a + 1] = y; this.p[a + 2] = z; this.v[a] = vx; this.v[a + 1] = vy; this.v[a + 2] = vz; this.life[i] = this.max[i] = life; this.sz[i] = size; this.kind[i] = kind; d[i * 4 + 2] = Math.random(); d[i * 4 + 3] = kind; return i;
+      this.p[a] = x; this.p[a + 1] = y; this.p[a + 2] = z; this.v[a] = vx; this.v[a + 1] = vy; this.v[a + 2] = vz; this.life[i] = this.max[i] = life; this.sz[i] = size; this.kind[i] = kind; d[i * 4 + 2] = Math.random(); d[i * 4 + 3] = kind > 3 ? -1 : kind; return i;
     }
     emit(x, y, z, vx, vy, vz, size, life, tint) { const i = this.put(tint ? PAPER : POWDER, x, y, z, vx, vy, vz, tint ? size : size * 2.1, life); if (tint) { this.c.set(tint, i * 3); this.g.attributes.tint.needsUpdate = true; } }
     fling(x, y, z, vx, vy, vz, size, life) { this.put(THROWN, x, y, z, vx, vy, vz, size, life); }
     grain(x, y, z, vx, vy, vz, size, life) { this.put(GRAIN, x, y, z, vx, vy, vz, size, life); }
+    // breath on cold air: a little cloud that drifts up and is gone
+    breathe(x, y, z, vx, vy, vz) { this.put(4, x, y, z, vx, vy, vz, 0.075 + Math.random() * 0.03, 0.9 + Math.random() * 0.5); }
     burst(x, y, z, n, power, size) {
       for (let k = 0; k < n; k++) { const a = Math.random() * 6.283, r = Math.random(), cx = Math.cos(a), cz = Math.sin(a); this.emit(x + cx * 0.3, y + 0.1, z + cz * 0.3, cx * power * r, power * (0.35 + Math.random() * 0.75), cz * power * r, size * (0.5 + Math.random()), 0.5 + Math.random() * 0.6); if (k % 2) this.grain(x + cx * 0.2, y + 0.1, z + cz * 0.2, cx * power * (0.5 + r), power * (0.6 + Math.random()), cz * power * (0.5 + r), 0.02 + Math.random() * 0.025, 0.8); }
     }
@@ -120,13 +123,13 @@
     }
     update(dt, px, air, lit) {
       const { p, v, d, life, max, sz, kind } = this, u = this.pts.material.uniforms; u.uPx.value = px; if (lit !== undefined) u.uLit.value += (lit - u.uLit.value) * Math.min(1, dt * 6); if (air) { const c = u.uAir.value.copy(air.color), l = c.r * 0.3 + c.g * 0.5 + c.b * 0.2; c.lerp(GREY.setRGB(l, l, l), 0.4).multiplyScalar(air.intensity * 0.5); } this.pts.visible = this.busy; if (!this.busy) return;
-      const DR = [Math.exp(-2.6 * dt), Math.exp(-0.9 * dt), Math.exp(-0.5 * dt), Math.exp(-1.6 * dt)], GR = [4.2 * dt, 9.2 * dt, 9.8 * dt, 2.15 * dt]; let any = false;
+      const DR = [Math.exp(-2.6 * dt), Math.exp(-0.9 * dt), Math.exp(-0.5 * dt), Math.exp(-1.6 * dt), Math.exp(-1.7 * dt)], GR = [4.2 * dt, 9.2 * dt, 9.8 * dt, 2.15 * dt, -0.22 * dt]; let any = false;
       for (let i = 0; i < this.n; i++) {
         const a = i * 3, b = i * 4; if (life[i] <= 0) { if (d[b] !== 0) { d[b] = 0; any = true; } continue; }
         any = true; life[i] -= dt; const k = Math.max(0, life[i] / max[i]), K = kind[i], dr = DR[K];
         v[a] *= dr; v[a + 2] *= dr; v[a + 1] = v[a + 1] * dr - GR[K];
         p[a] += v[a] * dt; p[a + 1] += v[a + 1] * dt; p[a + 2] += v[a + 2] * dt;
-        d[b] = K === PAPER ? Math.min(1, k * 3) : K === GRAIN ? Math.min(1, k * 4) * 0.95 : K === THROWN ? Math.min(1, (1 - k) * 14) * Math.min(1, k * 1.7) * 0.9 : Math.min(1, (1 - k) * 9) * k * 0.55; d[b + 1] = K === POWDER ? sz[i] * (2.7 - k * 1.7) : K === THROWN ? sz[i] * (2.1 - k * 1.1) : sz[i];
+        d[b] = K === 4 ? Math.min(1, (1 - k) * 5) * k * 0.75 : K === PAPER ? Math.min(1, k * 3) : K === GRAIN ? Math.min(1, k * 4) * 0.95 : K === THROWN ? Math.min(1, (1 - k) * 14) * Math.min(1, k * 1.7) * 0.9 : Math.min(1, (1 - k) * 9) * k * 0.55; d[b + 1] = K === 4 ? sz[i] * (5.2 - k * 4.0) : K === POWDER ? sz[i] * (2.7 - k * 1.7) : K === THROWN ? sz[i] * (2.1 - k * 1.1) : sz[i];
       }
       this.g.attributes.position.needsUpdate = this.g.attributes.data.needsUpdate = true; this.busy = any;
     }
