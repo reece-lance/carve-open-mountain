@@ -19,7 +19,8 @@
         key: 'tracks', uniforms: this.u,
         vHead: 'attribute vec3 born, lie; varying vec3 vLie; attribute vec4 side; uniform float uNow; uniform vec3 uKeep, uSunDir; varying float vA, vH, vD; varying vec4 vS;',
         vEnd: 'float age_ = uNow - born.x; vA = born.y * (1. - smoothstep(uKeep.x, uKeep.y, age_)) * exp((viewMatrix * vec4(vW, 1.)).z * uKeep.z); vS = side; vLie = lie; vH = side.w; vD = born.z; { vec4 e_ = viewMatrix * vec4(vW, 1.); float r_ = length(e_.xyz); gl_Position.z = (projectionMatrix * vec4(e_.xyz * (1. - min(.4, (.12 + r_ * .012) / r_)), 1.)).z / (projectionMatrix * vec4(e_.xyz * (1. - min(.4, (.12 + r_ * .012) / r_)), 1.)).w * gl_Position.w; } if (vA < .004) gl_Position = vec4(2., 2., 2., 1.); transformed += uSunDir * .3;', // look for shadows a little way up towards the sun, or the snow shades itself in stripes
-        fHead: `varying vec3 vLie; varying float vA, vH, vD; varying vec4 vS; float sm_(float a, float b, float x) { return smoothstep(a, b, x); }`,
+        fHead: `varying vec3 vLie; varying float vA, vH, vD; varying vec4 vS; float sm_(float a, float b, float x) { return smoothstep(a, b, x); }
+        ${G.STONE}`,
         fColor: `
           vec2 across_ = normalize(vS.xy + vec2(1e-5, 0.)); float u_ = vS.z, m_ = abs(u_), w_ = vH; // metres from the middle, and half the width of the ski
           vec4 t1_ = texture2D(uNoise, vec2(u_ * 2.3, vD * .035)), t2_ = texture2D(uNoise, vW.xz * 1.9);
@@ -28,8 +29,7 @@
           vec4 t3_ = texture2D(uNoise, vec2(vD * .23, sign(u_) * .31 + u_ * .6)), t4_ = texture2D(uNoise, vW.xz * 5.3); // how it crumbles along its length, and the crumbs themselves
           float edge_ = w_ * mix(1., 1.25, soft_) + (t2_.r - .5) * min(.022, w_ * .7) + (t3_.r - .5) * mix(.018, .05, soft_), wl_ = mix(min(.02, w_ * .55 + .004), .045, soft_), crumb_ = smoothstep(.56, .7, t4_.r) * fine_;
           float floor_ = 1. - sm_(edge_ - wl_ - a_, edge_ + .006 + a_, m_), rim_ = sm_(edge_ - a_, edge_ + .014 + a_, m_) * (1. - sm_(edge_ + bank_ * .4, edge_ + bank_, m_)) * fine_;
-          vec3 gn_ = vec3(vLie.x, sqrt(max(.02, 1. - dot(vLie.xy, vLie.xy))), vLie.y); vec2 cp_ = abs(gn_.x) > abs(gn_.z) ? vW.zy : vW.xy; // the same sum the ground does to decide where rock shows through
-          float bare_ = smoothstep(.735, .64, gn_.y + (texture2D(uNoise, cp_ * vec2(.06, .11)).r - .5) * .24 + (texture2D(uNoise, cp_ * vec2(.011, .019)).r - .5) * .34 + (texture2D(uNoise, vW.xz * .0021).r - .5) * .16) * smoothstep(-.4, .4, vLie.z);
+          vec3 gn_ = vec3(vLie.x, sqrt(max(.02, 1. - dot(vLie.xy, vLie.xy))), vLie.y); float bare_ = stone_(gn_, vW) * smoothstep(-.4, .4, vLie.z); // where rock shows through
           float deep_ = min(1., vA * 1.5), mask_ = (1. - sm_(edge_ + bank_ * .35 + crumb_ * bank_ * .4, edge_ + bank_, m_)) * (1. - smoothstep(.12, .5, bare_));
           diffuseColor.rgb = vec3(.925, .945, .985) * (1. - floor_ * .03 * deep_ - floor_ * (t1_.r - .5) * .1 + rim_ * (.03 + crumb_ * .05));`,
         fNormal: `

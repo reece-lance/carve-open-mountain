@@ -9,10 +9,10 @@ export function boulder(seed) {
   const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(P.flatMap((v) => [v.x, v.y, v.z]), 3)); g.setIndex(I); g.computeVertexNormals(); return g;
 }
 export const stone = () => G.dress(new THREE.MeshLambertMaterial({ color: '#ffffff' }), {
-  key: 'stone', vHead: 'varying vec3 vR;', vBegin: 'vR = position;', fHead: 'varying vec3 vR;',
-  fColor: `vec3 wn_ = normalize(vWN), aw_ = pow(abs(wn_), vec3(3.)); aw_ /= aw_.x + aw_.y + aw_.z; vec3 q_ = vW * .31;
-    vec4 a_ = texture2D(uNoise, q_.zy) * aw_.x + texture2D(uNoise, q_.xz) * aw_.y + texture2D(uNoise, q_.xy) * aw_.z, b_ = texture2D(uNoise, q_.zy * 4.7 + .3) * aw_.x + texture2D(uNoise, q_.xz * 4.7 + .3) * aw_.y + texture2D(uNoise, q_.xy * 4.7 + .3) * aw_.z;
-    float cr_ = smoothstep(.0, .055, abs(a_.g - .5)) * .5 + .5 * smoothstep(.0, .05, abs(b_.r - .47)); vec3 st_ = mix(vec3(.13, .125, .125), vec3(.33, .30, .27), smoothstep(.3, .7, a_.r)) * (.62 + .76 * b_.g) * mix(.42, 1., cr_); st_ = mix(st_, vec3(.36, .27, .10), smoothstep(.62, .70, b_.b) * smoothstep(.5, .62, a_.b) * .55);
-    float sn_ = smoothstep(.50, .66, wn_.y + (b_.r - .5) * .5 + (a_.r - .5) * .35 - .1 * (1. - cr_)); sn_ = max(sn_, smoothstep(.13, .02, vR.y + (b_.g - .5) * .12) * .9); diffuseColor.rgb = mix(st_, vec3(.80, .85, .93), sn_);`,
-  fNormal: `{ vec3 d_ = vec3(b_.g - texture2D(uNoise, q_.zy * 4.7 + vec2(.31, .3)).g * aw_.x - texture2D(uNoise, q_.xz * 4.7 + vec2(.31, .3)).g * aw_.y - texture2D(uNoise, q_.xy * 4.7 + vec2(.31, .3)).g * aw_.z, b_.r - .5, a_.b - .5); normal = normalize(normal + (viewMatrix * vec4(d_ * (1. - sn_) * vec3(5., 1.1, 1.1), 0.)).xyz); }`,
+  key: 'stone', vHead: 'varying vec3 vR;', vBegin: 'vR = position;', fHead: 'varying vec3 vR; uniform mediump sampler2DArray tSurf; vec3 rn_ = vec3(0.);',
+  fColor: `vec3 wn_ = normalize(vWN), aw_ = pow(abs(wn_), vec3(4.)); aw_ /= aw_.x + aw_.y + aw_.z; vec3 q_ = vW / 2.7; // the same photograph of rock from three sides, blended where they meet
+    vec4 x_ = texture(tSurf, vec3(q_.zy, 9.)), y_ = texture(tSurf, vec3(q_.xz, 9.)), z_ = texture(tSurf, vec3(q_.xy, 9.)), a_ = texture2D(uNoise, vW.xz * .31 + vW.y * .13), s_ = x_ * aw_.x + y_ * aw_.y + z_ * aw_.z; rn_ = (vec3(0., x_.g, x_.r) - vec3(0., .502, .502)) * aw_.x + (vec3(y_.r, 0., y_.g) - vec3(.502, 0., .502)) * aw_.y + (vec3(z_.r, z_.g, 0.) - vec3(.502, .502, 0.)) * aw_.z;
+    vec3 st_ = mix(vec3(.12, .115, .12), vec3(.42, .395, .37), smoothstep(.15, .85, s_.b)) * (.62 + .6 * smoothstep(.15, .6, s_.a)) * (.8 + .4 * a_.r); st_ = mix(st_, vec3(.34, .29, .13), smoothstep(.60, .70, a_.b) * smoothstep(.45, .65, s_.b) * .5);
+    float sn_ = smoothstep(.52, .66, wn_.y + (a_.r - .5) * .4 + (.5 - s_.a) * .45); sn_ = max(sn_, smoothstep(.13, .02, vR.y + (a_.g - .5) * .12) * .9); diffuseColor.rgb = mix(st_, vec3(.86, .90, .97), sn_);`,
+  fNormal: `normal = normalize(normal - (viewMatrix * vec4(rn_ * (1. - sn_) * 2.6, 0.)).xyz);`,
   fLight: 'outgoingLight *= 1. + .35 * sn_;' });

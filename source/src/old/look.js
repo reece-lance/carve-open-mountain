@@ -24,18 +24,26 @@
     uTop: { value: RAW('#000') }, uMid: { value: RAW('#000') }, uHor: { value: RAW('#000') }, uFog: { value: RAW('#000') }, uGlow: { value: RAW('#000') },
     uSunDir: { value: new THREE.Vector3(0, 1, 0) }, uSunCol: { value: C('#fff') }, uFogD: { value: 0.001 }, uTime: { value: 0 }, uCloud: { value: 0 }, uStars: { value: 0 },
     uSea: { value: 0 }, uFlood: { value: 0 }, uSpec: { value: 0 }, uDisc: { value: 1 }, uNoise: { value: null }, uSnow: { value: 0 }, uFresh: { value: 0 }, uBlow: { value: [0, 1, 2, 3].map(() => new THREE.Vector4(0, 0, 1, 0)) }, uFocus: { value: new THREE.Vector3() }, uWind: { value: new THREE.Vector3() }, uNear: { value: 50 }, uSee: { value: 0 }, uHaze: { value: 0.86 },
-    uAir: { value: new THREE.Color() }, uNight: { value: 0 }, // light from the whole sky, and how far into the night it is, whatever the weather
+    tSurf: { value: null }, uAir: { value: new THREE.Color() }, uNight: { value: 0 }, // light from the whole sky, and how far into the night it is, whatever the weather
   };
 
-  const FOG_FN = `
-    uniform vec3 uFog, uGlow, uSunDir; uniform float uFogD, uFlood, uHaze;
+  const FOG_FN = `\n#GRADE#
+    uniform vec3 uFog, uGlow, uSunDir, uAir; uniform float uFogD, uFlood, uHaze;
     varying vec3 vW;
     vec3 haze(vec3 c) {
       vec3 rd = vW - cameraPosition; float d = length(rd); rd /= d;
       float f = (1. - exp(-pow(d * uFogD, 1.35))) * uHaze;
       float s = pow(max(dot(rd, uSunDir), 0.), 5.);
-      return mix(c, mix(uFog, uGlow, s * .85), clamp(f, 0., 1.));
-    }`;
+      return grade_(mix(c, mix(uFog, uGlow, s * .85), clamp(f, 0., 1.)));
+    }
+    float sh_ = 1.; // how much of the sun gets past the things nearby
+    vec3 tone_(vec3 c) { return mix(c, 1. - exp(-c * 1.35), smoothstep(.45, 1.1, c)); } // bright things roll off into white instead of being cut off
+    // the sky is never the same all round: brighter towards the sun, darker behind you, and a shadow keeps some of the sky out too. this is what gives things a shape in the shade
+    float open_(vec3 n) { return (1. + .34 * dot(n.xz, normalize(uSunDir.xz + 1e-4))) * (.82 + .18 * sh_); }`;
+  // how much bare rock shows at a spot: the same sum the snow does (ground.js), for things that lie on the snow and must not lie on rock
+  G.STONE = `uniform mediump sampler2DArray tSurf; float stone_(vec3 n, vec3 w) { vec2 c = abs(n.x) > abs(n.z) ? w.zy : w.xy; vec4 d = texture2D(uNoise, w.xz * .0021), a = texture2D(uNoise, c * vec2(.011, .019)), b = texture2D(uNoise, c * vec2(.06, .11)), cr = texture(tSurf, vec3(c / 41. + d.gb * .12, 11.)), rk = texture(tSurf, vec3(c / vec2(6.4, 5.2), 9.));
+    float bare = n.y + (b.r - .5) * .16 + (a.r - .5) * .34 + (d.r - .5) * .18, lie = cr.a * .8 + (rk.a - .5) * .35 + (b.r - .5) * .5 + .08; return smoothstep(.80, .70, bare + (cr.a - .45) * .12) * (1. - smoothstep(.40, .56, lie + (n.y - .60) * 1.1)); }`;
+  G.GRADE = `vec3 grade_(vec3 c) { float l = dot(c, vec3(.3, .55, .15)); c = max(mix(vec3(l), c, 1.1), 0.); return mix(c, c * c * (3. - 2. * c), .16); }`;
   const FLOOD_FN = `
     float pool(float t, float x) { // pools of light under the floodlights, every 44 metres
       float k = mod(t + 22., 44.) - 22.;
@@ -73,11 +81,13 @@
         vec2 t = 1. / size, u = p.xy * size, b = floor(u + .5), s = u + .5 - b, w0 = 3. - 2. * s, w1 = 1. + 2. * s, o0 = (2. - s) / w0 - 1., o1 = s / w1 + 1.; b = (b - .5) * t; o0 *= t; o1 *= t;
         float l = w0.x * w0.y * texture(tShade, vec3(b + o0, p.z)) + w1.x * w0.y * texture(tShade, vec3(b + vec2(o1.x, o0.y), p.z)) + w0.x * w1.y * texture(tShade, vec3(b + vec2(o0.x, o1.y), p.z)) + w1.x * w1.y * texture(tShade, vec3(b + o1, p.z));
         vec2 e = smoothstep(vec2(.5), vec2(.44), abs(p.xy - .5)); return mix(1., l / 16., power * e.x * e.y); } // and it fades out towards the edge of the picture, so shadows do not pop in
-    #endif`, LIT_ = THREE.ShaderChunk.lights_fragment_begin.replace('getShadow( directionalShadowMap[ i ], ', 'shade_( ');
+    #endif`, LIT_ = THREE.ShaderChunk.lights_fragment_begin.replace('getShadow( directionalShadowMap[ i ], ', 'sh_ = shade_( ');
   // a sign, a post or a hut between you and the camera, or right up against the camera, is thinned out in an even pattern so that you can always see where you are going
   const SEEN = new Set(['town', 'banner', 'banner2', 'gate2', 'ink']), SEE = `if (uSee > .5) { float cam_ = distance(vW, cameraPosition); if (cam_ < 20.) { vec3 l_ = uFocus + vec3(0., 1., 0.) - cameraPosition; float len_ = max(length(l_), .1); l_ /= len_; float a_ = dot(vW - cameraPosition, l_), e_ = length(vW - cameraPosition - l_ * a_), in_ = step(0., a_) * smoothstep(len_ - 1.4, len_ - 2.4, a_) * smoothstep(1.5, .7, e_) * step(len_, 17.), keep_ = min(smoothstep(1.2, 3.6, cam_), 1. - .85 * in_);
         if (keep_ < .99) { ivec2 q_ = ivec2(gl_FragCoord.xy) & 3; int m_ = (q_.x ^ q_.y); float b_ = float(((m_ & 1) << 3) | ((q_.y & 1) << 2) | (m_ & 2) | ((q_.y & 2) >> 1)); if ((b_ + .5) / 16. > keep_) discard; } } }`;
+  const MADE = new Set(['town', 'steel', 'gate2', 'sleigh']); // kinds of thing that say what they are made of
   function dress(mat, opt = {}) {
+    if (G.SURF && MADE.has(opt.key)) { const Z = G.SURF; opt = { ...opt, vHead: (opt.vHead || '') + Z.vHead, vEnd: (opt.vEnd || '') + Z.vEnd, fHead: (opt.fHead || '') + Z.fHead, fColor: (opt.fColor || '') + Z.fColor, fNormal: Z.fNormal + (opt.fNormal || ''), fLight: (opt.fLight || '') + Z.fLight, shut: true }; }
     mat.onBeforeCompile = (sh) => {
       Object.assign(sh.uniforms, U, opt.uniforms || {});
       sh.vertexShader = sh.vertexShader
@@ -92,13 +102,14 @@
           vW = (modelMatrix * wp_).xyz; vWN = normalize(mat3(modelMatrix) * wn_);\n${opt.vEnd || ''}`);
       sh.fragmentShader = sh.fragmentShader
         .replace('#include <shadowmap_pars_fragment>', SHADE).replace('#include <lights_fragment_begin>', LIT_)
-        .replace('#include <common>', `#include <common>\n${FOG_FN}\n${FLOOD_FN}\nvarying vec3 vWN; uniform float uTime, uSpec; uniform vec3 uSunCol, uFocus; uniform float uNear, uSee; uniform sampler2D uNoise;\n${U.tSun ? SUN : ''}\n${G.LAMP}\n${opt.fHead || ''}`)
-        .replace('#include <lights_fragment_end>', `#include <lights_fragment_end>\n${U.tSun && opt.key !== 'ground' && opt.key !== 'far' ? 'reflectedLight.directDiffuse *= sunny(vW);' : ''}`)
+        .replace('#include <common>', `#include <common>\n${FOG_FN.replace('#GRADE#', G.GRADE)}\n${FLOOD_FN}\nvarying vec3 vWN; uniform float uTime, uSpec; uniform vec3 uSunCol, uFocus; uniform float uNear, uSee; uniform sampler2D uNoise;\n${U.tSun ? SUN : ''}\n${G.LAMP}\n${opt.fHead || ''}`)
+        .replace('#include <lights_fragment_end>', `#include <lights_fragment_end>\n${U.tSun && opt.key !== 'ground' && opt.key !== 'far' ? 'reflectedLight.directDiffuse *= sunny(vW); reflectedLight.indirectDiffuse *= open_(normalize(vWN))' + (opt.shut ? ' * shut_' : '') + ';' : ''}`)
         .replace('#include <color_fragment>', `#include <color_fragment>\n${SEEN.has(opt.key) ? SEE : ''}\n${opt.fColor || ''}`)
         .replace('#include <normal_fragment_maps>', `#include <normal_fragment_maps>\n${opt.fNormal || ''}`)
         .replace('#include <opaque_fragment>', `
           ${opt.fLight === undefined ? 'outgoingLight += diffuseColor.rgb * vec3(1., .74, .45) * uFlood * .8 * pool(-vW.z, vW.x - uFocus.x) * (1. - smoothstep(3., 15., vW.y - uFocus.y)) * (.55 + .45 * vWN.y);' : opt.fLight}
           ${opt.key === 'ground' || opt.key === 'tracks' || opt.key === 'far' ? '' : 'if (uLampK > .01) outgoingLight += diffuseColor.rgb * lampAt(vW, normalize((vec4(normal, 0.) * viewMatrix).xyz));'}
+          ${opt.key === 'ground' || opt.key === 'far' ? '' : 'outgoingLight = tone_(outgoingLight);'}
           #include <opaque_fragment>`)
         .replace('#include <fog_fragment>', 'gl_FragColor.rgb = haze(gl_FragColor.rgb);' + (opt.fAir || ''));
     };
@@ -108,21 +119,24 @@
 
   /* ---------- a small helper that merges coloured shapes into one mesh ---------- */
   class Shape {
-    constructor() { this.p = []; this.n = []; this.c = []; }
+    constructor(stuff) { this.p = []; this.n = []; this.c = []; this.s = []; this.stuff = stuff; } // stuff: what it is made of, or nothing to go by the colour
+    as(stuff) { this.stuff = stuff; return this; }
     add(geo, color, m) {
       const g = geo.index ? geo.toNonIndexed() : geo;
       if (m) g.applyMatrix4(m);
       const pos = g.attributes.position, nor = g.attributes.normal;
       const col = typeof color === 'function' ? null : C(color), v = new THREE.Vector3(), nn = new THREE.Vector3();
+      // the grain runs along the longest way
+      const lo = [1e9, 1e9, 1e9], hi = [-1e9, -1e9, -1e9]; for (let i = 0; i < pos.count; i++) for (let a = 0; a < 3; a++) { const q = pos.array[i * 3 + a]; if (q < lo[a]) lo[a] = q; if (q > hi[a]) hi[a] = q; } const e = [hi[0] - lo[0], hi[1] - lo[1], hi[2] - lo[2]], way = e[0] > e[1] * 1.15 && e[0] >= e[2] ? 0 : e[2] > e[1] * 1.15 ? 2 : 1, sfOf = (c) => { const m = G.STUFF ? G.STUFF(c, this.stuff) : -1; return m < 0 ? 0 : (m + 1) * 4 + way; }; let sf = col ? sfOf(col) : 0;
       for (let i = 0; i < pos.count; i++) {
-        v.fromBufferAttribute(pos, i); nn.fromBufferAttribute(nor, i);
+        v.fromBufferAttribute(pos, i); nn.fromBufferAttribute(nor, i); if (!col && i % 3 === 0) sf = sfOf(color(v, nn, i)); this.s.push(sf);
         this.p.push(v.x, v.y, v.z); this.n.push(nn.x, nn.y, nn.z);
         const c = col || color(v, nn, i);
         this.c.push(c.r, c.g, c.b);
       }
       return this;
     }
-    merge(o, m) { const nm = new THREE.Matrix3().getNormalMatrix(m), v = new THREE.Vector3(); for (let i = 0; i < o.p.length; i += 3) { v.fromArray(o.p, i).applyMatrix4(m); this.p.push(v.x, v.y, v.z); v.fromArray(o.n, i).applyMatrix3(nm).normalize(); this.n.push(v.x, v.y, v.z); this.c.push(o.c[i], o.c[i + 1], o.c[i + 2]); } return this; }
+    merge(o, m) { const nm = new THREE.Matrix3().getNormalMatrix(m), v = new THREE.Vector3(); for (let i = 0; i < o.p.length; i += 3) { v.fromArray(o.p, i).applyMatrix4(m); this.p.push(v.x, v.y, v.z); v.fromArray(o.n, i).applyMatrix3(nm).normalize(); this.n.push(v.x, v.y, v.z); this.c.push(o.c[i], o.c[i + 1], o.c[i + 2]); this.s.push(o.s[i / 3] || 0); } return this; }
     box(w, h, d, color, x = 0, y = 0, z = 0, rx = 0, ry = 0, rz = 0) { return this.add(new THREE.BoxGeometry(w, h, d), color, M(x, y, z, rx, ry, rz)); }
     cyl(r0, r1, h, seg, color, x = 0, y = 0, z = 0, rx = 0, ry = 0, rz = 0) { return this.add(new THREE.CylinderGeometry(r0, r1, h, seg), color, M(x, y, z, rx, ry, rz)); }
     ball(r, color, x = 0, y = 0, z = 0, sx = 1, sy = 1, sz = 1, seg = 10) { return this.add(new THREE.SphereGeometry(r, seg, Math.ceil(seg * 0.7)), color, M(x, y, z, 0, 0, 0, sx, sy, sz)); }
@@ -135,7 +149,7 @@
       const g = new THREE.BufferGeometry();
       g.setAttribute('position', new THREE.Float32BufferAttribute(this.p, 3));
       g.setAttribute('normal', new THREE.Float32BufferAttribute(this.n, 3));
-      g.setAttribute('color', new THREE.Float32BufferAttribute(this.c, 3));
+      g.setAttribute('color', new THREE.Float32BufferAttribute(this.c, 3)); if (this.s.length * 3 === this.p.length) g.setAttribute('sf', new THREE.Float32BufferAttribute(this.s, 1));
       return g;
     }
   }
@@ -182,6 +196,7 @@
         uniform vec3 uTop, uMid, uHor, uFog, uGlow, uSunDir; uniform float uTime, uCloud, uStars, uNight, uSea, uDisc; uniform sampler2D uNoise;
         float n(vec2 p) { return texture2D(uNoise, p).r; }
         float h1(vec2 p) { return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453); }
+        ${G.GRADE}
         void main() {
           vec3 rd = normalize(vD); float y = rd.y, sd = max(dot(rd, uSunDir), 0.);
           vec3 hz = mix(mix(uHor, uFog, smoothstep(.06, -.03, y)), uGlow, pow(sd, 5.) * .85);
@@ -210,7 +225,7 @@
           // the sun, or the moon at night
           float disc = smoothstep(.99955, .99972, dot(rd, uSunDir));
           c = mix(c, vec3(1., .985, .94), disc * uDisc * smoothstep(-.01, .02, y));
-          gl_FragColor = vec4(c, 1.);
+          gl_FragColor = vec4(grade_(c), 1.);
         }`,
     });
     const m = new THREE.Mesh(new THREE.SphereGeometry(1, 32, 24), mat);
