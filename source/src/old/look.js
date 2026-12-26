@@ -51,7 +51,7 @@
     }`;
 
   // adds our haze and floodlights to one of three.js's own materials
-  const SUN = 'uniform sampler2D tSun; uniform vec4 uSunAt; uniform vec2 uSunSize; uniform float uSunK; float sunny(vec3 p) { vec2 s = texture2D(tSun, (vec2(p.x + uSunAt.y, p.z + uSunAt.z) / uSunAt.x + .5) / uSunSize).rg; return smoothstep(.15, .85, mix(s.x, s.y, uSunK)); }'; // is this spot in the shadow of a mountain?
+  const SUN = 'uniform sampler2D tCloud; uniform vec4 uDrift; float overcast_(vec2 p) { return 1. - uDrift.z * smoothstep(uDrift.w, uDrift.w + .12, texture2D(tCloud, p * .00013 + uDrift.xy).r); } uniform sampler2D tSun; uniform vec4 uSunAt; uniform vec2 uSunSize; uniform float uSunK; float sunny(vec3 p) { vec2 s = texture2D(tSun, (vec2(p.x + uSunAt.y, p.z + uSunAt.z) / uSunAt.x + .5) / uSunSize).rg; return smoothstep(.15, .85, mix(s.x, s.y, uSunK)) * overcast_(p.xz); }'; // is this spot in the shadow of a mountain, or of a cloud?
   G.SUN = SUN;
   const CELL = 16, BIG = { h: 13, reach: 50, kind: 1 }, STREET = { h: 5.4, reach: 25, kind: 2 };
   G.LAMPS = { BIG, STREET, CELL }; Object.assign(U, { tLamp: { value: null }, uLampK: { value: 0 }, uLampAt: { value: new THREE.Vector4(CELL, 1, 1, 0) }, uTorch: { value: new THREE.Vector4(0, 0, 0, 0) }, uTorchD: { value: new THREE.Vector3(0, 0, -1) } }); { const t = new THREE.DataTexture(new Uint8Array(4), 1, 1); t.needsUpdate = true; U.tLamp.value = t; }
@@ -210,6 +210,11 @@
     t.wrapS = t.wrapT = THREE.RepeatWrapping; t.minFilter = THREE.LinearMipmapLinearFilter; t.magFilter = THREE.LinearFilter; t.generateMipmaps = true; t.needsUpdate = true; // no extra sharpness at an angle: these are soft shapes that do not need it, and it is the dearest thing a graphics chip can be asked for
     return t;
   }
+
+  // the shadows of clouds, wandering over the mountains: soft shapes a kilometre or two across. each number is the share of the sky that is thinner than here, so half the picture is always under a half
+  { const S = 128, h = new Float32Array(S * S), f = (x, y) => fbm(x / 26 + 40, y / 26 + 7, 4, 11), d = new Uint8Array(S * S); for (let y = 0; y < S; y++) for (let x = 0; x < S; x++) { const a = x / S, b = y / S; h[y * S + x] = f(x, y) * (1 - a) * (1 - b) + f(x - S, y) * a * (1 - b) + f(x, y - S) * (1 - a) * b + f(x - S, y - S) * a * b; } Array.from(h.keys()).sort((a, b) => h[a] - h[b]).forEach((q, i) => (d[q] = (i / (S * S)) * 255.9));
+    const t = new THREE.DataTexture(d, S, S, THREE.RedFormat); t.wrapS = t.wrapT = THREE.RepeatWrapping; t.minFilter = THREE.LinearMipmapLinearFilter; t.magFilter = THREE.LinearFilter; t.generateMipmaps = true; t.unpackAlignment = 1; t.needsUpdate = true; U.tCloud = { value: t }; const D = (U.uDrift = { value: new THREE.Vector4(0, 0, 0, 0.8) }).value;
+    G.overcast = (x, z) => { if (D.z < 0.01) return 1; const u = (x * 0.00013 + D.x) * S - 0.5, v = (z * 0.00013 + D.y) * S - 0.5, i = Math.floor(u), j = Math.floor(v), a = u - i, b = v - j, q = (p, r) => d[(((r % S) + S) % S) * S + (((p % S) + S) % S)] / 255, c = (q(i, j) * (1 - a) + q(i + 1, j) * a) * (1 - b) + (q(i, j + 1) * (1 - a) + q(i + 1, j + 1) * a) * b; return 1 - D.z * smooth(D.w, D.w + 0.12, c); }; }
 
   function signTexture(w, h, draw) {
     const c = document.createElement('canvas'); c.width = w; c.height = h;
