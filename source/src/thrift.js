@@ -13,9 +13,9 @@ export class Thrift {
   sort(o, n, pad) {
     const { im } = o, a = im.instanceMatrix.array, c = im.instanceColor && im.instanceColor.array, L = this.sun, S = this.half * o.tight, C = o.tight < 1 ? window.G.U.uFocus.value : L, R = o.r, pl = F.planes; let cast = 0, see = 0, moved = false;
     const swap = (i, j) => { if (i === j) return; moved = true; const p = i * 16, q = j * 16; T.set(a.subarray(p, p + 16)); a.copyWithin(p, q, q + 16); a.set(T, q); if (c) for (let k = 0; k < 3; k++) { const t = c[i * 3 + k]; c[i * 3 + k] = c[j * 3 + k]; c[j * 3 + k] = t; } };
-    if (im.castShadow) for (let i = 0; i < n; i++) { const q = i * 16, dx = a[q + 12] - C.x, dy = a[q + 13] - C.y, dz = a[q + 14] - C.z, s = Math.max(1, Math.abs(a[q + 5])) * R + pad; if (Math.abs(dx * ax.x + dy * ax.y + dz * ax.z) < S + s && Math.abs(dx * ay.x + dy * ay.y + dz * ay.z) < S + s) swap(i, cast++); }
+    if (o.casts === undefined) o.casts = im.castShadow; if (o.casts) for (let i = 0; i < n; i++) { const q = i * 16, dx = a[q + 12] - C.x, dy = a[q + 13] - C.y, dz = a[q + 14] - C.z, s = Math.max(1, Math.abs(a[q + 5])) * R + pad; if (Math.abs(dx * ax.x + dy * ax.y + dz * ax.z) < S + s && Math.abs(dx * ay.x + dy * ay.y + dz * ay.z) < S + s) swap(i, cast++); }
     see = cast; for (let i = cast; i < n; i++) { const q = i * 16, x = a[q + 12], y = a[q + 13], z = a[q + 14], s = -(Math.max(1, Math.abs(a[q + 5])) * R + pad); let k = 0; for (; k < 5; k++) { const p = pl[k]; if (p.normal.x * x + p.normal.y * y + p.normal.z * z + p.constant < s) break; } if (k === 5) swap(i, see++); }
-    o.cast = cast; o.see = see; return moved;
+    o.cast = cast; o.see = see; im.castShadow = o.casts && cast > 0; return moved;
   }
   run(camera, light) {
     const L = light.shadow.camera; this.sun = light.target.position; this.half = L.right; az.copy(light.position).sub(light.target.position).normalize(); ax.set(0, 1, 0).cross(az).normalize(); ay.copy(az).cross(ax); camera.updateMatrixWorld(); camera.matrixWorldInverse.copy(camera.matrixWorld).invert(); F.setFromProjectionMatrix(P.multiplyMatrices(camera.projectionMatrix, camera.matrixWorldInverse));

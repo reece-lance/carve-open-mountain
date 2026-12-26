@@ -1,5 +1,5 @@
 /* main.js: the game itself. One mountain, one skier, and everything going on around them. */
-import './setup.js'; import './old/core.js'; import './old/look.js'; import './old/skier.js'; import './old/fx.js'; import './old/audio.js'; import { loadSurf, SURF } from './surf.js'; import { loadRange } from './range.js';
+import './setup.js'; import './old/core.js'; import './old/look.js'; import './old/skier.js'; import './old/fx.js'; import './old/audio.js'; import { loadSurf, SURF } from './surf.js'; import { loadRange } from './range.js'; import { Spare } from './spare.js';
 import * as THREE from 'three';
 import DATA from './mountain.gz.b64';
 import { unpack, Mountain } from './mountain.js';
@@ -44,7 +44,7 @@ const game = {
   // first time it meets it, and that is better done now than in the middle of a run
   warm() {
     const undo = [], C = this.camera, far = new G.Skier(this.scene, 'p1', '', false, 0); far.distance(99); far.pose({ x: C.position.x, y: C.position.y - 30, z: C.position.z, yaw: 0, lean: 0, speed: 0, pitch: 0, airT: 0, spin: 0, flip: 0, down: 0, land: 0, steer: 0 }, V(0, 1, 0), 0.01); for (const b of [0, 1]) far.setKit('p1', '', b);
-    this.scene.traverse((o) => { if (!o.visible) { o.visible = true; undo.push(() => (o.visible = false)); } if (o.frustumCulled && (o.isMesh || o.isPoints || o.isLine)) { o.frustumCulled = false; undo.push(() => (o.frustumCulled = true)); } if (o.isInstancedMesh && !o.count) { o.count = 1; undo.push(() => (o.count = 0)); } });
+    this.scene.traverse((o) => { if (!o.visible) { o.visible = true; undo.push(() => (o.visible = false)); } if (o.frustumCulled && (o.isMesh || o.isPoints || o.isLine)) { o.frustumCulled = false; undo.push(() => (o.frustumCulled = true)); } o.layers.mask = 1; if (o.isInstancedMesh && !o.count) { o.count = 1; undo.push(() => (o.count = 0)); } });
     try { this.r.render(this.scene, C); } catch (e) { console.warn(e); } for (const f of undo) f(); /* everybody's clothes, one at a time while the title is up */ let i = 0; const dress = () => { if (i < 48) far.setKit('p' + (i >> 1), '', i & 1); else far.setKit('esf' + (i - 48), '', 0); if (++i < 52) setTimeout(dress, 40); else far.remove(); }; far.mesh.visible = false; setTimeout(dress, 700);
   },
   // the picture setting that suited this phone last time, so it is not worked out all over again
@@ -298,7 +298,7 @@ const game = {
     if (dt > 0 && dt < 0.1) this.breath(dt);
     this.spray.update(dt, this.r.domElement.height / Math.tan((this.camera.fov * Math.PI) / 360) / 2, this.sky.hemi, this.shaded(dt));
   },
-  render(dt) { this.beam(dt); if (this.sea) this.sea.update(this.camera, this.sky); const c = this.camera.position, b = this.settle > 0 ? 14 : this.mode === 'home' ? 9 : this.me.ride || (this.forest.todo && this.forest.todo.length > 60) ? 6 : 3.6; if (this.settle > 0) this.settle--; this.need = this.ground.update(c.x, c.y, -c.z, b, this.q.det); this.forest.update(this.me.view.x, this.me.view.n, this.camera, b * 0.6, this.q.far, this.sky.hemi); { /* where the trees are still to come, the slope is painted as forest until they do */ const T = this.forest.todo, w = this.ground.wood.value, F = this.q.far, miss = T && T.length ? T[T.length - 1][0] * 256 - 350 : 1e9, x = Math.min(F * 0.62, Math.max(250, miss)); w.x = x < w.x ? x : Math.min(x, w.x + dt * 900); w.y = Math.min(F * 0.94, w.x + F * 0.32); } this.thrift.run(this.camera, this.sky.sun); this.r.info.reset(); this.r.render(this.scene, this.camera); },
+  render(dt) { this.beam(dt); if (this.sea) this.sea.update(this.camera, this.sky); const c = this.camera.position, b = this.settle > 0 ? 14 : this.mode === 'home' ? 9 : this.me.ride || (this.forest.todo && this.forest.todo.length > 60) ? 6 : 3.6; if (this.settle > 0) this.settle--; this.need = this.ground.update(c.x, c.y, -c.z, b, this.q.det); this.forest.update(this.me.view.x, this.me.view.n, this.camera, b * 0.6, this.q.far, this.sky.hemi); { /* where the trees are still to come, the slope is painted as forest until they do */ const T = this.forest.todo, w = this.ground.wood.value, F = this.q.far, miss = T && T.length ? T[T.length - 1][0] * 256 - 350 : 1e9, x = Math.min(F * 0.62, Math.max(250, miss)); w.x = x < w.x ? x : Math.min(x, w.x + dt * 900); w.y = Math.min(F * 0.94, w.x + F * 0.32); } this.thrift.run(this.camera, this.sky.sun); (this.spare ||= new Spare(this.sky.sun)).run(this.scene, this.camera, this.r); this.r.info.reset(); this.r.render(this.scene, this.camera); },
 
   /* ---------- the display ---------- */
   say(t, sub) { const e = $('msg'); e.textContent = t; if (sub) { const s = document.createElement('small'); s.textContent = sub; e.append(s); } e.classList.remove('pop'); void e.offsetWidth; e.classList.add('pop'); },
