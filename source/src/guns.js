@@ -29,7 +29,7 @@ export class Guns {
           vec3 d = normalize(vec3(way.x * c - way.z * s, way.y, way.x * s + way.z * c) + (vec3(seed.y, seed.z, fract(seed.y * 7.13 + seed.z * 3.7)) - .5) * mix(.34, .2, jet));
           vec3 q = position + d * 15.5 * (.8 + .4 * fract(seed.z * 5.3)) * e; q.y -= 2.9 * (t - e / 1.05); q += vec3(uWind.x, 0., uWind.z) * .16 * t * t * .35;
           q += vec3(sin(q.z * .5 + uTime * 1.3 + seed.y * 6.), sin(q.x * .45 + uTime + seed.z * 6.) * .6, sin(q.y * .6 + uTime * 1.1 + seed.y * 9.)) * .22 * t;
-          vec4 m = viewMatrix * vec4(q, 1.); gl_Position = projectionMatrix * m; float size = .5 + 1.5 * t * exp(-t * .13), px = uPx * size / max(.4, -m.z); gl_PointSize = clamp(px, 1., 190.);
+          vec4 m = viewMatrix * vec4(q, 1.); gl_Position = projectionMatrix * m; float size = .5 + 1.5 * t * exp(-t * .13), px = uPx * size / max(.4, -m.z); gl_PointSize = clamp(px, 1., max(8., uPx * .125));
           vA = uOn * mix(mix(.5, .27, smoothstep(.0, .5, age)), .55, jet) * smoothstep(0., .02, age) * smoothstep(1., mix(.66, .3, jet), age) * smoothstep(1.2, 7., -m.z) * min(1., px) * exp(-length(m.xyz) * .0011); if (vA < .004) gl_Position = vec4(2., 2., 2., 1.);
           vL = sunny(q) * uLit; vR = fract(seed.y * 13.7 + seed.z); vN = exp(-t * .75); vV = normalize(q - cameraPosition);
         }`,

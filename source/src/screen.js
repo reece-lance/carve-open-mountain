@@ -1,7 +1,7 @@
 /* screen.js: how the picture gets to the glass. The mountain is drawn to one side, at whatever sharpness the phone can manage at that moment, and then laid over the whole screen
    with its edges crisped up. Changing the sharpness is only a matter of using more or less of the same canvas, so it can happen on any frame and nobody sees it: there is never a pause
    while something is made afresh, and the snow, the shadows and the distance keep all their detail. */
-import * as THREE from 'three';
+import * as THREE from 'three'; import { flush } from './crowd.js';
 const G = window.G, clamp = (v, a, b) => Math.max(a, Math.min(b, v));
 export class Screen {
   constructor(r) {
@@ -15,12 +15,17 @@ export class Screen {
   }
   // w, h: the size of the page. out: how many dots to a point the finished picture has
   size(w, h, out) {
-    const r = this.r; this.out = out; this.w = w; this.h = h; r.setPixelRatio(out); r.setSize(w, h, false); const W = Math.max(1, Math.floor(w * out)), H = Math.max(1, Math.floor(h * out)); if (!this.rt || this.W !== W || this.H !== H) { if (this.rt) this.rt.dispose(); this.W = W; this.H = H; const t = (this.rt = new THREE.WebGLRenderTarget(W, H, { samples: 4, depthBuffer: true, stencilBuffer: false, generateMipmaps: false, minFilter: THREE.LinearFilter, magFilter: THREE.LinearFilter, colorSpace: THREE.SRGBColorSpace, resolveDepthBuffer: false, resolveStencilBuffer: false })); t.texture.internalFormat = 'RGBA8'; t.isXRRenderTarget = true; /* three.js then treats it as it would the screen itself */ this.mat.uniforms.t.value = t.texture; r.initRenderTarget(t); /* made whole now, before only a part of it is used */ } this.at(this.px);
+    const r = this.r; this.out = out; this.w = w; this.h = h; r.setPixelRatio(out); r.setSize(w, h, false); this.at(this.px, true);
   }
-  at(px) { this.px = clamp(px, 0.5, this.out); const k = this.px / this.out, v = this.view; v.width = Math.max(1, Math.round(this.W * k)); v.height = Math.max(1, Math.round(this.H * k)); }
+  // the canvas to one side. an iPhone carries the whole of it in and out of memory however little of it is used, so it is made to measure; where the dots are small, two looks at each dot's edges do as well as four
+  make(cap) {
+    if (this.w < 2) return; const r = this.r, W = Math.max(1, Math.floor(this.w * cap)), H = Math.max(1, Math.floor(this.h * cap)), looks = this.looks !== undefined ? this.looks : cap > 1.7 ? 2 : 4; this.cap = cap; if (!this.rt || this.W !== W || this.H !== H || this.has !== looks) { if (this.rt) this.rt.dispose(); this.W = W; this.H = H; this.has = looks; this.made = (this.made || 0) + 1; const t = (this.rt = new THREE.WebGLRenderTarget(W, H, { samples: looks, depthBuffer: true, stencilBuffer: false, generateMipmaps: false, minFilter: THREE.LinearFilter, magFilter: THREE.LinearFilter, colorSpace: THREE.SRGBColorSpace, resolveDepthBuffer: false, resolveStencilBuffer: false })); t.texture.internalFormat = 'RGBA8'; t.isXRRenderTarget = true; /* three.js then treats it as it would the screen itself */ this.mat.uniforms.t.value = t.texture; r.initRenderTarget(t); /* made whole now, before only a part of it is used */ }
+  }
+  at(px, fresh) { this.px = clamp(px, 0.5, this.out); if (fresh || !this.rt || this.px > this.cap + 0.001 || this.px < this.cap * 0.8) this.make(Math.min(this.out, this.px * (this.px < (this.cap || 0) ? 1.04 : 1.1))); const k = Math.min(1, this.px / this.cap), v = this.view; v.width = Math.max(1, Math.round(this.W * k)); v.height = Math.max(1, Math.round(this.H * k)); }
   draw(scene, camera) {
-    const { r, rt, view, W, H } = this; if (this.off || !rt) { this.view.width = r.domElement.width; this.view.height = r.domElement.height; return r.render(scene, camera); }
-    rt.width = view.width; rt.height = view.height; rt.viewport.set(0, 0, view.width, view.height); rt.scissor.set(0, 0, view.width, view.height); this.busy = true; try { r.setRenderTarget(rt); r.render(scene, camera); } finally { this.busy = false; rt.width = W; rt.height = H; r.setRenderTarget(null); }
+    const { r, rt, view, W, H } = this; if (this.off || !rt) { this.view.width = r.domElement.width; this.view.height = r.domElement.height; scene.updateMatrixWorld(); flush(r); return r.render(scene, camera); }
+    if (scene.matrixWorldAutoUpdate) { scene.updateMatrixWorld(); scene.matrixWorldAutoUpdate = false; this.auto = true; } flush(r); // everybody's joints go over before the drawing starts, never during it
+    rt.width = view.width; rt.height = view.height; rt.viewport.set(0, 0, view.width, view.height); rt.scissor.set(0, 0, view.width, view.height); this.busy = true; try { r.setRenderTarget(rt); r.render(scene, camera); } finally { this.busy = false; if (this.auto) { scene.matrixWorldAutoUpdate = true; this.auto = false; } rt.width = W; rt.height = H; r.setRenderTarget(null); }
     const U = this.mat.uniforms, a = r.autoClear, sh = r.shadowMap.enabled; U.k.value.set(view.width / W, view.height / H, 1 / W, 1 / H); U.s.value = 0.09 + 0.09 * clamp((this.out - this.px) / 0.9, 0, 1); r.autoClear = false; r.shadowMap.enabled = false; r.render(this.stage, this.eye); r.autoClear = a; r.shadowMap.enabled = sh;
   }
 }
@@ -35,12 +40,15 @@ export class Beat {
 // keeps the phone on the beat. a frame that comes late, and not because of our own sums, means there was too much to draw: ease off at once. creep back up only while there is nothing late at all
 export class Pace {
   constructor(screen) { this.s = screen; this.lo = 1; this.hi = 2; this.reset(); }
-  reset() { this.t = this.late = this.n = 0; this.calm = 0; this.top = 9; this.hold = 0; this.wait = 25; this.stuck = 0; }
+  reset() { this.t = this.late = this.n = 0; this.calm = 0; this.top = 9; this.hold = 0; this.wait = 25; this.stuck = 0; this.from = null; this.blunt = 0; }
   range(lo, hi, from) { this.lo = Math.min(lo, hi); this.hi = hi; this.s.at(clamp(from || this.s.px, this.lo, hi)); }
   // true when it has moved
   frame(raw, own, P) {
     if (raw > 0.25) { this.t = this.late = this.n = 0; return false; } this.n++; this.t += raw; this.hold -= raw; if (raw > P * 1.45 && own < P * 700) this.late++; if (this.t < 0.5) return false; const bad = this.late, n = this.n, s = this.s, was = s.px; this.t = this.late = this.n = 0;
-    if (bad >= 2 && bad > n * 0.05) { this.calm = 0; if (was <= this.lo + 0.01) { this.stuck++; return false; } this.top = was * 0.97; this.hold = this.wait; this.wait = Math.min(240, this.wait * 1.6); s.at(Math.max(this.lo, was * (bad > n * 0.35 ? 0.8 : bad > n * 0.15 ? 0.88 : 0.94))); return true; }
+    if (this.blunt > 0) this.blunt -= 0.5; if (bad >= 2 && bad > n * 0.05) { this.calm = 0; if (this.blunt > 0) { this.stuck++; return false; }
+      // fewer dots and no better for it? then dots are not what is holding this phone up, and blurring the picture would be for nothing: put it back, and let something else give
+      const F = this.from, f = bad / n; if (!F || was > F.px * 1.05) this.from = { px: was, f, n: 0 }; else if (was < F.px * 0.66 || was <= this.lo + 0.01) { if (f > F.f * 0.6 && f > 0.12) { if (++F.n >= 2) { this.blunt = 45; this.stuck += 4; this.from = null; this.top = 9; s.at(F.px * 0.94); return true; } return false; } F.n = 0; }
+      if (was <= this.lo + 0.01) { this.stuck++; return false; } this.top = was * 0.97; this.hold = this.wait; this.wait = Math.min(240, this.wait * 1.6); s.at(Math.max(this.lo, was * (bad > n * 0.35 ? 0.8 : bad > n * 0.15 ? 0.88 : 0.94))); return true; }
     this.stuck = Math.max(0, this.stuck - 0.25); if (bad) { this.calm = 0; return false; } if (this.hold <= 0) this.top = 9; if (++this.calm < 6) return false; const up = Math.min(this.hi, this.top, was * 1.025); if (up > was + 0.003) { this.calm = 4; s.at(up); return true; } return false;
   }
 }

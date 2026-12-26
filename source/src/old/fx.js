@@ -86,7 +86,7 @@
         vertexShader: G.SUN + G.LAMP + `varying vec3 vLamp; attribute vec4 data; attribute vec3 tint; uniform float uPx, uLit; varying float vA, vL, vK, vR; varying vec3 vC, vV;
           void main() {
             vec4 m = viewMatrix * vec4(position, 1.); gl_Position = data.x > 0. ? projectionMatrix * m : vec4(2., 2., 2., 1.);
-            float px = uPx * data.y / max(.4, -m.z); gl_PointSize = clamp(px, 1., 150.); vA = data.x * smoothstep(.7, 3.2, -m.z) * min(1., px); // too small to draw: draw it fainter
+            float px = uPx * data.y / max(.4, -m.z); gl_PointSize = clamp(px, 1., max(8., uPx * .1)); vA = data.x * smoothstep(.7, 3.2, -m.z) * min(1., px); // too small to draw: draw it fainter
             vC = tint; vK = data.w; vR = data.z; vL = sunny(position) * uLit; vLamp = lampAt(position, vec3(0., 1., 0.)); vV = normalize(position - cameraPosition);
           }`,
         fragmentShader: `varying vec3 vLamp; varying float vA, vL, vK, vR; varying vec3 vC, vV; uniform vec3 uHor, uGlow, uSunCol, uSunDir, uAir; uniform float uNight; uniform sampler2D uNoise;
