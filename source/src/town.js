@@ -37,7 +37,7 @@ export class Town {
             float eave_ = smoothstep(vWu.w - 1.8, vWu.w, vWu.y); base_ *= 1. - .42 * eave_ * (big_ ? .5 : 1.); base_ *= .74 + .26 * smoothstep(0., 1.6, vWu.y); base_ = mix(base_, vec3(.88, .91, .97), smoothstep(.34, .02, vWu.y + (n_.r - .5) * .5) * .75); // blown snow stuck to the foot of the wall
             diffuseColor.rgb = base_; } }`,
       fNormal: '{ vec3 w_ = normalize(N_ - T_ * tip_.x - vec3(0., 1., 0.) * tip_.y); normal = normalize((viewMatrix * vec4(gl_FrontFacing ? w_ : -w_, 0.)).xyz); }',
-      fLight: 'outgoingLight += seen_; if (glass_ > .5) { vec3 v_ = normalize(cameraPosition - vW); outgoingLight += uSunCol * min(sh_, sunny(vW)) * pow(max(dot(N_, normalize(v_ + uSunDir)), 0.), 220.) * 2.5; }' });
+      fLight: 'outgoingLight += seen_; if (glass_ > .5) { vec3 v_ = normalize(cameraPosition - vW); outgoingLight += uSunCol * min(sh_, sunOn_) * pow(max(dot(N_, normalize(v_ + uSunDir)), 0.), 220.) * 2.5; }' });
     this.rims = new Map(); this.trimmings = new Map(); this.tiles = new Map(); this.byTile = new Map(); for (const b of M.homes) { const k = Math.floor(b.x / 512) * 1000 + Math.floor(b.n / 512), a = this.byTile.get(k); if (a) a.push(b); else this.byTile.set(k, [b]); }
     this.lifts(); this.poles();
   }

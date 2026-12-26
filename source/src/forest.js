@@ -20,7 +20,7 @@ export class Forest {
         vec3 l_ = uFocus + vec3(0., 1., 0.) - cameraPosition; float len_ = max(length(l_), .1); l_ /= len_; float a_ = dot(vW - cameraPosition, l_), e_ = length(vW - cameraPosition - l_ * a_), in_ = step(0., a_) * smoothstep(len_ + .8, len_ - .4, a_) * smoothstep(2.6, 1.0, e_) * step(len_, 17.), keep_ = min(smoothstep(.6, 5., cam_), 1. - .93 * in_);
         if (keep_ < .99) { ivec2 q_ = ivec2(gl_FragCoord.xy) & 3; int m_ = (q_.x ^ q_.y); float b_ = float(((m_ & 1) << 3) | ((q_.y & 1) << 2) | (m_ & 2) | ((q_.y & 2) >> 1)); if ((b_ + .5) / 16. > keep_) discard; } }`,
       // a bough is lit as a bough, whichever side of it you look at, and the low sun shines through the snow on it
-      fNormal: 'normal = normalize(vNormal);', fLight: 'float sun_ = sunny(vW), thru_ = pow(max(dot(normalize(vW - cameraPosition), uSunDir), 0.), 2.); outgoingLight += diffuseColor.rgb * uSunCol * sun_ * (.10 + .34 * thru_);' });
+      fNormal: 'normal = normalize(vNormal);', fLight: 'float sun_ = sunOn_, thru_ = pow(max(dot(normalize(vW - cameraPosition), uSunDir), 0.), 2.); outgoingLight += diffuseColor.rgb * uSunCol * sun_ * (.10 + .34 * thru_);' });
     this.rockMat = stone();
     this.top = [fir(19, 9, 3, 4, 0.1, true), fir(18, 8, 3, 12, 0.45, true)]; this.hi = [fir(19, 9, 1, 4, 0.1), fir(18, 8, 1, 12, 0.45)]; this.lo = [fir(11, 6, 1, 4, 0.1), fir(10, 6, 1, 12, 0.45)]; this.rock = [boulder(3), boulder(8)];
     const inst = (g, m, n, sh) => { const i = new THREE.InstancedMesh(g, m, n); i.frustumCulled = false; i.castShadow = sh; i.count = 0; i.receiveShadow = false; scene.add(i); return i; };

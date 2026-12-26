@@ -104,8 +104,8 @@
           vW = (modelMatrix * wp_).xyz; vWN = normalize(mat3(modelMatrix) * wn_);\n${opt.vEnd || ''}`);
       sh.fragmentShader = sh.fragmentShader
         .replace('#include <shadowmap_pars_fragment>', SHADE).replace('#include <lights_fragment_begin>', LIT_)
-        .replace('#include <common>', `#include <common>\n${FOG_FN.replace('#GRADE#', G.GRADE)}\n${FLOOD_FN}\nvarying vec3 vWN; uniform float uTime, uSpec; uniform vec3 uSunCol, uFocus; uniform float uNear, uSee; uniform sampler2D uNoise;\n${U.tSun ? SUN : ''}\n${G.LAMP}\n${opt.fHead || ''}`)
-        .replace('#include <lights_fragment_end>', `#include <lights_fragment_end>\n${U.tSun && opt.key !== 'ground' && opt.key !== 'far' ? 'float sun0_ = sunny(vW); vec3 wn0_ = normalize(vWN); reflectedLight.directDiffuse *= sun0_; reflectedLight.indirectDiffuse *= open_(wn0_)' + (opt.shut ? ' * shut_' : '') + '; reflectedLight.indirectDiffuse += diffuseColor.rgb * uSunCol * max(uSunDir.y, 0.) * .72 * (.5 - .5 * wn0_.y) * sun0_; /* sunlight thrown back up by the snow */' : ''}`)
+        .replace('#include <common>', `#include <common>\n${FOG_FN.replace('#GRADE#', G.GRADE)}\n${FLOOD_FN}\nvarying vec3 vWN; uniform float uTime, uSpec; uniform vec3 uSunCol, uFocus; uniform float uNear, uSee; uniform sampler2D uNoise; float sunOn_ = 1.;\n${U.tSun ? SUN : ''}\n${G.LAMP}\n${opt.fHead || ''}`)
+        .replace('#include <lights_fragment_end>', `#include <lights_fragment_end>\n${U.tSun && opt.key !== 'ground' && opt.key !== 'far' ? 'float sun0_ = sunOn_ = sunny(vW); vec3 wn0_ = normalize(vWN); reflectedLight.directDiffuse *= sun0_; reflectedLight.indirectDiffuse *= open_(wn0_)' + (opt.shut ? ' * shut_' : '') + '; reflectedLight.indirectDiffuse += diffuseColor.rgb * uSunCol * max(uSunDir.y, 0.) * .72 * (.5 - .5 * wn0_.y) * sun0_; /* sunlight thrown back up by the snow */' : ''}`)
         .replace('#include <color_fragment>', `#include <color_fragment>\n${SEEN.has(opt.key) ? SEE : ''}\n${opt.fColor || ''}`)
         .replace('#include <normal_fragment_maps>', `#include <normal_fragment_maps>\n${opt.fNormal || ''}`)
         .replace('#include <opaque_fragment>', `
@@ -213,7 +213,7 @@
 
   // the shadows of clouds, wandering over the mountains: soft shapes a kilometre or two across. each number is the share of the sky that is thinner than here, so half the picture is always under a half
   { const S = 128, h = new Float32Array(S * S), f = (x, y) => fbm(x / 26 + 40, y / 26 + 7, 4, 11), d = new Uint8Array(S * S); for (let y = 0; y < S; y++) for (let x = 0; x < S; x++) { const a = x / S, b = y / S; h[y * S + x] = f(x, y) * (1 - a) * (1 - b) + f(x - S, y) * a * (1 - b) + f(x, y - S) * (1 - a) * b + f(x - S, y - S) * a * b; } Array.from(h.keys()).sort((a, b) => h[a] - h[b]).forEach((q, i) => (d[q] = (i / (S * S)) * 255.9));
-    const t = new THREE.DataTexture(d, S, S, THREE.RedFormat); t.wrapS = t.wrapT = THREE.RepeatWrapping; t.minFilter = THREE.LinearMipmapLinearFilter; t.magFilter = THREE.LinearFilter; t.generateMipmaps = true; t.unpackAlignment = 1; t.needsUpdate = true; U.tCloud = { value: t }; const D = (U.uDrift = { value: new THREE.Vector4(0, 0, 0, 0.8) }).value;
+    const t = new THREE.DataTexture(d, S, S, THREE.RedFormat); t.wrapS = t.wrapT = THREE.RepeatWrapping; t.minFilter = t.magFilter = THREE.LinearFilter; t.unpackAlignment = 1; t.needsUpdate = true; U.tCloud = { value: t }; const D = (U.uDrift = { value: new THREE.Vector4(0, 0, 0, 0.8) }).value;
     G.overcast = (x, z) => { if (D.z < 0.01) return 1; const u = (x * 0.00013 + D.x) * S - 0.5, v = (z * 0.00013 + D.y) * S - 0.5, i = Math.floor(u), j = Math.floor(v), a = u - i, b = v - j, q = (p, r) => d[(((r % S) + S) % S) * S + (((p % S) + S) % S)] / 255, c = (q(i, j) * (1 - a) + q(i + 1, j) * a) * (1 - b) + (q(i, j + 1) * (1 - a) + q(i + 1, j + 1) * a) * b; return 1 - D.z * smooth(D.w, D.w + 0.12, c); }; }
 
   function signTexture(w, h, draw) {
