@@ -39,8 +39,8 @@ export class Screen {
   }
   at(px, fresh) { this.px = clamp(px, 0.5, this.out); if (fresh || !this.rt || this.px > this.cap + 0.001 || this.px < this.cap * 0.8) this.make(Math.min(this.out, this.px * (this.px < (this.cap || 0) ? 1.04 : 1.1))); const k = Math.min(1, this.px / this.cap), v = this.view; v.width = Math.max(1, Math.round(this.W * k)); v.height = Math.max(1, Math.round(this.H * k)); }
   draw(scene, camera) {
-    const { r, rt, view, W, H } = this; if (this.off || !rt) { this.view.width = r.domElement.width; this.view.height = r.domElement.height; scene.updateMatrixWorld(); flush(r); return r.render(scene, camera); }
-    if (scene.matrixWorldAutoUpdate) { scene.updateMatrixWorld(); scene.matrixWorldAutoUpdate = false; this.auto = true; } flush(r); // everybody's joints go over before the drawing starts, never during it
+    const { r, rt, view, W, H } = this; if (this.off || !rt) { this.view.width = r.domElement.width; this.view.height = r.domElement.height; scene.updateMatrixWorld(); flush(r, camera); return r.render(scene, camera); }
+    if (scene.matrixWorldAutoUpdate) { scene.updateMatrixWorld(); scene.matrixWorldAutoUpdate = false; this.auto = true; } flush(r, camera); // everybody's joints go over before the drawing starts, never during it
     rt.width = view.width; rt.height = view.height; rt.viewport.set(0, 0, view.width, view.height); rt.scissor.set(0, 0, view.width, view.height); this.busy = true; try { r.setRenderTarget(rt); r.render(scene, camera); } finally { this.busy = false; if (this.auto) { scene.matrixWorldAutoUpdate = true; this.auto = false; } rt.width = W; rt.height = H; r.setRenderTarget(null); }
     this.quad.material = this.has ? this.mat : this.soft; const U = this.mat.uniforms, a = r.autoClear, sh = r.shadowMap.enabled; U.k.value.set(view.width / W, view.height / H, 1 / W, 1 / H); U.s.value = 0.09 + 0.09 * clamp((this.out - this.px) / 0.9, 0, 1); r.autoClear = false; r.shadowMap.enabled = false; r.render(this.stage, this.eye); r.autoClear = a; r.shadowMap.enabled = sh;
   }

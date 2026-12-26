@@ -25,12 +25,12 @@ def ribbon(p,n,w,th,step=.006,round_=20):  # a strap along points p, lying on no
     for e,fl in ((0,0),(m-1,1)): V=np.r_[V,P[e][None]]; z=len(V)-1; F+=[([z,e*k+j,e*k+(j+1)%k] if not fl else [z,e*k+(j+1)%k,e*k+j]) for j in range(k)]
     F=np.array(F); nn=np.cross(V[F[:,1]]-V[F[:,0]],V[F[:,2]]-V[F[:,0]]); c0=V.mean(0); return V,(F if np.einsum('ij,ij->',nn,V[F[:,0]]-c0)>0 else F[:,::-1])
 def hoodf(P):  # thrown back: a thick roll round the back of the collar, and the bag of it hanging behind
-    X,Y,Z=P; x,z=X,Z+.004; ax=np.abs(x); a=np.arctan2(z,ax+1e-9); r=np.sqrt((x/1.12)**2+z**2); back=ss(-.6,1.1,a); ry=1.500+.022*back-.030*ss(.2,-.9,a); rr=.100+.012*back; th=.021+.017*back-.012*ss(-.2,-.9,a); d=np.sqrt((r-rr)**2+((Y-ry)/1.15)**2)-th; d=np.maximum(d,-.62-a)
+    X,Y,Z=P; x,z=X,Z+.004; ax=np.abs(x); a=np.arctan2(z,ax+1e-9); r=np.sqrt((x/1.12)**2+z**2); back=ss(-.6,1.1,a); ry=1.500+.022*back-.046*ss(.2,-.8,a); rr=.100+.012*back; th=(.021+.017*back-.012*ss(-.2,-.9,a))*(.42+.58*ss(-.62,.25,a)); d=np.sqrt((r-rr)**2+((Y-ry)/1.15)**2)-th; d=np.maximum(d,-.62-a)
     bag=np.sqrt((x/.112)**2+((Y-1.462+.25*(Z-.12))/.070)**2+((Z-.128)/.044)**2); bag=(bag-1)*.044; f=smin(d,bag,.030); w=np.sin(x*17+2*np.sin(Y*21+Z*9)); rg=lambda q:np.maximum(0,1-np.abs(q)*1.4)**1.3; X_,Y_,Z_=np.broadcast_arrays(X,Y,Z); f=f-.0062*crease((Y_+.35*np.abs(X_)-.2*Z_)*24,X_*9,Z_*9)*ss(-.02,.08,Z)-.0045*crease(np.arctan2(Z_,X_)*5.5,Y_*9,3.+0*X_)*back; f=np.maximum(f,.0-(np.sqrt(x**2+(Z+.012)**2)-.0835)); return f*.7,np.full(np.broadcast(X,Y,Z).shape,'YOKE',dtype='<U6')
 def hood(s):
     T=s.bones(); V,F,_=HD.make(hoodf,(-.17,1.36,-.10),(.17,1.60,.20),.0028,1); JK=s.P['jacket']; tr=cKDTree(JK['at']); W=JK['W'][tr.query(V,8)[1]].mean(1); W[:,2]=0; W[:,1]=np.maximum(W[:,1],.5); W/=W.sum(1,keepdims=True); 
     def mark(P): x,y,z=P.T; return np.full(len(P),'YOKE',dtype='<U6'),-.0010*np.exp(-(x/.0016)**2)-.0009*np.exp(-((np.abs(x)-.062)/.0016)**2)
-    s.add('hood',V@T[1][:3,:3].T+T[1][:3,3],F,W,mark,V,1.,900)
+    s.add('hood',V@T[1][:3,:3].T+T[1][:3,3],F,W,mark,V,1.,900); s.P['hood']['slack']=.020*ss(.02,.15,V[:,2])*ss(1.60,1.44,V[:,1])
 def pack(s):
     T=s.bones(); back=lambda V,b=1:(V-T[b][:3,3])@T[b][:3,:3]; JK=s.P['jacket']; Vj=back(JK['V']); V0=JK['at']; N=smooth_n(Vj,JK['F']); q=(np.abs(Vj[:,0])<.10)&(Vj[:,1]>1.06)&(Vj[:,1]<1.44)&(Vj[:,2]>0)&(np.abs(V0[:,0])<.2); z0=np.percentile(Vj[q,2],55)-.004; print('back at',z0,Vj[q,2].min(),Vj[q,2].max())
     V,F,_=HD.make(lambda P:body(P,z0),(-.17,.99,z0-.02),(.17,1.47,z0+.19),.0028,1); reg=body(tuple(V.T),z0)[1]; Vs=[V]; Fs=[F]; Rs=[reg]; Ws=[s.one(len(V),1)]; Lv=[]; Lf=[]; lo=0; nb=len(V); nf=len(F); k0=(np.abs(V0[:,0])<.26); tr=cKDTree(V0[k0]); o=len(V)
@@ -51,9 +51,10 @@ def pack(s):
     # the straps are pulled tight: the cloth is pressed flat under them, and never comes up through them
     for p,n,w,th in press:
         m=len(p)*8; q=np.linspace(0,len(p)-1,m); g_=np.arange(len(p)); pp=np.stack([np.interp(q,g_,p[:,i]) for i in range(3)],1); nn=np.stack([np.interp(q,g_,n[:,i]) for i in range(3)],1); nn/=np.linalg.norm(nn,axis=1,keepdims=True); ww=np.interp(q,g_,w); t3=cKDTree(pp)
-        for _ in range(3): dd,ii=t3.query(Vj); r=Vj-pp[ii]; d=(r*nn[ii]).sum(1); la=np.linalg.norm(r-nn[ii]*d[:,None],axis=1); ok=(dd<.06)&(np.abs(d)<.035)&(N*nn[ii]).sum(1).__gt__(.2); lim=-(th*.5+.0030)+.30*np.maximum(0,la-ww[ii]*.5-.006); mv=np.where(ok&(d>lim)&(la<ww[ii]*.5+.030),d-lim,0); Vj=Vj-nn[ii]*(mv*ss(1.475,1.42,V0[:,1])*ss(.060,.085,np.abs(V0[:,0])+.1*(V0[:,1]<1.40)))[:,None]
+        k_=ss(.115,.045,t3.query(Vj)[0])*ss(.94,1.0,V0[:,1]); JW=JK['W']; q_=JW[:,0]*k_; JW[:,1]+=q_; JW[:,0]-=q_  # a strap goes with the pack, and holds the cloth under it there too
+        for _ in range(3): dd,ii=t3.query(Vj); r=Vj-pp[ii]; d=(r*nn[ii]).sum(1); la=np.linalg.norm(r-nn[ii]*d[:,None],axis=1); ok=(dd<.06)&(np.abs(d)<.035)&(N*nn[ii]).sum(1).__gt__(.2); lim=-(th*.5+.0030)+.30*np.maximum(0,la-ww[ii]*.5-.006); mv=np.where(ok&(d>lim)&(la<ww[ii]*.5+.030),d-lim,0); JK['slack']=JK['slack']*np.where((dd<.09)&(np.abs(d)<.05),ss(ww[ii]*.5-.004,ww[ii]*.5+.045,la),1); Vj=Vj-nn[ii]*(mv*ss(1.475,1.42,V0[:,1])*ss(.060,.085,np.abs(V0[:,0])+.1*(V0[:,1]<1.40)))[:,None]
     JK['V']=Vj@T[1][:3,:3].T+T[1][:3,3]
-    V=np.concatenate(Vs); F=np.concatenate(Fs); R=np.concatenate(Rs); W=np.concatenate(Ws); t2=cKDTree(V); 
+    V=np.concatenate(Vs); F=np.concatenate(Fs); R=np.concatenate(Rs); W=np.concatenate(Ws); W[nb:,1]+=W[nb:][:,[0,3,4]].sum(1); W[nb:,0]=W[nb:,3]=W[nb:,4]=0; t2=cKDTree(V); 
     def mark(P):
         i=t2.query(P)[1]; reg=R[i].copy(); m=i<nb; reg[m]=body(tuple(P[m].T),z0)[1]; return reg,np.zeros(len(P))
     s.add('pack',V@T[1][:3,:3].T+T[1][:3,3],F,W,mark,V,.9,1150); s.P['pack']['plus']=(nb,nf,np.concatenate(Lv)@T[1][:3,:3].T+T[1][:3,3],np.concatenate(Lf))

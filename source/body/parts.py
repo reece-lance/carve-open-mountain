@@ -47,14 +47,27 @@ class Skier:
     def cloth(s,name,file,mark,want,smooth=2,thick=.006):
         q=np.load(file); V,F,V0,W=q['V'].astype(float),q['F'],q['V0'].astype(float),q['W']; W[:,11]+=W[:,13]; W[:,12]+=W[:,14]; W[:,13:15]=0; W=spread(W,F,14); V=soften(V,F,1); V=hems(V,F,70); V0=hems(V0,F,70); F,V,V0,W=halve(F,V,V0,W); V=soften(V,F,smooth); 
         if name=='trousers': V=s.flare(V)
-        if name=='jacket': V=s.cuffs(V)
+        if name=='jacket':
+            V=s.cuffs(V); y0=V0[:,1]; tor=np.clip(W[:,[0,1,3,4]].sum(1),0,1)
+            W0=W; z0=V0[:,2]; fr=ss(.03,-.07,z0); m=(W[:,1]*(ss(1.075,.955,y0)*(1-fr)+ss(1.16,.93,y0)*fr)*tor)[:,None]; W=W.copy(); W[:,0]+=m[:,0]; W[:,1]-=m[:,0]; t_=.62*ss(.95,.80,y0)*ss(.07,-.07,z0)*tor; R_=ss(-.08,.08,V0[:,0]); g_=np.maximum(np.stack([t_*(1-R_),t_*R_],1)-W[:,3:5],0); g_*=np.minimum(1,W[:,0]/np.maximum(g_.sum(1),1e-9))[:,None]; W[:,3:5]+=g_; W[:,0]-=g_.sum(1)  # the front of the hem is lifted by the thighs
+             # below the waist it goes with the hips, not with the chest: otherwise it stands out behind like a tail when somebody bends
+            h=W0[:,0]>.85; A_,B_=V0[h]-V0[h].mean(0),V[h]-V[h].mean(0); U_,_,Vt=np.linalg.svd(A_.T@B_); Q_=U_@np.diag([1,1,np.sign(np.linalg.det(U_@Vt))])@Vt  # how the hips are turned
+            n=np.stack([V0[:,0]/.19**2,0*y0,(V0[:,2]-V0[h][:,2].mean())/.15**2],1); n/=np.linalg.norm(n,axis=1)[:,None]+1e-9; V=V+(n@Q_)*(tor*(.004*ss(1.10,1.0,y0)+.012*ss(.99,.84,y0)))[:,None]  # a bit of room round the waist, more at the hem. straight out from the middle, so that both sides of the hem go together
 
         if name=='trousers' and 'boot' in s.P:  # the cloth goes round the boots, never through them
             from scipy.spatial import cKDTree; b=s.P['boot']; bn=smooth_n(b['V'],b['F']); B=np.r_[b['V'],b['V']*[-1,1,1]]; N=np.r_[bn,bn*[-1,1,1]]; tr=cKDTree(B)
             for _ in range(4): d,i=tr.query(V); g=((V-B[i])*N[i]).sum(1); mv=np.where((d<.035)&(g<.005),.005-g,0)[:,None]*N[i]; mv=spread(mv,F,2); V=V+np.where((d<.045)[:,None],mv,0)*1.15
             V=soften(V,F,1)
+        if name=='trousers' and 'jacket' in s.P:  # and under the hem of the jacket, never out through it
+            from scipy.spatial import cKDTree; b=s.P['jacket']; bn=smooth_n(b['V'],b['F']); r=b['V']-np.array([0,0,s.J[0][2]]); k=(b['at'][:,1]<1.02)&(b['W'][:,[0,1,3,4]].sum(1)>.6)&((bn[:,0]*b['at'][:,0]/.19**2+bn[:,2]*b['at'][:,2]/.15**2)>0); B,N=b['V'][k],bn[k]; tr=cKDTree(B); up=ss(.775,.80,V0[:,1])
+            for _ in range(8): d,i=tr.query(V,5); g=((V[:,None]-B[i])*N[i]).sum(2).max(1); mv=(np.where((d[:,0]<.06)&(g>-.014),-.014-g,0)*up)[:,None]*(lambda q:q/(np.linalg.norm(q,axis=1)[:,None]+1e-9))(N[i].mean(1)); mv=spread(mv,F,3); V=V+mv
+            print('trousers outside the hem',int(((g>-.004)&(d[:,0]<.04)&(up>.9)).sum()),'deepest %.1f mm'%(g[(d[:,0]<.04)&(up>.9)].max()*1000))
         if name=='trousers': n=smooth_n(V,F); V=V-n*(.034*ss(.845,.90,V0[:,1]))[:,None]; k=(V0[F][:,:,1].max(1)<.925); u=np.unique(F[k]); m=np.zeros(len(V),int); m[u]=np.arange(len(u)); V,V0,W,F=V[u],V0[u],W[u],m[F[k]]
-        s.add(name,V,F,W,mark,V0,want=want); s.P[name]['thick']=thick
+        if name=='jacket': k=(ss(.80,.86,y0)*ss(1.03,.95,y0)*ss(.06,-.02,V0[:,2])*tor)[:,None]; V=V*(1-k)+soften(V,F,24)*k  # no tight folds where the belly meets the thighs
+        import hang as HG; mv,sl=HG.hang(s,name,V,W,say=False); V=V+mv; y0=V0[:,1]
+        if name=='jacket': tor=np.clip(W[:,[0,1,3,4]].sum(1),0,1); sl=sl+tor*(.010*ss(1.34,1.16,y0)+.010*ss(1.0,.84,y0))*(1-.8*ss(1.02,.93,y0)*ss(.05,-.05,V0[:,2]));  # the front of the hem lies on the thighs: it has nowhere to drop to
+
+        s.add(name,V,F,W,mark,V0,want=want); s.P[name]['thick']=thick; sl=spread(sl[:,None],F,6)[:,0]; s.P[name]['slack']=sl; s.P[name]['flat']=(tor>.5) if name=='jacket' else np.zeros(len(V),bool)  # flat: all of it drops as one, not the underneath further than the top
     def flare(s,V):  # the legs are cut wide from the knee down, to go over the boots
         J=s.A[0]; k=(V[:,0]>0).astype(int); K,A=J[5+k],J[7+k]; d=A-K; t=np.clip(((V-K)*d).sum(1)/(d*d).sum(1),0,1.4); c=K+d*t[:,None]; r=V-c; r-=d*((r*d).sum(1)/(d*d).sum(1))[:,None]; l=np.linalg.norm(r,axis=1)+1e-9; V=V+r/l[:,None]*((.011*ss(.10,.60,t)+.014*ss(.70,1.02,t))*ss(.16,.05,l-.02))[:,None]; q=V-K; V[:,0]+=np.clip(q[:,0]/.06,-1,1)*.014*np.exp(-((q[:,1]/.13)**2+(q[:,2]/.12)**2)); return V
     def cuffs(s,V):  # the ends of the sleeves hang clear of the gloves inside them

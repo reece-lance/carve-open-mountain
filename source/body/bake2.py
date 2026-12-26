@@ -1,6 +1,6 @@
 # full detail in, game model out: a light mesh for every piece, one map of folds and seams, one map of what each point is made of
 import sys,time,json,gzip,struct,base64,os; from pack import *; import cv2,xatlas,pymeshlab as ml; from scipy.spatial import cKDTree as KD
-sys.path.insert(0,'body'); import ctypes as C; L=C.CDLL('body/sculpt.so'); fp=C.POINTER(C.c_float)
+sys.path.insert(0,'body'); import ctypes as C; L=C.CDLL('sculpt.so'); fp=C.POINTER(C.c_float)
 from embreex import rtcore_scene as rtcs; from embreex.mesh_construction import TriangleMesh; T0=time.time(); S,STRIP=int(os.environ.get('S',1536)),108
 NAMES='SKIN TOP LOW TRIM LEG LEGX BOOT BOOTX METAL GLOVE GLOVEX HAT HATX FRAME LENS STRAP BAG BAGX BAGO HAIR NECK ZIP LIP SOLE KNIT POM SKI SKIX STEEL SPARE'.split()+['YOKE','CUFF','SIDE']; ID={n:i for i,n in enumerate(NAMES) if n}
 def thin(V,F,want):
@@ -64,7 +64,7 @@ def bake(s,out='src/',skip=()):
         if good and full: at,tpu=good; break
         tpu*=.94*((S*S)/(w_*h_))**.5 if not go else (.975 if full else 1.035)
     assert good; at=good[0]; w_,h_=at.width,at.height; print('kept',w_,h_,round(tpu)); size_=np.array([w_/S,h_/S*(S-STRIP)/S])
-    n2=S*S; nt=np.zeros((n2,3),np.float32); nt[:,2]=1; RG=np.full(n2,255,np.uint8); AO=np.ones(n2,np.float32); H=np.zeros(n2,np.float32); OWN=np.full(n2,-1,np.int32); res={}; sc=np.array([1.,(S-STRIP)/S]); rng=np.random.default_rng(4)
+    n2=S*S; nt=np.zeros((n2,3),np.float32); nt[:,2]=1; RG=np.full(n2,255,np.uint8); AO=np.ones(n2,np.float32); H=np.zeros(n2,np.float32); OWN=np.full(n2,-1,np.int32); res={}; slk={}; sc=np.array([1.,(S-STRIP)/S]); rng=np.random.default_rng(4)
     base=[k for k in ('jacket','trousers','face','goggles','glove','boot','hood') if k in P]; both=lambda n:[(P[n]['V'],P[n]['F'])]+([(P[n]['V']*[-1,1,1],P[n]['F'][:,::-1])] if n in('glove','boot','soft') else [])
     def scene(names): vs=[];fs=[];o=0; [(vs.append(v),fs.append(f+o),o:=o+len(v)) for n in names for v,f in both(n)]; return Scene(np.concatenate(vs),np.concatenate(fs))
     dirs=rng.normal(size=(56,3)); dirs/=np.linalg.norm(dirs,axis=1,keepdims=True); occ={}
@@ -94,6 +94,7 @@ def bake(s,out='src/',skip=()):
         a/=len(dirs); a=np.where(inside,.20,np.clip(a*1.06,0,1)**1.15); AO[q]=a
         # who carries it, and back to the game's rest pose
         W=p['W'][KD(p['V']).query(v)[1]]; 
+        if p.get('slack') is not None: slk[n]=(np.clip(np.round(p['slack'][(q_:=KD(p['V']).query(v)[1])]/.06*127),0,127)*np.where(p['flat'][q_] if 'flat' in p else 0,-1,1)).astype(np.int8).view(np.uint8)[vm]
         if n in('jacket','trousers','face'): W=spread(W,f.astype(int),1)
         j,w=four(W); w8=np.round(w*255); w8[:,0]+=255-w8.sum(1); T=s.bones(); Mx=np.einsum('vk,vkij->vij',w8/255,T[j]); iv=np.linalg.inv(Mx); rest=np.einsum('vij,vj->vi',iv,np.c_[v,np.ones(len(v))])[:,:3]; rn=np.einsum('vij,vj->vi',np.linalg.inv(Mx[:,:3,:3]),N); rn/=np.linalg.norm(rn,axis=1,keepdims=True)+1e-9; res[n]=(rest[vm],rn[vm],uv,j[vm],w8[vm],idx); print('baked',n,'%.1f%% of the map'%(len(q)/n2*100),'far',int(far.sum()),'%.0fs'%(time.time()-T0),flush=True)
         if p.get('twin'): fl,mp=p['twin']; jj_=j.copy(); [jj_.__setitem__(j==a_,b_) for a_,b_ in mp.items()]; res[n+'2']=(rest[vm]*fl,rn[vm]*fl,uv,jj_[vm],w8[vm],idx[:,::-1])
@@ -113,7 +114,7 @@ def bake(s,out='src/',skip=()):
     hdr={'S':S,'parts':{}}; blob=[b'']; size=[0]
     def put(a): pad=-size[0]%4; blob.append(b'\0'*pad); size[0]+=pad; o=size[0]; blob.append(a.tobytes()); size[0]+=len(blob[-1]); return o
     for n,(Pp,Nn,uv,j,w,idx) in res.items(): print(n,len(Pp),len(idx),np.abs(Pp).max().round(2)); hdr['parts'][n]=[len(Pp),len(idx)*3,put(np.round(np.clip(Pp,-4,4)*8000).astype(np.int16)),put(np.round(Nn*127).astype(np.int8)),put(np.round(uv*65535).astype(np.uint16)),put(j.astype(np.uint8)),put(w.astype(np.uint8)),put(idx.astype(np.uint16))]
-    hdr['woman']={n:[put(np.round(np.clip(a,-4,4)*8000).astype(np.int16)),put(np.round(b*127).astype(np.int8))] for n,(a,b) in fem.items()}; import balls as BL; hdr['balls']=[BL.pack_(BL.balls(s)),BL.pack_(BL.balls(s,(A,D)))]; hdr['region']=put(R2); jj=json.dumps(hdr).encode(); jj+=b' '*(-len(jj)%4); raw=struct.pack('<I',len(jj))+jj+b''.join(blob); z=gzip.compress(raw,9); open(out+'body.gz.b64','w').write(base64.b64encode(z).decode()); open(out+'body.webp.b64','w').write(base64.b64encode(open('sheet.webp','rb').read()).decode()); print('model %.0f KB, maps %.0f KB'%(len(z)/1e3,os.path.getsize('sheet.webp')/1e3),'%.0fs'%(time.time()-T0))
+    hdr['woman']={n:[put(np.round(np.clip(a,-4,4)*8000).astype(np.int16)),put(np.round(b*127).astype(np.int8))] for n,(a,b) in fem.items()}; import balls as BL; hdr['balls']=[BL.pack_(BL.balls(s)),BL.pack_(BL.balls(s,(A,D)))]; hdr['region']=put(R2); hdr['slack']={n:put(a) for n,a in slk.items()}; jj=json.dumps(hdr).encode(); jj+=b' '*(-len(jj)%4); raw=struct.pack('<I',len(jj))+jj+b''.join(blob); z=gzip.compress(raw,9); open(out+'body.gz.b64','w').write(base64.b64encode(z).decode()); open(out+'body.webp.b64','w').write(base64.b64encode(open('sheet.webp','rb').read()).decode()); print('model %.0f KB, maps %.0f KB'%(len(z)/1e3,os.path.getsize('sheet.webp')/1e3),'%.0fs'%(time.time()-T0))
 def woman(s):  # how far every point of the body moves to become a woman's, standing just the same way
     r=s.r; mix={'macrodetails/caucasian-female-young':1,'macrodetails/universal-female-young-averagemuscle-averageweight':1}; q=Man(sex='female',scale=1.); hip=lambda m:m.J['l-upper-leg'][1]; k=(r.J['head'][1]-hip(r))/(q.J['head'][1]-hip(q)); f=Rig(sex='female',scale=k,up=0.); up=hip(r)-hip(f); f=Rig(sex='female',scale=k,up=up); print('woman scale',round(k,3),'up',round(up,3)); A=r.skin(s.B); B=f.skin(ride(f)); D=B-A; used=np.unique(r.F); print('moves: most',np.abs(D[used]).max(0).round(3)); return A[used],D[used]
 TRO,JAC=os.environ.get('TRO','trousers2.npz'),os.environ.get('JAC','jacket3.npz')
