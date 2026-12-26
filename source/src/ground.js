@@ -112,7 +112,7 @@ export class Ground {
         normal = normalize((viewMatrix * vec4(wn2_, 0.)).xyz);`,
       fLight: `
         vec3 view_ = normalize(cameraPosition - vW), half_ = normalize(view_ + uSunDir); float lit_ = smoothstep(.15, .85, sunny0_);
-        float shape_ = 1. + (1. - rock_) * (dot(wn2_.xz - vec2(0.), vec2(.55, .62)) * .55 + (nA_.r - .5) * .16 + (nB_.r - .5) * .06 + (nD_.r - .5) * .16 + gr_.z * .1); shape_ = clamp(shape_ * mix(1., .7 + .6 * rl_.b, rib_) * mix(.5, 1.16, map_.b) * (.84 + .16 * sh_), .42, 1.5); // the sky is brighter on one side, which is what gives shaded snow its form
+        float shape_ = 1. + (1. - rock_) * (dot(wnA_.xz, vec2(.55, .62)) * .5 + dot(wn2_.xz - wnA_.xz, normalize(uSunDir.xz + 1e-4)) * mix(1.25, .5, lit_) + (nA_.r - .5) * .16 + (nB_.r - .5) * .06 + (nD_.r - .5) * .16 + gr_.z * .1); shape_ = clamp(shape_ * mix(1., .7 + .6 * rl_.b, rib_) * mix(.5, 1.16, map_.b) * (.84 + .16 * sh_), .42, 1.5); // the sky is brighter on one side, which is what gives shaded snow its form
         vec3 direct_ = reflectedLight.directDiffuse * lit_ * (1. - under_ * .55) * (1. - stripe_ * .78); float sunny_ = clamp(dot(direct_, vec3(.4)) * 1.6, 0., 1.);
         outgoingLight = direct_ * mix(1.62, 1.1, rock_) + mix(reflectedLight.indirectDiffuse, vec3(dot(reflectedLight.indirectDiffuse, vec3(.3, .5, .2))), .2) * 1.16 * (1. - under_ * .5) * shape_; vec3 lamp_ = vec3(0.); if (uLampK > .01) lamp_ = lampSoft(vW, wn2_) * (1. - under_ * .5); outgoingLight += diffuseColor.rgb * lamp_ * mix(1.05, .8, rock_); outgoingLight = mix(outgoingLight, 1. - exp(-outgoingLight * 1.35), smoothstep(.45, 1.1, outgoingLight)); // snow scatters light until it glows
         // low sun glancing off the snow, and a little light coming through the crests

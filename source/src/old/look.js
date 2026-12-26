@@ -233,7 +233,10 @@
             // clouds, lit from the sun's side
             float a = n(q * .045 + uTime * .0006) * .62 + n(q * .13 + uTime * .0011) * .28 + n(q * .41) * .12;
             float b = n((q + uSunDir.xz * .5) * .045 + uTime * .0006) * .62 + n((q + uSunDir.xz * .5) * .13 + uTime * .0011) * .28 + n(q * .41) * .12;
+            vec4 w1_ = texture2D(uNoise, q * .9 + .2), w2_ = texture2D(uNoise, q * 2.3 + w1_.gb * .12); a += (w1_.r - .5) * .11 + (w2_.r - .5) * .07; b += (w1_.r - .5) * .11; // frayed edges
             float cov = smoothstep(.72 - uCloud * .36, .92 - uCloud * .3, a) * smoothstep(.015, .16, y);
+            // high up, thin streaks of ice drawn out by the wind
+            vec2 q3_ = mat2(.86, .5, -.5, .86) * q; float st_ = texture2D(uNoise, q3_ * vec2(.021, .16) + uTime * .0003).r * .55 + texture2D(uNoise, q3_ * vec2(.07, .62) + .4).r * .28 + texture2D(uNoise, q3_ * vec2(.3, 1.5)).r * .17, veil_ = smoothstep(.5, .78, st_) * smoothstep(.4, .62, n(q * .017 + .7)) * smoothstep(.03, .3, y) * (1. - uNight * .8); c = mix(c, mix(uHor, vec3(1.), .5), veil_ * .5);
             vec3 lit = mix(mix(uHor, vec3(1.), .55), uGlow, .3 + .5 * pow(sd, 3.)), dark = mix(uMid, uHor, .55);
             lit = mix(lit, uMid * 1.5 + .02, uNight * .92);
             c = mix(c, mix(lit, dark, clamp((b - a) * 4. + .45, 0., 1.)), cov * .85);
@@ -246,7 +249,8 @@
             c = mix(c, mix(low, top, smoothstep(.36, .66, a)), k * uSea * .8);
           }
           // the sun, or the moon at night
-          float disc = smoothstep(.99955, .99972, dot(rd, uSunDir));
+          float day_ = uDisc * (1. - uNight) * smoothstep(-.02, .03, y + .02), au_ = (pow(sd, 1400.) * .55 + pow(sd, 220.) * .30 + pow(sd, 32.) * .13) * day_; c = 1. - (1. - min(c, 1.)) * (1. - au_ * mix(vec3(1., .97, .9), uGlow, .25)); // the glow of the air round the sun
+          float disc = smoothstep(.99955, .99985, dot(rd, uSunDir));
           c = mix(c, vec3(1., .985, .94), disc * uDisc * smoothstep(-.01, .02, y));
           gl_FragColor = vec4(grade_(c), 1.);
         }`,
