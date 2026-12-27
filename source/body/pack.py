@@ -51,8 +51,8 @@ def pack(s):
     # the straps are pulled tight: the cloth is pressed flat under them, and never comes up through them
     for p,n,w,th in press:
         m=len(p)*8; q=np.linspace(0,len(p)-1,m); g_=np.arange(len(p)); pp=np.stack([np.interp(q,g_,p[:,i]) for i in range(3)],1); nn=np.stack([np.interp(q,g_,n[:,i]) for i in range(3)],1); nn/=np.linalg.norm(nn,axis=1,keepdims=True); ww=np.interp(q,g_,w); t3=cKDTree(pp)
-        k_=ss(.115,.045,t3.query(Vj)[0])*ss(.94,1.0,V0[:,1]); JW=JK['W']; q_=JW[:,0]*k_; JW[:,1]+=q_; JW[:,0]-=q_  # a strap goes with the pack, and holds the cloth under it there too
-        for _ in range(3): dd,ii=t3.query(Vj); r=Vj-pp[ii]; d=(r*nn[ii]).sum(1); la=np.linalg.norm(r-nn[ii]*d[:,None],axis=1); ok=(dd<.06)&(np.abs(d)<.035)&(N*nn[ii]).sum(1).__gt__(.2); lim=-(th*.5+.0030)+.30*np.maximum(0,la-ww[ii]*.5-.006); mv=np.where(ok&(d>lim)&(la<ww[ii]*.5+.030),d-lim,0); JK['slack']=JK['slack']*np.where((dd<.09)&(np.abs(d)<.05),ss(ww[ii]*.5-.004,ww[ii]*.5+.045,la),1); Vj=Vj-nn[ii]*(mv*ss(1.475,1.42,V0[:,1])*ss(.060,.085,np.abs(V0[:,0])+.1*(V0[:,1]<1.40)))[:,None]
+        k_=ss(.115,.045,t3.query(Vj)[0])*ss(.94,1.0,V0[:,1]); JW=JK['W']; q_=JW[:,0]*k_; JW[:,1]+=q_; JW[:,0]-=q_; kk_=.9*ss(.10,.035,t3.query(Vj)[0])[:,None]; qa_=JW[:,9:13]*kk_; JW[:,1]+=qa_.sum(1); JW[:,9:13]-=qa_  # a strap goes with the pack, and holds the cloth under it there too
+        for _ in range(3): dd,ii=t3.query(Vj); r=Vj-pp[ii]; d=(r*nn[ii]).sum(1); la=np.linalg.norm(r-nn[ii]*d[:,None],axis=1); ok=(dd<.085)&(np.abs(d)<.07)&(N*nn[ii]).sum(1).__gt__(.2); lim=-(th*.5+.0030)+.30*np.maximum(0,la-ww[ii]*.5-.006); mv=np.where(ok&(d>lim)&(la<ww[ii]*.5+.030),d-lim,0); JK['slack']=JK['slack']*np.where((dd<.09)&(np.abs(d)<.05),ss(ww[ii]*.5-.004,ww[ii]*.5+.045,la),1); Vj=Vj-nn[ii]*(mv*ss(1.475,1.42,V0[:,1])*ss(.060,.085,np.abs(V0[:,0])+.1*(V0[:,1]<1.40)))[:,None]
     JK['V']=Vj@T[1][:3,:3].T+T[1][:3,3]
     V=np.concatenate(Vs); F=np.concatenate(Fs); R=np.concatenate(Rs); W=np.concatenate(Ws); W[nb:,1]+=W[nb:][:,[0,3,4]].sum(1); W[nb:,0]=W[nb:,3]=W[nb:,4]=0; t2=cKDTree(V); 
     def mark(P):

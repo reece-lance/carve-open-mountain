@@ -91,7 +91,9 @@ def bake(s,out='src/',skip=()):
         if names not in occ: occ[names]=scene(names)
         o3=occ[names]; geo=hn; a=np.zeros(len(q)); st=hp+D*.0035
         for d in dirs: v3=d+geo; v3/=np.linalg.norm(v3,axis=1,keepdims=True); a+=~o3.blocked(st,v3,.30)
-        a/=len(dirs); a=np.where(inside,.20,np.clip(a*1.06,0,1)**1.15); AO[q]=a
+        far_=np.zeros(len(q)); D2=dirs[::2]
+        for d in D2: v3=d+geo; v3/=np.linalg.norm(v3,axis=1,keepdims=True); far_+=~o3.blocked(st,v3,1.1)
+        a/=len(dirs); far_/=len(D2); a=np.clip(a*1.06,0,1)**1.15*(.30+.70*np.clip(far_*1.12,0,1)**1.1); a=np.where(inside,.16,a); AO[q]=a  # shade as well from the rest of the body: under the arms, between the legs, below the jacket
         # who carries it, and back to the game's rest pose
         W=p['W'][KD(p['V']).query(v)[1]]; 
         if p.get('slack') is not None: slk[n]=(np.clip(np.round(p['slack'][(q_:=KD(p['V']).query(v)[1])]/.06*127),0,127)*np.where(p['flat'][q_] if 'flat' in p else 0,-1,1)).astype(np.int8).view(np.uint8)[vm]
