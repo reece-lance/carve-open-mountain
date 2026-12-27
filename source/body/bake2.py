@@ -1,6 +1,6 @@
 # full detail in, game model out: a light mesh for every piece, one map of folds and seams, one map of what each point is made of
 import sys,time,json,gzip,struct,base64,os; from pack import *; import cv2,xatlas,pymeshlab as ml; from scipy.spatial import cKDTree as KD
-sys.path.insert(0,'body'); import ctypes as C; L=C.CDLL('sculpt.so'); fp=C.POINTER(C.c_float)
+sys.path.insert(0,'body'); import ctypes as C; L=C.CDLL('body/sculpt.so'); fp=C.POINTER(C.c_float)
 from embreex import rtcore_scene as rtcs; from embreex.mesh_construction import TriangleMesh; T0=time.time(); S,STRIP=int(os.environ.get('S',1536)),108
 NAMES='SKIN TOP LOW TRIM LEG LEGX BOOT BOOTX METAL GLOVE GLOVEX HAT HATX FRAME LENS STRAP BAG BAGX BAGO HAIR NECK ZIP LIP SOLE KNIT POM SKI SKIX STEEL SPARE'.split()+['YOKE','CUFF','SIDE']; ID={n:i for i,n in enumerate(NAMES) if n}
 def thin(V,F,want):

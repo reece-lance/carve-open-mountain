@@ -56,15 +56,15 @@ export class Beat {
 // keeps the phone on the beat. a frame that comes late, and not because of our own sums, means there was too much to draw: ease off at once. creep back up only while there is nothing late at all
 export class Pace {
   constructor(screen) { this.s = screen; this.lo = 1; this.hi = 2; this.reset(); }
-  reset() { this.t = this.late = this.n = 0; this.calm = 0; this.top = 9; this.hold = 0; this.wait = 25; this.stuck = 0; this.from = null; this.blunt = 0; }
+  reset() { this.t = this.late = this.n = 0; this.calm = 0; this.top = 9; this.hold = 0; this.wait = 25; this.stuck = 0; this.from = null; this.blunt = 0; this.often = 0; }
   range(lo, hi, from) { this.lo = Math.min(lo, hi); this.hi = hi; this.s.at(clamp(from || this.s.px, this.lo, hi)); }
   // true when it has moved
   frame(raw, own, P) {
     if (raw > 0.25) { this.t = this.late = this.n = 0; return false; } this.n++; this.t += raw; this.hold -= raw; if (raw > P * 1.45 && own < P * 700) this.late++; if (this.t < 0.5) return false; const bad = this.late, n = this.n, s = this.s, was = s.px; this.t = this.late = this.n = 0;
-    if (this.blunt > 0) this.blunt -= 0.5; if (bad >= 2 && bad > n * 0.05) { this.calm = 0; if (this.blunt > 0) { this.stuck++; return false; }
+    if (this.blunt > 0) this.blunt -= 0.5; const poor = bad >= 3 && bad > n * 0.08, often = (this.often += (bad / n - this.often) * 0.14), twice = (poor && this.poor && often > 0.055) || bad > n * 0.3; this.poor = poor; if (poor && !twice) { this.calm = Math.min(this.calm, 2); return false; } /* one rough half second is only something loading. two running are a phone that cannot keep up */ if (twice) { this.calm = 0; if (this.blunt > 0) { this.stuck++; return false; }
       // fewer dots and no better for it? then dots are not what is holding this phone up, and blurring the picture would be for nothing: put it back, and let something else give
       const F = this.from, f = bad / n; if (!F || was > F.px * 1.05) this.from = { px: was, f, n: 0 }; else if (was < F.px * 0.66 || was <= this.lo + 0.01) { if (f > F.f * 0.6 && f > 0.12) { if (++F.n >= 2) { this.blunt = 45; this.stuck += 4; this.from = null; this.top = 9; s.at(F.px * 0.94); return true; } return false; } F.n = 0; }
       if (was <= this.lo + 0.01) { this.stuck++; return false; } this.top = was * 0.97; this.hold = this.wait; this.wait = Math.min(240, this.wait * 1.6); s.at(Math.max(this.lo, was * (bad > n * 0.35 ? 0.8 : bad > n * 0.15 ? 0.88 : 0.94))); return true; }
-    this.stuck = Math.max(0, this.stuck - 0.25); if (bad) { this.calm = 0; return false; } if (this.hold <= 0) this.top = 9; if (++this.calm < 6) return false; const up = Math.min(this.hi, this.top, was * 1.025); if (up > was + 0.003) { this.calm = 4; s.at(up); return true; } return false;
+    this.stuck = Math.max(0, this.stuck - 0.25); if (bad > 2 || often > 0.045) { this.calm = Math.max(0, this.calm - 1); return false; } /* the odd late one happens to everybody, and is no reason to stay blurred */ if (this.hold <= 0) this.top = 9; if (++this.calm < 6) return false; const up = Math.min(this.hi, this.top, was * 1.025); if (up > was + 0.003) { this.calm = 4; s.at(up); return true; } return false;
   }
 }
