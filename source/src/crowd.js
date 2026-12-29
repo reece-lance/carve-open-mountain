@@ -10,9 +10,13 @@ C.skinning_pars_vertex = `#ifdef USE_SKINNING
 // slack: how loose the cloth is at this point. it drops that far, whichever way it is being pulled; what is underneath drops furthest (less than nothing: a hem, which drops all in one piece). in the wind it ripples as well
 C.skinning_vertex = `#ifdef USE_SKINNING
   { vec4 v_ = vec4(transformed, 1.); transformed = (boneMatX * v_ * skinWeight.x + boneMatY * v_ * skinWeight.y + boneMatZ * v_ * skinWeight.z + boneMatW * v_ * skinWeight.w).xyz;
-    if (abs(slack) > .004) { vec4 h_ = hang_(skinIndex.x) * skinWeight.x + hang_(skinIndex.y) * skinWeight.y + hang_(skinIndex.z) * skinWeight.z + hang_(skinIndex.w) * skinWeight.w; vec3 n_ = normalize((boneMatX * vec4(normal, 0.) * skinWeight.x + boneMatY * vec4(normal, 0.) * skinWeight.y + boneMatZ * vec4(normal, 0.) * skinWeight.z + boneMatW * vec4(normal, 0.) * skinWeight.w).xyz); float l_ = abs(slack) * .06, t_ = hang_(20.).x;
+    if (abs(slack) > .004 && slack > -.98) { vec4 h_ = hang_(skinIndex.x) * skinWeight.x + hang_(skinIndex.y) * skinWeight.y + hang_(skinIndex.z) * skinWeight.z + hang_(skinIndex.w) * skinWeight.w; vec3 n_ = normalize((boneMatX * vec4(normal, 0.) * skinWeight.x + boneMatY * vec4(normal, 0.) * skinWeight.y + boneMatZ * vec4(normal, 0.) * skinWeight.z + boneMatW * vec4(normal, 0.) * skinWeight.w).xyz); float l_ = abs(slack) * .06, t_ = hang_(20.).x;
       transformed += h_.xyz * l_ * (slack > 0. ? 1. + .45 * dot(n_, h_.xyz) : 1.) + n_ * (l_ * h_.w * sin(dot(v_.xyz, vec3(29., 41., 23.)) + t_ * 27.) * sin(dot(v_.xyz, vec3(-17., 33., 37.)) + t_ * 19.)); } }
 #endif`;
+C.project_vertex += `
+#ifdef USE_SKINNING
+  if (slack < -.98) { vec4 b_ = projectionMatrix * vec4(mvPosition.xyz * (1. + .05 / max(.2, length(mvPosition.xyz))), 1.); gl_Position.z = b_.z / b_.w * gl_Position.w; }
+#endif`; // trousers under a jacket
 C.skinnormal_vertex = `#ifdef USE_SKINNING
   objectNormal = ((skinWeight.x * boneMatX + skinWeight.y * boneMatY + skinWeight.z * boneMatZ + skinWeight.w * boneMatW) * vec4(objectNormal, 0.)).xyz;
 #endif`;
